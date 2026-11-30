@@ -370,7 +370,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     const keeper::TableState* ms = myTable >= 0 ? &v.tableViews[myTable].s : nullptr;
     if (g.cardTable >= 0) {
         prompts = g.cardReady ? std::vector<std::pair<const char*, std::string>>{}
-                              : std::vector<std::pair<const char*, std::string>>{{"button_a", TR(Str::common_prompt_ready)}, {"button_b", TR(Str::room_bar_leave_queue)}};
+                              : std::vector<std::pair<const char*, std::string>>{{"button_a", TR(g.cardRow == kCardChara ? Str::room_card_change_character : Str::common_prompt_ready)},
+                                                                                 {"button_b", TR(Str::room_bar_leave_queue)}};
         text = "";
         if (!v.tableNotice.empty() && !g.cardReady) {
             lead = TR(Str::room_bar_no_match);

@@ -483,6 +483,7 @@ room.card.row_delay	Input delay
 room.card.time_out	If time runs out, you go to the back of the queue.
 room.card.chara_kicker	CHARACTER
 room.card.chara_hint	Your My Character loadout for each comes with it.
+room.card.change_character	Change character
 room.handoff.both_ready	Both ready
 room.handoff.set_up	Match set up
 room.handoff.setting_up	Setting up the match
