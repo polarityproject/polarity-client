@@ -283,7 +283,7 @@ HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live)
             title = TRF(Str::hub_update_updating, u.latest.c_str());
             progress = u.total ? static_cast<float>(u.done) / static_cast<float>(u.total) : 0.0f;
             text = TRF(Str::hub_update_downloading, static_cast<int>(progress * 100));
-            close = TR(Str::hub_update_hide);
+            close = nullptr; // it stays up until the download ends
             break;
         case S::Ready:
             title = TRF(Str::hub_update_ready, u.latest.c_str());
@@ -315,11 +315,12 @@ HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live)
     ModalSpec m;
     m.w = 600;
     m.x0 = 500;
-    m.h = 44 + 22 + 34 + 12 + textH + (progress >= 0 ? 30 : 0) + 24 + 48 + 26 + 48;
+    const int buttons = (primary ? 1 : 0) + (close ? 1 : 0);
+    m.h = 44 + 22 + 34 + 12 + textH + (progress >= 0 ? 30 : 0) + (buttons ? 24 + 48 : 0) + 26 + 48;
     m.y0 = (844 - m.h) / 2;
     m.kicker = TR(Str::hub_update_kicker);
     m.danger = u.state == S::Failed;
-    m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", close}};
+    if (close) m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", close}};
     int prompt = -1;
     float y = Modal(d, bold, f.body, m, &prompt) + 22;
     Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, title);
@@ -333,14 +334,13 @@ HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live)
         y += 16;
     }
     y += 24;
-    const int buttons = primary ? 2 : 1;
     if (g_updateChoice >= buttons) g_updateChoice = 0;
     int pressed = -1;
-    if (primary) {
+    if (primary && close) {
         if (Button(d, bold, 528, y, 806, y + 48, primary, g_updateChoice == 0)) pressed = 0;
         if (Button(d, bold, 822, y, 1072, y + 48, close, g_updateChoice == 1)) pressed = 1;
-    } else if (Button(d, bold, 528, y, 1072, y + 48, close, true)) pressed = 0;
-    if (!g_inputOn) return HubAction::None;
+    } else if (close && Button(d, bold, 528, y, 1072, y + 48, close, true)) pressed = 0;
+    if (!g_inputOn || !buttons) return HubAction::None;
     if (buttons == 2 && (Left() || Right())) g_updateChoice = 1 - g_updateChoice;
     if (pressed >= 0) g_updateChoice = pressed;
     if (Back()) {

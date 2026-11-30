@@ -197,8 +197,7 @@ hub.update.out	Polarity %s is out
 hub.update.ready_to_download	A new version is ready to download.
 hub.update.update_now	Update now
 hub.update.updating	Updating to Polarity %s
-hub.update.downloading	Downloading... %d%%. You can keep using the menus.
-hub.update.hide	Hide
+hub.update.downloading	Downloading... %d%%
 hub.update.ready	Polarity %s is ready
 hub.update.restart_to_finish	Restart the game to finish.
 hub.update.restart_failed	Couldn't restart: %s. Close the game and start it again.
