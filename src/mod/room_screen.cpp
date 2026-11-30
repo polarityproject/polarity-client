@@ -189,12 +189,13 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             if (c < 32 || c == 127) continue;
             char utf8[5] = {};
             ImTextCharToUtf8(utf8, c);
-            if (keeper::Utf8Length(g.text) < keeper::kChatMaxChars) g.text += utf8;
+            if (keeper::Utf8Length(g.text) < keeper::kChatMaxChars) g.text += utf8, g.textChangedAt = ImGui::GetTime();
         }
         if (Pressed({ImGuiKey_Backspace}) && !g.text.empty()) {
             size_t n = g.text.size() - 1;
             while (n > 0 && (static_cast<unsigned char>(g.text[n]) & 0xC0) == 0x80) n--;
             g.text.erase(n);
+            g.textChangedAt = ImGui::GetTime();
         }
         if (Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false)) send = true;
         if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) g.typing = false;
@@ -328,6 +329,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         g.text.clear();
         g.typing = false;
     }
+    RoomsSetTyping(g.typing && !g.text.empty() && ImGui::GetTime() - g.textChangedAt < kTypingSeconds);
 
     int clicked = -1;
     std::vector<std::pair<const char*, std::string>> prompts;

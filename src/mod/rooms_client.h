@@ -30,6 +30,7 @@ struct RoomMember {
     int link = 0;         // their connection: 0 unknown, 1 wired, 2 Wi-Fi (member data `net`)
     bool masked = false;
     int watching = -1;   // the table they watch (member data `w`, 1-based), -1 none
+    bool typing = false; // has text in the room chat's box (member data `ty`)
     std::string country; // ISO 3166 alpha-2, the rooms server's lookup (member data `@cc`); "" unknown or hidden
     // Their V-Skill and V-Trigger (from 1; member data `vs`, two digits),
     // live as they change them on the your-turn card; 0 not told (an older
@@ -174,6 +175,9 @@ void RoomsCancelHandoff();
 // the room, and when this player is called to a table (RoomsTakeAbort ends
 // the watching session then).
 void RoomsWatch(int table);
+// This player has text in the room chat's box (member data `ty`): the other
+// members show "... is typing...". Sent only when it changes.
+void RoomsSetTyping(bool typing);
 bool RoomsTakeWatch(WatchTicket* out);
 // Whether member `id` of room `room` (a match room) is the keeper, by the
 // proof in its member data (keeper_protocol.h): a table set's host lets only

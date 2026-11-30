@@ -302,7 +302,20 @@ void Chat(ImDrawList* d, const HubFonts& f, const RoomsView& v, bool* clickedBox
     Panel(d, 892, kChatTop, 1552, 832);
     Strip(d, 894, kChatTop + 2, 1550, kChatTop + 30, false);
     Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(910, kChatTop + 6), kGold, TR(Str::room_chat_title));
-    const float wrap = 610, size = 19, top = kChatTop + 36, viewBottom = 773;
+    // Who else has text in their box: one line over the box, the messages
+    // above it.
+    std::vector<std::string> typing;
+    for (const RoomMember& m : v.members) {
+        if (m.typing && m.id != v.self && !g.muted.count(m.id)) typing.push_back(m.name);
+    }
+    std::string typingLine;
+    if (!typing.empty()) {
+        std::string names;
+        for (const std::string& n : typing) names += (names.empty() ? "" : ", ") + n;
+        typingLine = TRF(typing.size() == 1 ? Str::room_chat_typing_one : Str::room_chat_typing_many, names.c_str());
+        if (TextW(f.body, 16, typingLine) > 610) typingLine = TR(Str::room_chat_typing_lots);
+    }
+    const float wrap = 610, size = 19, top = kChatTop + 36, viewBottom = typingLine.empty() ? 773 : 753;
     const ImVec2 ca = g_v.P(894, top), cb = g_v.P(1550, viewBottom);
     if (const int w = WheelSteps(ca, cb)) g.chatScroll += w * 40.0f;
     if (g.typing) {
@@ -369,7 +382,7 @@ void Chat(ImDrawList* d, const HubFonts& f, const RoomsView& v, bool* clickedBox
     if (g.chatScroll > 0 && unseen > 0) {
         const std::string label = TRF(unseen == 1 ? Str::room_chat_new_message : Str::room_chat_new_messages, unseen);
         ImFont* bold = f.bold ? f.bold : f.strong;
-        const float w = TextW(bold, 16, label) + 34, x1 = 1530, x0 = x1 - w, y0 = 744, y1 = 772;
+        const float w = TextW(bold, 16, label) + 34, x1 = 1530, x0 = x1 - w, y1 = viewBottom - 1, y0 = y1 - 28;
         DropShadow(d, x0, y0, x1, y1, 4, 10, 0.35f, false);
         d->AddRectFilled(g_v.P(x0, y0), g_v.P(x1, y1), Rgba(10, 12, 16, 214));
         d->AddRect(g_v.P(x0, y0), g_v.P(x1, y1), Rgba(236, 228, 206, 115), 0, 0, std::max(1.0f, g_v.L(1)));
@@ -377,6 +390,7 @@ void Chat(ImDrawList* d, const HubFonts& f, const RoomsView& v, bool* clickedBox
         d->AddTriangleFilled(g_v.P(x1 - 18, y0 + 11), g_v.P(x1 - 8, y0 + 11), g_v.P(x1 - 13, y0 + 18), kCream);
         if (Clicked() && MouseIn(g_v.P(x0, y0), g_v.P(x1, y1))) g.chatScroll = 0;
     }
+    if (!typingLine.empty()) Text(d, f.body, g_v.L(16), g_v.P(910, 756), kSoft, typingLine);
     const ImVec2 a = g_v.P(910, 781), b = g_v.P(1460, 819);
     d->AddRectFilled(a, b, Rgba(0, 0, 0, 115));
     d->AddRect(a, b, g.typing ? look::kRing : look::kEdgeControl, 0, 0, g_v.L(g.typing ? 2.0f : 1.0f));

@@ -130,6 +130,7 @@ struct Client {
     int64_t deskDialAt = 0, deskDialFrom = 0;
     std::string net = "u";
     std::string skills;
+    bool typing = false;
     std::map<uint32_t, int> mask;
     std::string wordsHash;
     std::vector<std::string> words;

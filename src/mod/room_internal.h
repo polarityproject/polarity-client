@@ -28,11 +28,13 @@ inline const ImU32 kRed = IM_COL32(255, 107, 94, 255);
 
 constexpr float kTablePitch = 190, kTableH = 182;
 constexpr int kTablesInView = 4;
+// A player shows as typing for this long after their last change to the box.
+constexpr double kTypingSeconds = 5;
 constexpr int kPlayersInView = 8;
 constexpr double kCardMarginSeconds = 1.5;
 constexpr int kKeeperCallSeconds = 21;
 constexpr int kMaxCardDelay = 10;
-constexpr int kCardVSkill = 0, kCardVTrigger = 1, kCardDelay = 2, kCardRows = 3;
+constexpr int kCardChara = 0, kCardVSkill = 1, kCardVTrigger = 2, kCardDelay = 3, kCardRows = 4;
 
 enum class Modal { None,
                    Leaving,
@@ -45,6 +47,7 @@ struct State {
     Modal modal = Modal::None;
     bool typing = false;
     std::string text;
+    double textChangedAt = -100; // ImGui time: "is typing" lasts kTypingSeconds after it
     float chatScroll = 0;
     uint32_t chatSeenFrom = 0;
     std::string chatSeenText;

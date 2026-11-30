@@ -321,6 +321,15 @@ void RoomsWatch(int table) {
     });
 }
 
+void RoomsSetTyping(bool typing) {
+    WithClient([&](Client& c) {
+        if (c.shared.view.state != State::Room || c.typing == typing) return true;
+        c.typing = typing;
+        c.svc->SetMemberData("ty", typing ? "1" : "");
+        return true;
+    });
+}
+
 bool RoomsIsKeeper(const std::string& room, uint32_t id, const std::string& proof) {
     return WithClient([&](Client& c) { return c.Proven(room, id, proof); });
 }

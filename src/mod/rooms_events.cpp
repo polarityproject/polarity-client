@@ -104,6 +104,7 @@ void Client::OnEvent(const WeyveEvent& e, const WeyveRoomView& v) {
                 if (!chara.empty()) svc->SetMemberData("ch", chara);
                 if (!skills.empty()) svc->SetMemberData("vs", skills);
                 svc->SetMemberData("net", net);
+                typing = false;
             }
             break;
         case WeyveEvent::Type::RoomError:
@@ -358,6 +359,8 @@ void Client::Mirror(const WeyveRoomView& v) {
                                                                                                   : 0;
         const auto watch = m.data.find("w");
         if (watch != m.data.end() && !watch->second.empty()) r.watching = std::atoi(watch->second.c_str()) - 1;
+        const auto typing = m.data.find("ty");
+        r.typing = typing != m.data.end() && typing->second == "1";
         r.owner = m.id == shared.view.owner;
         const auto ping = pings.find(m.id);
         if (ping != pings.end() && !ping->second.empty() && m.id != v.self) {

@@ -509,6 +509,9 @@ room.chat.say_enter	Say something (Enter, or Back + Y)
 
 # The room chat's send button, masked names and where a player goes after a set (room_parts.cpp, rooms_events.cpp, rooms_tables.cpp).
 room.chat.send	Send
+room.chat.typing_one	%s is typing...
+room.chat.typing_many	%s are typing...
+room.chat.typing_lots	Multiple players are typing...
 rooms.masked_name	Player %d
 rooms.after.next_player	the next player
 rooms.after.stays	Stays on Table %d
