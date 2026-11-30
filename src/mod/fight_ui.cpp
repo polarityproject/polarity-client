@@ -239,6 +239,17 @@ void FightUiDrawStatusNote(const HubFonts& f, const std::string& text, uint32_t 
     Text(d, f.body, g_v.L(14), g_v.P(x0 + 32, y0 + 6), look::kSoft, shown);
 }
 
+void FightUiDrawStartHold(const HubFonts& f, float part) {
+    if (!f.body || part < 0.1f) return;
+    BeginScreen();
+    ImDrawList* d = ImGui::GetForegroundDrawList();
+    const std::string text = TR(Str::fight_hold_menu);
+    const float w = 220, h = 6, x0 = 800 - w / 2, y0 = 900 - 36;
+    Text(d, f.body, g_v.L(15), g_v.P(800, y0 - 26), look::kCream, text, 0.5f, true);
+    d->AddRectFilled(g_v.P(x0, y0), g_v.P(x0 + w, y0 + h), Rgba(0, 0, 0, 150), g_v.L(h / 2));
+    d->AddRectFilled(g_v.P(x0, y0), g_v.P(x0 + w * std::min(part, 1.0f), y0 + h), look::kGold, g_v.L(h / 2));
+}
+
 void FightUiDrawMenuNote(const HubFonts& f) {
     if (!f.body) return;
     BeginScreen();

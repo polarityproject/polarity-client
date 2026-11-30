@@ -73,5 +73,9 @@ void FightUiDrawStatusNote(const HubFonts& f, const std::string& text, uint32_t 
 // At the game's menus (Play Offline): a note at the top centre, how to get
 // back to the hub.
 void FightUiDrawMenuNote(const HubFonts& f);
+// In a match, while Start is held towards the leave modal (part 0..1): a
+// short bar at the bottom centre, filling, under "Hold for menu...". Shown
+// once the hold is longer than a tap.
+void FightUiDrawStartHold(const HubFonts& f, float part);
 
 } // namespace sfv::mod

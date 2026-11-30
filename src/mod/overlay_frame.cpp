@@ -35,10 +35,11 @@ void DrawPreviews() {
         else if (w == "set") p.set = true;
         else if (w == "vote") p.set = false, p.sidesPhase = NetView::Phase::PostMatch;
         else if (w == "p2p") p.relayed = false;
+        else if (w == "hold") p.hold = true;
         else if (w == "fade") {
             p.hud = true;
             p.fadeAt = GetTickCount64();
-        } else if (w == "off") p.hud = p.strip = p.desync = p.side[0] = p.side[1] = false;
+        } else if (w == "off") p.hud = p.strip = p.desync = p.side[0] = p.side[1] = p.hold = false;
     }
     if (g_sampleToasts) {
         g_sampleToasts = false;
@@ -60,6 +61,7 @@ void DrawPreviews() {
     }
     if (p.strip) DrawStrip(PreviewView(NetView::Phase::Running));
     if (p.side[0] || p.side[1]) DrawSides(PreviewView(p.sidesPhase), p.side);
+    if (p.hold) FightUiDrawStartHold(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, 0.6f);
     g_previewing = false;
 }
 
@@ -299,6 +301,7 @@ void Draw(IDXGISwapChain* swapChain) {
         else if (!sides && liveAlpha <= 0 && !HubOpen()) DrawStrip(view);
         if (sides) DrawSides(view);
     }
+    FightUiDrawStartHold(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, g_startHold);
     static bool leaveWas = false;
     if (leaveUp) {
         if (!leaveWas) FightUiResetLeaveModal();

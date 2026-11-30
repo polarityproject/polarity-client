@@ -121,6 +121,8 @@ inline std::atomic<bool> g_reloadChoices{false};
 inline std::atomic<bool> g_spectating{false};
 
 inline std::atomic<bool> g_watchPanelTap{false};
+// In a match: how far Start is held towards the leave modal (0..1).
+inline std::atomic<float> g_startHold{0};
 
 inline std::atomic<ULONGLONG> g_xinputAt{0};
 
@@ -401,8 +403,9 @@ struct Preview {
     bool ready[kNumPlayers] = {false, true};
     bool relayed = true;
     bool set = false;
+    bool hold = false; // the Start hold's bar, 60 % filled
 
-    bool Any() const { return hud || strip || desync || side[0] || side[1]; }
+    bool Any() const { return hud || strip || desync || side[0] || side[1] || hold; }
 };
 
 inline Preview g_preview;

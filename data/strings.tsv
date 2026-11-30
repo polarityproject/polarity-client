@@ -25,6 +25,7 @@ fight.vote.delay	Delay
 fight.vote.delay_frame	%d frame
 fight.vote.delay_frames	%d frames
 fight.menu_note	Back + Start or F1 for the Polarity menu
+fight.hold_menu	Hold for menu...
 
 # Words several screens use.
 common.on	On

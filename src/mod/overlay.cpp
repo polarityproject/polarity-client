@@ -107,7 +107,7 @@ void FeedPads(ImGuiIO& io) {
             Log("overlay: Back + Start: the hub");
             HubShow();
         } else if (g_spectating) g_watchPanelTap = true;
-        else if (g_inMatch) OverlaySetVisible(true);
+        else if (g_inMatch && !fresh) OverlaySetVisible(true); // F1; the pad holds Start (below)
     }
     chordWas = chord;
     constexpr ULONGLONG kTapMs = 450;
@@ -115,6 +115,30 @@ void FeedPads(ImGuiIO& io) {
     static ULONGLONG startDownAt = 0;
     const bool start = buttons & XINPUT_GAMEPAD_START;
     if (start && !startWas) startDownAt = GetTickCount64();
+    // In a match the leave modal opens with Start held kHoldToOpenMs (a tap is
+    // the match's: it skips the presentation); the bar under "Hold for
+    // menu..." fills meanwhile. Once it is open, a new press of Start closes it.
+    constexpr ULONGLONG kHoldToOpenMs = 2000;
+    static bool holdOpened = false; // by this hold: nothing more until Start is let go
+    const bool holding = g_inMatch && !g_spectating;
+    if (start && !startWas && holding && g_visible && !holdOpened) {
+        Log("overlay: Start again: the leave modal closes");
+        OverlaySetVisible(false);
+        holdOpened = true;
+    }
+    if (!start || !holding || g_visible || chordInPress) {
+        if (!start) holdOpened = false;
+        g_startHold = 0;
+    } else if (!holdOpened) {
+        const ULONGLONG held = GetTickCount64() - startDownAt;
+        g_startHold = static_cast<float>(held) / kHoldToOpenMs;
+        if (held >= kHoldToOpenMs) {
+            holdOpened = true;
+            g_startHold = 0;
+            Log("overlay: Start held: the leave modal");
+            OverlaySetVisible(true);
+        }
+    }
     if (!start && startWas && !chordInPress && g_spectating && !g_visible && GetTickCount64() - startDownAt < kTapMs) g_watchPanelTap = true;
     static bool backWas = false, backWithOther = false, yWas = false;
     static ULONGLONG backDownAt = 0;

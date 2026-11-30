@@ -42,9 +42,12 @@ Input, works too) and the keyboard keys the game assigns in Input2.ini
 it. A key the game assigns is its pad button, unless a text field took the
 keyboard last frame. The triggers count past XInput's threshold.
 
-Back + Start (or F1) opens the hub at the game's menus and the leave modal
-in a match; once per press, not again until both are let go nor within
-300 ms. The screen it opened does not see its Start until both are let go.
+Back + Start (or F1) opens the hub at the game's menus; once per press, not
+again until both are let go nor within 300 ms. The screen it opened does not
+see its Start until both are let go. In a match, Start held for 2 s opens
+the leave modal (F1 does at once), with a short bar under "Hold for menu..."
+filling meanwhile; a tap of Start stays the match's. A new press of Start
+closes the modal.
 Watching, a tap of Start alone (within 450 ms) opens the watch panel, a tap
 of Back alone shows the room chat, and Back + Y starts typing into it.
 
