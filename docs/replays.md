@@ -114,8 +114,12 @@ there, just after each round's "FIGHT!" and just before each round's call. A ste
 nearest keyframe at or before the frame before the target, runs the frames
 between as a rollback runs them (lean and muted), and runs the last one as
 it played, so the picture is that frame's. Lean ticks leave out work only
-the screen needs, as rollbacks do ([flow.md](flow.md)). The last few frames before the
-target run in full, so the camera follows the fight as it played. A jump
+the screen needs, as rollbacks do ([flow.md](flow.md)). The last 60 frames before the
+target run in full, so the camera and the HUD's banners are the ones that
+frame showed. Known issue: a seek that lands in R. Mika's Critical Art
+after Nadeshiko came in shows Nadeshiko from the start of her part, curled
+up, until the seek lands near the Critical Art's start. Her pawn's
+animation clock in the snapshot does not change it. A jump
 forward runs on from where the replay is.
 
 Which keyframes load:

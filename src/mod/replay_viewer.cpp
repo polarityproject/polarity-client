@@ -134,14 +134,13 @@ bool ReplayDriver::ViewerFrame(SfvGame& game) {
     if (seekTarget_ >= 0) {
         const ULONGLONG until = GetTickCount64() + 40;
         while (frame_ < seekTarget_ - 1 && frame_ <= last_ && GetTickCount64() < until && koScreenOver() && room()) {
-            Simulate(game, frame_ < seekTarget_ - 1 - warmFrames_);
+            Simulate(game, frame_ < seekTarget_ - 1 - kSeekWarmFrames);
         }
         if ((frame_ >= seekTarget_ - 1 || frame_ > last_) && koScreenOver()) {
             if (!stepBackMuted_) UiSoundMuteGame(false);
             if (frame_ == seekTarget_ - 1 && frame_ <= last_) Simulate(game, false);
             Log("replay: at frame %d (seek done), %s", frame_ - 1, HudStepReport().c_str());
             seekTarget_ = -1;
-            warmFrames_ = 0;
         }
     } else if (runToFight_ >= 0) {
         const ULONGLONG until = GetTickCount64() + 40;

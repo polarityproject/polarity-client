@@ -156,7 +156,6 @@ private:
     static constexpr ULONGLONG kTakeoverKoScreenMs = 2500;
     static constexpr ULONGLONG kTakeoverFadeMs = 350;
     static constexpr int kTakeoverRunMax = 60 * 60;
-    static constexpr int kTakeoverWarm = 60;
     static constexpr int kTakeoverKoTicks = 56;
 
     struct Takeover {
@@ -224,9 +223,10 @@ private:
     int runToFight_ = -1;
     Takeover takeover_;
     bool crossFight_ = false;
-    int warmFrames_ = 0;
     int handledSincePublish_ = 0;
     int ticksThisRender_ = 0;
+    // A seek's last frames before its target, run in full instead of lean.
+    static constexpr int kSeekWarmFrames = 60;
     static constexpr int kHudFightFrames = 120;
     static constexpr ULONGLONG kKoScreenMs = 1500;
     ULONGLONG lastKoMs_ = 0;

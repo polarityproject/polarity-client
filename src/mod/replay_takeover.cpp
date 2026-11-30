@@ -134,7 +134,6 @@ void ReplayDriver::TakeoverLoad(SfvGame& game) {
     if (k >= 0) {
         takeover_ = Takeover{};
         paused_ = true;
-        warmFrames_ = kTakeoverWarm;
         Seek(game, start);
     } else {
         const Keyframe& kept = takeover_.start;
