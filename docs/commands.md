@@ -151,6 +151,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `actorlog <ticks>`, `cinelog 2\|1\|0`, `camtrace <from tick> <to tick> [class]` | script runners, cinematics and camera objects per tick |
 | `camrollback 0\|1`, `camlog 0\|1` | camera views follow rollbacks (on by default); logs every view request |
 | `hudstep 0\|1` | replay runs keep the HUD's movies in step (on by default) |
+| `kabreseek 0\|1` | a viewer seek that leaves a move-summoned character (KAB_CMN_C) stuck seeks again from before its part (on by default) |
 | `soundrollback 0\|1` | the game's own rollback of sounds (on by default; 0: replayed ticks play theirs again) |
 | `soundlog <count>`, `bonelog <count> [caller rva]`, `drawlog <count> \| ticks <from> <to>` | the next sound cues, bone updates and draws |
 | `frameids 0\|1` | the game's restore callbacks get the game's own frame id (on by default) |

@@ -116,11 +116,11 @@ between as a rollback runs them (lean and muted), and runs the last one as
 it played, so the picture is that frame's. Lean ticks leave out work only
 the screen needs, as rollbacks do ([flow.md](flow.md)). The last 60 frames before the
 target run in full, so the camera and the HUD's banners are the ones that
-frame showed. Known issue: a seek that lands in R. Mika's Critical Art
-after Nadeshiko came in shows Nadeshiko from the start of her part, curled
-up, until the seek lands near the Critical Art's start. Her pawn's
-animation clock in the snapshot does not change it. A jump
-forward runs on from where the replay is.
+frame showed. A jump forward runs on from where the replay is.
+
+A seek can also land with a character a move brings in for a while (Nadeshiko
+in R. Mika's Critical Art) in the wrong pose or missing. Then it seeks again
+from before that character's part; see below.
 
 Which keyframes load:
 
@@ -180,6 +180,37 @@ own advance that frame captures for drawing). A movie is stepped only
 while its player plays (the native player's wrapper at +0x150, its
 playing flag at +0xA6, as `SetPause` at rva 0x17C72F0 uses them).
 `hudstep 0|1|2` turns it off, on, or on for the Announce movie only.
+
+### Characters a move brings in
+
+Some moves bring in a character for a while, such as Nadeshiko in R. Mika's
+Critical Art. A posable mesh component draws it, posed by the game itself
+(`kab_actors.cpp`); its animation object is a `KAB_CMN_C` (an actor, below).
+Each tick the battle's presentation task (rva 0x3A06C0, which lean ticks
+skip) sends the actor a play request: an animation, a time (-1 carries on)
+and flags. The actor keeps it at +0x3A0, with +0x4A0 set once it has one,
+and its animation's clock at +0x5B0. None of this is in the snapshot.
+
+When the character's part ends, the component frees its animation data
+(+0x720 becomes null) and the actor goes dormant. After a load back into
+the part, the task asks for the right time (+0x3A8), but a dormant actor
+never applies it: the character stays in its last pose, usually off
+screen, though its clock may even read the time asked for. Writing the
+clock or clearing +0x4A0 does not bring it back. Running the part's start
+again does, even in lean ticks.
+
+The actor takes the requested time once per rendered frame, so right after
+a seek its clock trails by the ticks of the seek's last rendered frame, and
+it catches up on the next one. Two rendered frames after a seek lands, each
+`KAB_CMN_C` actor with a requested time is checked. It is stuck if its
+component's animation data is gone, or if the time is more than 1.5 frames
+from its clock (a playing actor's clock trails the time it is asked for by
+a frame). Its part started that time's worth of frames before the frame
+shown. The viewer then seeks again, quietly, from 10 frames before that
+start (a keyframe at or before it) and on to the frame it was on, and that
+landing is not checked again. Where no keyframe that early loads, the
+battle starts again and runs to that frame. `kabreseek 0` turns this off.
+Replay Takeover's rewinds do not check.
 
 The stripe is the viewer's bar along the bottom of the screen, with its
 controls and a per-round counter. The counter counts action frames: 0 on a round's

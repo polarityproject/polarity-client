@@ -46,7 +46,10 @@ bool ReplayDriver::Warmup(SfvGame& game) {
     Log("replay: battle objects ready after %d neutral ticks (%s); state before frame 0 %s", game.ObjectsAt(),
         FlowRoundEndState().c_str(),
         differ ? ("differs in " + std::to_string(differ) + " regions").c_str() : "equal");
-    if (viewer_) HudStepFindMovies();
+    if (viewer_) {
+        HudStepFindMovies();
+        KabActorsFind();
+    }
     BattleDataCheckSoon(bench_ ? "benchmark" : "replay");
     if (bench_) benchSession_ = BenchmarkActivityText();
     BenchmarkNoteActivity(bench_ ? "benchmark" : "replay");

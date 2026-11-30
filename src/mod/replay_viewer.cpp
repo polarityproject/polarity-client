@@ -131,16 +131,37 @@ bool ReplayDriver::ViewerFrame(SfvGame& game) {
         const bool banner = FlowRoundCallRunning() || (wasFight_ && !roundStarts_.empty() && frame_ - roundStarts_.back() <= g_callAfter);
         return !banner;
     };
+    if (kabCheckIn_ > 0 && seekTarget_ < 0 && runToFight_ < 0 && !findRound_ && --kabCheckIn_ == 0) {
+        if (const KabStuck stuck = KabActorsStuck(frame_ - 1); stuck.partStart >= 0) {
+            const int from = std::max(1, stuck.partStart - kKabStartMargin);
+            Log("replay: at frame %d %s: seeking again from frame %d", frame_ - 1, stuck.text.c_str(), from - 1);
+            if (LoadableKey(from) >= 0) {
+                reseekTo_ = frame_;
+                Seek(game, from, true);
+            } else RestartAt(game, frame_);
+            if (restarting_) {
+                Finish(game);
+                return false;
+            }
+        }
+    }
     if (seekTarget_ >= 0) {
         const ULONGLONG until = GetTickCount64() + 40;
         while (frame_ < seekTarget_ - 1 && frame_ <= last_ && GetTickCount64() < until && koScreenOver() && room()) {
             Simulate(game, frame_ < seekTarget_ - 1 - kSeekWarmFrames);
         }
         if ((frame_ >= seekTarget_ - 1 || frame_ > last_) && koScreenOver()) {
-            if (!stepBackMuted_) UiSoundMuteGame(false);
+            if (!stepBackMuted_ && reseekTo_ < 0) UiSoundMuteGame(false);
             if (frame_ == seekTarget_ - 1 && frame_ <= last_) Simulate(game, false);
-            Log("replay: at frame %d (seek done), %s", frame_ - 1, HudStepReport().c_str());
             seekTarget_ = -1;
+            if (reseekTo_ >= 0) {
+                Log("replay: at frame %d, before the stuck part: on to frame %d", frame_ - 1, reseekTo_ - 1);
+                reseeked_ = true;
+                Seek(game, std::exchange(reseekTo_, -1), stepBackMuted_);
+            } else {
+                Log("replay: at frame %d (seek done), %s", frame_ - 1, HudStepReport().c_str());
+                kabCheckIn_ = std::exchange(reseeked_, false) ? 0 : kKabCheckFrames;
+            }
         }
     } else if (runToFight_ >= 0) {
         const ULONGLONG until = GetTickCount64() + 40;
@@ -317,6 +338,12 @@ void ReplayDriver::RestartAt(SfvGame& game, int target) {
 
 void ReplayDriver::Control(SfvGame& game, ReplayControl c, int arg) {
     const int shown = frame_ - 1;
+    if (c == ReplayControl::Seek || c == ReplayControl::Round) {
+        // A new seek replaces one still running again from before a stuck part.
+        reseekTo_ = -1;
+        reseeked_ = false;
+        kabCheckIn_ = 0;
+    }
     switch (c) {
         case ReplayControl::Pause: paused_ = true; break;
         case ReplayControl::Play:

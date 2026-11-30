@@ -15,6 +15,7 @@
 #include "mod/benchmark.h"
 #include "mod/hitch.h"
 #include "mod/hud_step.h"
+#include "mod/kab_actors.h"
 #include "mod/control.h"
 #include "mod/local_input.h"
 #include "mod/files.h"
@@ -227,12 +228,25 @@ private:
     int ticksThisRender_ = 0;
     // A seek's last frames before its target, run in full instead of lean.
     static constexpr int kSeekWarmFrames = 60;
+    // A seek again from before a stuck KAB_CMN_C actor's part (kab_actors.h)
+    // starts this many frames before the part's start its asked time gives.
+    static constexpr int kKabStartMargin = 10;
+    // The actors take their requested time once per rendered frame, so the
+    // check waits this many rendered frames after a seek lands.
+    static constexpr int kKabCheckFrames = 2;
     static constexpr int kHudFightFrames = 120;
     static constexpr ULONGLONG kKoScreenMs = 1500;
     ULONGLONG lastKoMs_ = 0;
     ULONGLONG koHoldUntil_ = 0;
     uint32_t roundEndsSeen_ = 0;
     int seekTarget_ = -1;
+    // The target of a seek that is running again from before a stuck
+    // actor's part first; -1: none.
+    int reseekTo_ = -1;
+    // The seek landing now is that second run's: not checked again.
+    bool reseeked_ = false;
+    // Rendered frames until the landed seek's KAB_CMN_C check; 0: none due.
+    int kabCheckIn_ = 0;
     int framesPerRender_ = 0;
     int keyWarnings_ = 0;
     int keyframeLoads_ = 0;

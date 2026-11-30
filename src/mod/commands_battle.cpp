@@ -10,6 +10,7 @@
 #include "mod/battle_setup.h"
 #include "mod/camera_rollback.h"
 #include "mod/hud_step.h"
+#include "mod/kab_actors.h"
 #include "mod/watch.h"
 #include "mod/log.h"
 #include "mod/ue4.h"
@@ -49,6 +50,12 @@ void HudstepCommand(const std::string&, std::stringstream& ss) {
     const HudStepMode mode = on == 2 ? HudStepMode::AnnounceOnly : on ? HudStepMode::AnnounceAndCockpit
                                                                       : HudStepMode::Off;
     FlowRunOnGameThread([mode] { HudStepSet(mode); });
+}
+
+void KabreseekCommand(const std::string&, std::stringstream& ss) {
+    int on = 1;
+    ss >> on;
+    KabActorsSetReseek(on != 0);
 }
 
 void CamtraceCommand(const std::string&, std::stringstream& ss) {
@@ -416,6 +423,7 @@ constexpr Command kCommands[] = {
     {"camrollback", CamrollbackCommand},
     {"camlog", CamrollbackCommand},
     {"hudstep", HudstepCommand},
+    {"kabreseek", KabreseekCommand},
     {"camtrace", CamtraceCommand},
     {"cinelog", CinelogCommand},
     {"actorlog", ActorlogCommand},
