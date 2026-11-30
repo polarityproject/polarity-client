@@ -23,9 +23,9 @@ namespace {
 void DrawPrompts(ImDrawList* d, const SelectFonts& f, const std::vector<Prompt>& prompts) { ui::DrawPrompts(d, f.text, prompts); }
 
 SelectData g_data;
-const char* const kTopLeft[] = {"RYU", "CNL", "RMK", "RSD", "NSH", "Z21", "Z23", "Z28", "Z32", "Z36", "Z39"};
+const char* const kTopLeft[] = {"RYU", "CNL", "RMK", "RSD", "ALX", "Z21", "Z23", "Z28", "Z32", "Z36", "Z39"};
 const char* const kTopRight[] = {"KEN", "CMY", "BLR", "NCL", "GUL", "Z20", "Z25", "Z29", "Z33", "Z37", "Z41"};
-const char* const kBottomLeft[] = {"ALX", "KRN", "ZGF", "LAR", "IBK", "JRI", "Z22", "Z26", "Z30", "Z34", "Z38", "Z42"};
+const char* const kBottomLeft[] = {"NSH", "KRN", "ZGF", "LAR", "IBK", "JRI", "Z22", "Z26", "Z30", "Z34", "Z38", "Z42"};
 const char* const kBottomRight[] = {"VEG", "BRD", "DSM", "FAN", "BSN", "URN", "Z24", "Z27", "Z31", "Z35", "Z40", "ELV"};
 
 } // namespace
