@@ -311,11 +311,11 @@ void Chat(ImDrawList* d, const HubFonts& f, const RoomsView& v, bool* clickedBox
     std::string typingLine;
     if (!typing.empty()) {
         std::string names;
-        for (const std::string& n : typing) names += (names.empty() ? "" : ", ") + n;
+        for (const std::string& n : typing) names += (names.empty() ? "" : TR(Str::room_chat_name_separator)) + n;
         typingLine = TRF(typing.size() == 1 ? Str::room_chat_typing_one : Str::room_chat_typing_many, names.c_str());
         if (TextW(f.body, 16, typingLine) > 610) typingLine = TR(Str::room_chat_typing_lots);
     }
-    const float wrap = 610, size = 19, top = kChatTop + 36, viewBottom = typingLine.empty() ? 773 : 753;
+    const float wrap = 610, size = 19, top = kChatTop + 36, viewBottom = typingLine.empty() ? 773.0f : 753.0f;
     const ImVec2 ca = g_v.P(894, top), cb = g_v.P(1550, viewBottom);
     if (const int w = WheelSteps(ca, cb)) g.chatScroll += w * 40.0f;
     if (g.typing) {

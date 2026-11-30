@@ -359,8 +359,8 @@ void Client::Mirror(const WeyveRoomView& v) {
                                                                                                   : 0;
         const auto watch = m.data.find("w");
         if (watch != m.data.end() && !watch->second.empty()) r.watching = std::atoi(watch->second.c_str()) - 1;
-        const auto typing = m.data.find("ty");
-        r.typing = typing != m.data.end() && typing->second == "1";
+        const auto typingData = m.data.find("ty");
+        r.typing = typingData != m.data.end() && typingData->second == "1";
         r.owner = m.id == shared.view.owner;
         const auto ping = pings.find(m.id);
         if (ping != pings.end() && !ping->second.empty() && m.id != v.self) {
