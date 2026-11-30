@@ -689,11 +689,17 @@ uint8_t* FlowRoundFlowState() {
 
 uint8_t* FlowRoundDirector() { return LiveRoundDirector(); }
 
+uint8_t* FlowDisplayRequests() {
+    uint8_t* task = g_displayTask;
+    return task && IsReadable(task + kDisplayRequestsAt, kDisplayRequestsSize) ? task + kDisplayRequestsAt : nullptr;
+}
+
 void FlowResetRoundFlow() {
     g_roundFlow = {};
     g_roundCall = false;
     g_roundCallPhase = -1;
     g_roundDirector = nullptr;
+    g_displayTask = nullptr;
 }
 
 } // namespace sfv::mod

@@ -18,8 +18,11 @@ std::atomic<bool> g_taskProfiling{false};
 
 std::mutex g_resimSkipMutex;
 
+// The phase 4 tasks a lean replayed tick skips: presentation the newest tick
+// makes up for. The display task (kDisplayTask) is not one of them: it keeps
+// the display mask the fighters' effects read.
 const std::vector<uintptr_t> kLeanResimTasks = {kClassKey | 0x2C63BB8, kClassKey | 0x2C63E00, kClassKey | 0x2C64100,
-                                                0x3E3490, 0x4D6B40, 0x37D1B0};
+                                                0x4D6B40, 0x37D1B0};
 
 std::vector<uintptr_t> g_resimSkip = kLeanResimTasks;
 
@@ -42,6 +45,10 @@ uint64_t TaskThunkDetour(void* closure, void* a2, void* a3, void* a4) {
         if (*reinterpret_cast<const uintptr_t*>(c) == g_base + kPhaseMachineTask) {
             g_phaseMachine = reinterpret_cast<uint8_t*>(*reinterpret_cast<const uintptr_t*>(c + kThunkObjectOff) +
                                                         *reinterpret_cast<const int32_t*>(c + kThunkAdjustOff));
+        }
+        if (*reinterpret_cast<const uintptr_t*>(c) == g_base + kDisplayTask) {
+            g_displayTask = reinterpret_cast<uint8_t*>(*reinterpret_cast<const uintptr_t*>(c + kThunkObjectOff) +
+                                                       *reinterpret_cast<const int32_t*>(c + kThunkAdjustOff));
         }
         if (*reinterpret_cast<const uintptr_t*>(c) == g_base + kRoundDirectorTask) {
             auto* d = reinterpret_cast<uint8_t*>(*reinterpret_cast<const uintptr_t*>(c + kThunkObjectOff) +

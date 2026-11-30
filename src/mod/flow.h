@@ -290,11 +290,15 @@ uint32_t FlowDrivenTicks();
 void FlowRunRoundDirector();
 void FlowRoundDirectorFromSnapshot();
 uint8_t* FlowRoundFlowState();
+// The display task's requests and last tick's copy of them (flow_internal.h
+// kDisplayTask), once the battle has run that task, else nullptr.
+uint8_t* FlowDisplayRequests();
+constexpr size_t kDisplayRequestsSize = 0x110;
 // The battle's round director task object (research: replay traps), or nullptr.
 uint8_t* FlowRoundDirector();
 // Start during a netplay match, for the tick about to run (from both
 // players' inputs): outside the fight (intro, round call, KO, win poses) once
-// both players have pressed it, Start for a few ticks (for both players'
+// either player has pressed it, Start for a few ticks (for both players'
 // values: the intro takes it from player 1) to skip the intro or the round's
 // win pose; otherwise nothing. After the match's end it also presses Start
 // on each game's own pad input: the win screens read it there. The

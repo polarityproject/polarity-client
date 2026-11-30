@@ -176,6 +176,16 @@ constexpr uintptr_t kPhaseMachineTask = 0x3DD890;
 
 inline std::atomic<uint8_t*> g_phaseMachine{nullptr};
 
+// The battle task that keeps the display mask (sfv_offsets.h game::display):
+// each tick it compares four requests (+0x160, 0x20 each) with last tick's
+// copy (+0x1E8) and sets the mask's bits back when a request ends, then
+// copies them over and clears the requests. The game's snapshot leaves the
+// copy out, so a resimulated tick missed the end of a request.
+constexpr uintptr_t kDisplayTask = 0x3E3490;
+constexpr uint32_t kDisplayRequestsAt = 0x160;
+
+inline std::atomic<uint8_t*> g_displayTask{nullptr};
+
 constexpr uint32_t kDirectorRecord = 0xF8;
 
 constexpr uint32_t kDirectorTimers = 0x110C4;

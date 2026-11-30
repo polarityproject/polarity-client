@@ -242,6 +242,8 @@ bool SfvGame::RefreshRegions() {
     std::vector<ExtraRegion> flow;
     if (extras) {
         flow.push_back({"flow.round", FlowRoundFlowState(), kRoundFlowStateSize});
+        flow.push_back({"display.mask", reinterpret_cast<uint8_t*>(image_.base + game::display::kMask), game::display::kMaskSize});
+        if (uint8_t* requests = FlowDisplayRequests()) flow.push_back({"display.requests", requests, kDisplayRequestsSize});
         for (size_t i = 0; i < gameRegions; i++) {
             if (raw[i].second != kSoulEntityRegionSize) continue;
             uint8_t* entity = raw[i].first - kSoulEntityRegionAt;

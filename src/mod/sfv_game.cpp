@@ -160,7 +160,7 @@ void SfvGame::RunPostRestoreCallbacks(const game::FrameId& gameId, const game::F
 std::string SfvGame::BuildId() const {
     char buf[128];
     const uint64_t noise = NoiseHash();
-    std::snprintf(buf, sizeof(buf), "sfv-%08X/adapter-13/sim-%d/map-%016llx/noise-%016llx", image_.timestamp, kSimVersion,
+    std::snprintf(buf, sizeof(buf), "sfv-%08X/adapter-14/sim-%d/map-%016llx/noise-%016llx", image_.timestamp, kSimVersion,
                   static_cast<unsigned long long>(stateMap_ ? stateMap_->Fingerprint() : 0),
                   static_cast<unsigned long long>(noise));
     return buf;

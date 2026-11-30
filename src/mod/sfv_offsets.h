@@ -111,6 +111,17 @@ constexpr uint32_t kTicks = 0x150;
 constexpr uint32_t kTicksSize = 0x8;
 } // namespace singleton
 
+namespace display {
+// A mask of what the battle shows, in the exe's data: 0x1F shows everything.
+// Battle code clears and sets its bits (rva 0x308F10 from 0x3E0F69 and
+// 0x3E357B, around a KO and cinematics). The fighters' effect code reads it
+// (rva 0x2FBF00: "== 0x1F") to decide whether to add an effect, so a
+// rollback across a change of it added different effects (bundle 225435:
+// the s1624 +0x2C0 effect count desyncs, b74e14ba under stress 8).
+constexpr uint32_t kMask = 0x39DA140;
+constexpr uint32_t kMaskSize = 0x4;
+} // namespace display
+
 namespace presentation {
 // Animation clocks (float seconds, then 1.0f) the battle ticks advance:
 // KBP_BattlePawn_C and KBP_BattleViewTarget_C (outside_probe.h found them).
