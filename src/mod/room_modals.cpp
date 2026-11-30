@@ -36,7 +36,7 @@ std::string LeaveText(const RoomsView& v) {
 void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const PromptList& prompts, const std::string& hint, ImU32 hintCol, int* clicked) {
     const keeper::TableState& s = v.tableViews[t].s;
     ImFont* bold = f.bold ? f.bold : f.strong;
-    const float x0 = 380, w = 840, h = 616, y0 = 142, x1 = x0 + w;
+    const float x0 = 380, w = 840, h = 672, y0 = 114, x1 = x0 + w;
     ModalSpec m;
     m.x0 = x0, m.y0 = y0, m.w = w, m.h = h;
     m.kicker = TRF(Str::room_card_kicker, t + 1);
@@ -104,20 +104,21 @@ void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const Pro
          left > 0 ? TRF(Str::room_card_ready_in, static_cast<int>(left + 0.99)) : std::string(TR(Str::room_card_out_of_time)), 0.5f);
     d->AddRectFilled(g_v.P(x0 + 28, ty + 40), g_v.P(x1 - 28, ty + 44), Rgba(255, 255, 255, 31));
     d->AddRectFilled(g_v.P(x0 + 28, ty + 40), g_v.P(x0 + 28 + (w - 56) * static_cast<float>(left / total), ty + 44), kGold);
-    const char* const kRows[] = {TR(Str::room_card_row_vskill), TR(Str::room_card_row_vtrigger), TR(Str::room_card_row_delay)};
+    const char* const kRows[] = {TR(Str::room_card_row_character), TR(Str::room_card_row_vskill), TR(Str::room_card_row_vtrigger), TR(Str::room_card_row_delay)};
     const float rx0 = x0 + 160, rx1 = x1 - 160, vx = rx1 - 150;
     for (int r = 0; r < kCardRows; r++) {
         const float ry = ty + 62 + r * 56;
-        const bool on = r == g.cardRow, usable = r == kCardDelay || g_cardPick.editable;
+        const bool on = r == g.cardRow, usable = r == kCardDelay || r == kCardChara || g_cardPick.editable;
         Control(d, rx0, ry, rx1, ry + 50, on);
         const ImU32 col = on ? look::kInk : usable ? kCream
                                                    : Rgba(244, 241, 232, 110);
         Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(rx0 + 22, ry + 12), col, kRows[r]);
-        std::string value = r == kCardDelay        ? TRF(g.cardDelay == 1 ? Str::common_frame : Str::common_frames, g.cardDelay)
+        std::string value = r == kCardChara        ? CharaName(g_cardPick.chara)
+                            : r == kCardDelay      ? TRF(g.cardDelay == 1 ? Str::common_frame : Str::common_frames, g.cardDelay)
                             : !g_cardPick.editable ? std::string(TR(Str::common_random))
                                                    : SkillLabel(g_cardPick.chara, r == kCardVTrigger, r == kCardVTrigger ? g.cardVt : g.cardVs);
         Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(vx, ry + 12), col, Ellipsize(bold, 19, value, 230), 0.5f);
-        if (on && usable) {
+        if (on && usable && r != kCardChara) {
             d->AddTriangleFilled(g_v.P(vx - 128, ry + 19), g_v.P(vx - 128, ry + 31), g_v.P(vx - 138, ry + 25), look::kInk);
             d->AddTriangleFilled(g_v.P(vx + 128, ry + 19), g_v.P(vx + 138, ry + 25), g_v.P(vx + 128, ry + 31), look::kInk);
         }
@@ -126,7 +127,66 @@ void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const Pro
             g.cardMouseDir = on ? (MouseIn(g_v.P(rx0, ry), g_v.P(vx, ry + 50)) ? -1 : 1) : 0;
         }
     }
-    Text(d, f.body, g_v.L(17), g_v.P(x0 + w / 2, ty + 62 + 3 * 56 + 6), kSoft, TR(Str::room_card_time_out), 0.5f);
+    Text(d, f.body, g_v.L(17), g_v.P(x0 + w / 2, ty + 62 + kCardRows * 56 + 6), kSoft, TR(Str::room_card_time_out), 0.5f);
+}
+
+std::string CharaName(const std::string& code) {
+    const auto it = g_names.find(code);
+    return it != g_names.end() ? it->second : code;
+}
+
+void CharaList(ImDrawList* d, const HubFonts& f, RoomScreenInput* in) {
+    std::vector<const RoomChara*> list;
+    for (const RoomChara& c : g_charas) {
+        if (c.owned) list.push_back(&c);
+    }
+    const int n = static_cast<int>(list.size());
+    if (n == 0) {
+        g.charaList = false;
+        return;
+    }
+    ImFont* bold = f.bold ? f.bold : f.strong;
+    constexpr int kCols = 6;
+    constexpr float kTileW = 230, kTileH = 58, kGapX = 10, kGapY = 8, kPic = 46;
+    const int rows = (n + kCols - 1) / kCols;
+    g.charaCursor = std::clamp(g.charaCursor, 0, n - 1);
+    ModalSpec m;
+    m.w = kCols * kTileW + (kCols - 1) * kGapX + 2 * 28;
+    m.x0 = (1600 - m.w) / 2;
+    const float gridY = 44 + 22;
+    m.h = gridY + rows * kTileH + (rows - 1) * kGapY + 24 + 48;
+    m.y0 = std::max(8.0f, (900 - m.h) / 2);
+    m.kicker = TR(Str::room_card_chara_kicker);
+    m.hint = TR(Str::room_card_chara_hint);
+    m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_cancel)}};
+    ui::Modal(d, bold, f.body, m, nullptr);
+    const float gx = m.x0 + 28, gy = m.y0 + gridY;
+    int clicked = -1;
+    for (int i = 0; i < n; i++) {
+        const RoomChara& c = *list[i];
+        const float x = gx + (i % kCols) * (kTileW + kGapX), y = gy + (i / kCols) * (kTileH + kGapY);
+        const bool here = c.code == g_cardPick.chara;
+        Control(d, x, y, x + kTileW, y + kTileH, false);
+        if (const TextureView* t = Texture(CharaTex(c.code, "CharaSelectIconLeft"))) {
+            const float aspect = t->height ? static_cast<float>(t->width) / t->height : 1.0f;
+            const float visible = std::min(1.0f, (kPic / (kTileH - 2)) / aspect);
+            Image(d, t, g_v.P(x + 1, y + 1), g_v.P(x + 1 + kPic, y + kTileH - 1), ImVec2(0.5f - visible / 2, 0), ImVec2(0.5f + visible / 2, 1));
+        }
+        Text(d, here ? bold : f.strong, g_v.L(17), g_v.P(x + kPic + 14, y + 18), here ? kGold : kCream, Ellipsize(f.strong, 17, c.name, kTileW - kPic - 24));
+        if (i == g.charaCursor) Ring(d, x, y, x + kTileW, y + kTileH);
+        if (g_inputOn && Clicked() && MouseIn(g_v.P(x, y), g_v.P(x + kTileW, y + kTileH))) clicked = i;
+    }
+    if (!g_inputOn || ImGui::GetFrameCount() == g.charaListFrame) return;
+    g.charaCursor = MoveInGrid(g.charaCursor, n, kCols);
+    if (clicked >= 0) g.charaCursor = clicked;
+    if (Confirm() || clicked >= 0) {
+        in->chara = list[g.charaCursor]->code;
+        g.charaList = false;
+        g.cardRow = kCardVSkill; // on from the character: its skills, or A for Ready
+        Log("room screen: the card's character: %s", in->chara.c_str());
+    } else if (Back()) {
+        g.charaList = false;
+    }
 }
 
 } // namespace roomui

@@ -29,7 +29,14 @@ void RoomSetCardDelay(int frames) { g_suggestedDelay = std::clamp(frames, 0, kMa
 
 void RoomSetTableHandoff(const TableHandoff& handoff) { g_handoff = handoff; }
 
-void RoomSetCardPick(const CardPick& pick) { g_cardPick = pick; }
+void RoomSetCardPick(const CardPick& pick) {
+    // Another character (the card's Character list): its loadout's V-Skill and V-Trigger.
+    if (pick.chara != g_cardPick.chara) {
+        g.cardVs = pick.vskill;
+        g.cardVt = pick.vtrigger;
+    }
+    g_cardPick = pick;
+}
 
 void RoomToggleMuteForTest(uint32_t id) {
     if (!g.muted.erase(id)) g.muted.insert(id);
@@ -40,9 +47,10 @@ bool RoomMemberMuted(uint32_t id) { return g.muted.count(id) != 0; }
 
 void RoomSetSkillNames(std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> names) { g_skillNames = std::move(names); }
 
-void RoomSetCharaNames(std::vector<std::pair<std::string, std::string>> codeToName) {
+void RoomSetCharas(std::vector<RoomChara> charas) {
     g_names.clear();
-    for (auto& [code, name] : codeToName) g_names[code] = name;
+    for (const RoomChara& c : charas) g_names[c.code] = c.name;
+    g_charas = std::move(charas);
 }
 
 void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomScreenInput* in) {
@@ -130,8 +138,10 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     if (g.typing && takeInput) ui::g_textEntry = true;
     bool send = false;
     if (g.cardTable >= 0) {
-        if (!g.cardReady) {
-            const auto usable = [](int r) { return r == kCardDelay || g_cardPick.editable; };
+        if (g.charaList) {
+            // CharaList (drawn with the card) takes the input.
+        } else if (!g.cardReady) {
+            const auto usable = [](int r) { return r == kCardDelay || r == kCardChara || g_cardPick.editable; };
             if (!usable(g.cardRow)) g.cardRow = kCardDelay;
             if (Up()) {
                 for (int r = g.cardRow - 1; r >= 0; r--) {
@@ -144,12 +154,17 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             if (Down()) g.cardRow = std::min(kCardRows - 1, g.cardRow + 1);
             int dir = Left() ? -1 : Right() ? 1
                                             : 0;
+            const bool clickedChara = g.cardMouseRow == kCardChara;
             if (g.cardMouseRow >= 0) {
                 g.cardRow = g.cardMouseRow;
                 dir = g.cardMouseDir;
                 g.cardMouseRow = -1;
             }
-            if (dir && g.cardRow == kCardDelay) g.cardDelay = std::clamp(g.cardDelay + dir, 0, kMaxCardDelay);
+            const bool confirm = Confirm();
+            const bool openList = g.cardRow == kCardChara && (confirm || clickedChara);
+            if (dir && g.cardRow == kCardChara) {
+                // a list, not steps: A opens it
+            } else if (dir && g.cardRow == kCardDelay) g.cardDelay = std::clamp(g.cardDelay + dir, 0, kMaxCardDelay);
             else if (dir) {
                 const bool trigger = g.cardRow == kCardVTrigger;
                 int& value = trigger ? g.cardVt : g.cardVs;
@@ -157,7 +172,17 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
                 value = (value - 1 + dir + n) % n + 1;
                 (trigger ? in->vtrigger : in->vskill) = value;
             }
-            if (Confirm()) {
+            if (openList) {
+                g.charaList = true;
+                g.charaListFrame = ImGui::GetFrameCount();
+                g.charaCursor = 0;
+                int owned = 0;
+                for (const RoomChara& c : g_charas) {
+                    if (!c.owned) continue;
+                    if (c.code == g_cardPick.chara) g.charaCursor = owned;
+                    owned++;
+                }
+            } else if (confirm) {
                 g.cardReady = true;
                 Request(in, "ready", {std::to_string(g.cardTable)});
                 in->delay = g.cardDelay;
@@ -436,6 +461,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         Dialog(d, f, TR(Str::room_dialog_owner), TRF(Str::room_dialog_remove, NameOf(v, g.removing).c_str()), TR(Str::room_dialog_remove_text), true,
                TR(Str::room_bar_remove), TR(Str::common_prompt_cancel), prompts, &clicked, &pressed);
     } else if (g.modal == Modal::Rules) RulesModal(f, v, prompts, &clicked);
+    if (g.cardTable >= 0 && g.charaList) CharaList(d, f, in);
+    if (g.cardTable < 0) g.charaList = false;
     if (pressed >= 0 && g_inputOn) {
         if (pressed == 0 && g.modal == Modal::Leaving) in->leave = true;
         else if (pressed == 0) Request(in, "kick", {std::to_string(g.removing)});

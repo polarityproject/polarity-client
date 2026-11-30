@@ -68,6 +68,9 @@ struct State {
     int cardDelay = 2;
     bool cardReady = false;
     int cardRow = kCardVSkill;
+    bool charaList = false; // the card's Character list is open
+    int charaCursor = 0;
+    int charaListFrame = -1; // the frame it opened: the press that opened it is not its own
     int cardVs = 1, cardVt = 1;
     int cardMouseRow = -1, cardMouseDir = 0;
     int oppVs = 0, oppVt = 0;
@@ -81,11 +84,16 @@ struct State {
 inline State g;
 inline TableHandoff g_handoff;
 inline std::map<std::string, std::string> g_names;
+inline std::vector<RoomChara> g_charas;
 inline std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> g_skillNames;
 inline CardPick g_cardPick;
 
 std::string SkillLabel(const std::string& code, bool trigger, int index);
 int SkillCount(const std::string& code, bool trigger);
+// A character's name from the overlay's tables, or its code.
+std::string CharaName(const std::string& code);
+// The your-turn card's Character list (g.charaList): A picks (in->chara), B closes.
+void CharaList(ImDrawList* d, const HubFonts& f, RoomScreenInput* in);
 const RoomMember* Member(const RoomsView& v, uint32_t id);
 std::string NameOf(const RoomsView& v, uint32_t id);
 std::vector<RoomMember> PlayerOrder(const RoomsView& v);

@@ -467,10 +467,13 @@ room.card.ping	PING
 room.card.waiting_for	Waiting for %s.
 room.card.ready_in	Ready in %d
 room.card.out_of_time	Out of time
+room.card.row_character	Character
 room.card.row_vskill	V-Skill
 room.card.row_vtrigger	V-Trigger
 room.card.row_delay	Input delay
 room.card.time_out	If time runs out, you go to the back of the queue.
+room.card.chara_kicker	CHARACTER
+room.card.chara_hint	Your My Character loadout for each comes with it.
 room.handoff.both_ready	Both ready
 room.handoff.set_up	Match set up
 room.handoff.setting_up	Setting up the match

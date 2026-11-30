@@ -50,6 +50,7 @@ struct RoomScreenInput {
     bool cancelHandoff = false;   // B on the connecting modal: out of this set before it began
     int watch = -2;               // X on a table: watch it (M5); -1 stop watching; -2 nothing
     int vskill = 0, vtrigger = 0; // the card: a V-Skill or V-Trigger chosen (from 1); 0 unchanged
+    std::string chara;            // the card's Character list: a character chosen (its saved loadout comes with it)
 };
 
 // The table rules editor: the room owner's (Start in a room) and the room
@@ -111,7 +112,14 @@ bool RoomMemberMuted(uint32_t id);
 void RoomDrawScreen(const HubFonts& fonts, const RoomsView& view, bool takeInput, RoomScreenInput* input);
 // Ready to start a card at this delay (the overlay works it out per opponent).
 void RoomSetCardDelay(int frames);
-// A character's name for the seat cards ("Chun-Li"), from the overlay's tables.
-void RoomSetCharaNames(std::vector<std::pair<std::string, std::string>> codeToName);
+
+// The characters, in the select screen's order: names for the seat cards
+// ("Chun-Li"), and the your-turn card's Character list (owned ones only).
+struct RoomChara {
+    std::string code, name;
+    bool owned = false;
+};
+
+void RoomSetCharas(std::vector<RoomChara> charas);
 
 } // namespace sfv::mod

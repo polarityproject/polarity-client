@@ -427,28 +427,32 @@ CardPick TablePick(const NetplayOptions& o, const std::string& favorite) {
     return p;
 }
 
-void SetTableSkills(int vskill, int vtrigger) {
-    InitChoices();
-    if (!g_choices.initialised) return;
-    Choices& c = g_choices;
+// The choices as the table pick has them (else the profile's favorite).
+// False for Eleven (a random fighter each time) or a pick not in the tables.
+bool TableChoices(Choices& c) {
     const NetplayOptions now = NetOptions();
-    if (now.hasPick) {
-        if (IsElevenSetup(now.pick)) return;
-        const std::string code = UnpackCode(now.pick.character);
-        const auto it = std::find(g_tables.charas.begin(), g_tables.charas.end(), code);
-        if (it == g_tables.charas.end()) return;
-        c.chara = static_cast<int>(it - g_tables.charas.begin());
-        c.costume = now.pick.costume;
-        c.color = now.pick.color;
-        c.vskill = now.pick.vskill + 1;
-        c.vtrigger = now.pick.vtrigger + 1;
-        c.variant = now.pick.variation;
-        c.comment = now.pick.comment;
-    } else {
+    if (!now.hasPick) {
         ApplyProfileFavorite(c);
+        return true;
     }
-    if (vskill > 0) c.vskill = vskill;
-    if (vtrigger > 0) c.vtrigger = vtrigger;
+    if (IsElevenSetup(now.pick)) return false;
+    const std::string code = UnpackCode(now.pick.character);
+    const auto it = std::find(g_tables.charas.begin(), g_tables.charas.end(), code);
+    if (it == g_tables.charas.end()) return false;
+    c.chara = static_cast<int>(it - g_tables.charas.begin());
+    c.costume = now.pick.costume;
+    c.color = now.pick.color;
+    c.vskill = now.pick.vskill + 1;
+    c.vtrigger = now.pick.vtrigger + 1;
+    c.variant = now.pick.variation;
+    c.comment = now.pick.comment;
+    return true;
+}
+
+// The choices become the table pick: now outside a session, for the next one
+// during it; saved either way.
+void CommitTablePick() {
+    Choices& c = g_choices;
     c.pick = true;
     PickValid(c);
     const NetplayOptions o = ChosenOptions();
@@ -462,6 +466,30 @@ void SetTableSkills(int vskill, int vtrigger) {
         }
         if (!g_panelPath.empty()) ConfigSaveNetplayChoices(g_panelPath, NetOptions(), NetOptions().stageCode);
     });
+}
+
+// The card's Character list: that character with its saved loadout.
+void SetTableCharacter(const std::string& code) {
+    InitChoices();
+    if (!g_choices.initialised) return;
+    const auto it = std::find(g_tables.charas.begin(), g_tables.charas.end(), code);
+    if (it == g_tables.charas.end()) return;
+    Choices& c = g_choices;
+    if (!TableChoices(c)) c.chara = ElevenIndex();
+    SwitchCharacter(c, static_cast<int>(it - g_tables.charas.begin()));
+    CommitTablePick();
+    Log("overlay: the card's character: %s costume %d color %d V-Skill %d V-Trigger %d", g_tables.charas[c.chara].c_str(), c.costume, c.color,
+        c.vskill, c.vtrigger);
+}
+
+void SetTableSkills(int vskill, int vtrigger) {
+    InitChoices();
+    if (!g_choices.initialised) return;
+    Choices& c = g_choices;
+    if (!TableChoices(c)) return;
+    if (vskill > 0) c.vskill = vskill;
+    if (vtrigger > 0) c.vtrigger = vtrigger;
+    CommitTablePick();
     Log("overlay: the card's pick: %s V-Skill %d V-Trigger %d", g_tables.charas[c.chara].c_str(), c.vskill, c.vtrigger);
 }
 
@@ -663,12 +691,23 @@ void DrawHubScreens(bool takeInput) {
             }
         }
         RoomSetCardDelay(NetPreferredDelay(opponentPing));
+        // Again whenever the owned count changes: the profile's list is read
+        // after the tables, so at first nothing counts as owned.
+        static int ownedSent = -1;
+        if (g_tables.loaded) {
+            const int count = static_cast<int>(std::min(g_tables.charas.size(), g_tables.labels.size()));
+            int owned = 0;
+            for (int i = 0; i < count; i++) owned += CharaOwned(i) ? 1 : 0;
+            if (owned != ownedSent) {
+                ownedSent = owned;
+                std::vector<RoomChara> charas;
+                for (int i = 0; i < count; i++) charas.push_back({g_tables.charas[i], g_tables.labels[i], CharaOwned(i)});
+                RoomSetCharas(std::move(charas));
+            }
+        }
         static bool namesSet = false;
         if (!namesSet && g_tables.loaded) {
             namesSet = true;
-            std::vector<std::pair<std::string, std::string>> names;
-            for (size_t i = 0; i < g_tables.charas.size() && i < g_tables.labels.size(); i++) names.push_back({g_tables.charas[i], g_tables.labels[i]});
-            RoomSetCharaNames(std::move(names));
             std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> skills;
             for (size_t i = 0; i < g_tables.charas.size() && i < g_tables.vskills.size() && i < g_tables.vtriggers.size(); i++) {
                 skills[g_tables.charas[i]] = {g_tables.vskills[i], g_tables.vtriggers[i]};
@@ -701,6 +740,7 @@ void DrawHubScreens(bool takeInput) {
         if (!in.request.empty()) RoomsTable(in.request, in.args);
         if (in.delay >= 0) g_tableDelay = in.delay;
         if (in.vskill > 0 || in.vtrigger > 0) SetTableSkills(in.vskill, in.vtrigger);
+        if (!in.chara.empty()) SetTableCharacter(in.chara);
         if (in.myCharacter && !g_myCharacterOpen) OpenMyCharacter();
         if (in.training) StartRoomTraining(rooms);
         if (in.watch != -2) {

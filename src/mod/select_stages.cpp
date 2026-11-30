@@ -118,22 +118,6 @@ void StagePicture(ImDrawList* d, const std::string& code, float x0, float y0, fl
     Image(d, t, g_v.P(x0, y0), g_v.P(x1, y1), ImVec2(0.5f - visible / 2, 0), ImVec2(0.5f + visible / 2, 1), dim ? Rgba(95, 95, 95) : IM_COL32_WHITE);
 }
 
-int MoveInGrid(int at, int n, int cols) {
-    const int row = at / cols, col = at % cols, rowLen = std::min(cols, n - row * cols);
-    if (Left()) return row * cols + (col + rowLen - 1) % rowLen;
-    if (Right()) return row * cols + (col + 1) % rowLen;
-    if (Up()) {
-        int to = at - cols;
-        if (to < 0) {
-            to = ((n - 1) / cols) * cols + col;
-            if (to >= n) to -= cols;
-        }
-        return to;
-    }
-    if (Down()) return at + cols < n ? at + cols : col;
-    return at;
-}
-
 void DrawVariantList(ImDrawList* d, const SelectFonts& f, const std::vector<ListStage>& list, std::vector<std::string>* off, bool* changed) {
     const ListStage& l = list[g_ui.variantsOf];
     const int n = static_cast<int>(l.variants.size());
@@ -255,7 +239,7 @@ void DrawRandomList(ImDrawList* d, const SelectFonts& f, const SelectLive& live,
         }
     }
     if (!sub) {
-        g_ui.listCursor = MoveInGrid(g_ui.listCursor, n, kCols);
+        g_ui.listCursor = ui::MoveInGrid(g_ui.listCursor, n, kCols);
         const ListStage& at = list[g_ui.listCursor];
         if (Confirm()) {
             const auto [von, vowned] = VariantsOn(at, off);

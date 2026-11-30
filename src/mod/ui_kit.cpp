@@ -345,6 +345,22 @@ std::string Ellipsize(ImFont* f, float size, std::string text, float width) {
     return text + "...";
 }
 
+int MoveInGrid(int at, int n, int cols) {
+    const int row = at / cols, col = at % cols, rowLen = std::min(cols, n - row * cols);
+    if (Left()) return row * cols + (col + rowLen - 1) % rowLen;
+    if (Right()) return row * cols + (col + 1) % rowLen;
+    if (Up()) {
+        int to = at - cols;
+        if (to < 0) {
+            to = ((n - 1) / cols) * cols + col;
+            if (to >= n) to -= cols;
+        }
+        return to;
+    }
+    if (Down()) return at + cols < n ? at + cols : col;
+    return at;
+}
+
 void Text(ImDrawList* d, ImFont* f, float size, ImVec2 at, ImU32 c, const std::string& t, float align, bool shadow) {
     size = std::max(size, kMinTextPx);
     const ImVec2 w = f->CalcTextSizeA(size, FLT_MAX, 0, t.c_str());

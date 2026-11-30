@@ -87,6 +87,9 @@ bool Down();
 bool Confirm();     // A (on a keyboard the key the game has for A)
 bool Back();        // B
 bool NextSetting(); // Y
+// A cursor over n items in rows of `cols`, moved by this frame's directions
+// (wrapping within a row and around the columns).
+int MoveInGrid(int at, int n, int cols);
 bool Clicked();
 bool MouseIn(ImVec2 a, ImVec2 b);
 // The mouse wheel over an area (pixels) this frame, in whole notches, up
