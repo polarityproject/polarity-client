@@ -398,8 +398,13 @@ void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()>
                 if (then) then();
                 return;
             }
-            if (next < picks.size() && LatestVersion(picks[next].code) >= 0 &&
-                StartPreload(picks[next].code, picks[next].costume, picks[next].version, why)) {
+            // The version table is empty until the game fills it; once it is
+            // filled, a pick it has no version for is skipped.
+            if (next < picks.size() && LatestVersion(picks[next].code) < 0 && LatestVersion("RYU") >= 0) {
+                Log("flow: preload %s: no version of it, skipped", picks[next].code.c_str());
+                next++;
+            } else if (next < picks.size() && LatestVersion(picks[next].code) >= 0 &&
+                       StartPreload(picks[next].code, picks[next].costume, picks[next].version, why)) {
                 next++;
             }
             FlowRunOnGameThreadAfter(1, [=] { Step(picks, next, then, why, frames + 1); });

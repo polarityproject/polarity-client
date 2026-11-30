@@ -197,9 +197,14 @@ character through that queue as battle setup step 2 does, then, once the
 queue is idle, asks the cache for it. The cache only takes a character whose
 assets are already loaded, which is why the load comes first.
 
-Preloads cover the characters picked for the next match. They run at the main menu, once the
+Preloads cover the characters picked for a session's next match, once the
 picks have not changed for a second, one at a time and never while a jump is
-on its way. Each character is tried twice at most. While a session's
+on its way. Outside a session nothing loads by itself, since a load can
+stall the game for seconds: entering an online mode loads the player's pick
+behind the hub's loading modal, which takes no input, then opens the mode. A
+pick the version table has no version for is skipped; the table itself is
+empty until the game fills it, and a chain of preloads waits for that, 60
+seconds at most. Each character is tried twice at most. While a session's
 results screen is held open between matches, a new pick is not preloaded:
 the jump loads it with the battle. The netplay driver asks
 `FlowPreloadsDoneFor` while holding its own lock, so the preload reads the
