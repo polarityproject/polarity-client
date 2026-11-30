@@ -12,6 +12,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <mutex>
+#include <string>
 #include <vector>
 
 namespace sfv::mod {
@@ -165,6 +167,35 @@ void DrawTile(ImDrawList* d, const HubFonts& f, const Entry& e, const Frame& r, 
     const float icon = r.h > 400 ? 96.0f : 80.0f;
     DrawIcon(d, e.icon, r.x + r.w / 2, r.y + 46 + (r.h - 46) / 2, icon, on ? kGold : look::kSoft);
     if (on) Ring(d, r.x, r.y, r.x + r.w, r.y + r.h);
+}
+
+struct Loading {
+    std::string kicker, title, text;
+};
+
+std::mutex g_loadingMutex;
+Loading g_loading;
+
+void DrawLoadingModal(ImDrawList* d, const HubFonts& f, const Loading& l) {
+    ImFont* bold = f.bold ? f.bold : f.strong;
+    const float wrap = 544;
+    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), l.text.c_str()).y / g_v.s;
+    ModalSpec m;
+    m.w = 600;
+    m.x0 = 500;
+    m.h = 44 + 22 + 34 + 12 + textH + 24 + 6 + 26 + 48;
+    m.y0 = (844 - m.h) / 2;
+    m.kicker = l.kicker;
+    float y = Modal(d, bold, f.body, m, nullptr) + 22;
+    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, l.title);
+    y += 46;
+    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, l.text.c_str(), nullptr, g_v.L(wrap));
+    y += textH + 24;
+    // A light sweeping along the bar: the load reports no progress.
+    const float t = static_cast<float>(std::fmod(ImGui::GetTime(), 1.4) / 1.4);
+    d->AddRectFilled(g_v.P(528, y), g_v.P(1072, y + 6), Rgba(255, 255, 255, 31));
+    const float x = 528 + (544 - 136) * t;
+    d->AddRectFilled(g_v.P(x, y), g_v.P(x + 136, y + 6), kGold);
 }
 
 bool g_problemOpen = false;
@@ -436,11 +467,17 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
 
     HubAction action = HubAction::None;
     const bool inColumn = g_focus == kPlayOffline || g_focus == kBattleLog;
-    if (!g_problemOpen && !g_updateOpen && Left()) g_focus = g_focus == kMyCharacter ? kCustomRooms : g_column;
-    if (!g_problemOpen && !g_updateOpen && Right()) g_focus = inColumn ? kCustomRooms : kMyCharacter;
-    if (!g_problemOpen && !g_updateOpen && inColumn && (Up() || Down())) g_focus = g_focus == kPlayOffline ? kBattleLog : kPlayOffline;
+    Loading loading;
+    {
+        std::lock_guard lock(g_loadingMutex);
+        loading = g_loading;
+    }
+    const bool free = !g_problemOpen && !g_updateOpen && loading.title.empty();
+    if (free && Left()) g_focus = g_focus == kMyCharacter ? kCustomRooms : g_column;
+    if (free && Right()) g_focus = inColumn ? kCustomRooms : kMyCharacter;
+    if (free && inColumn && (Up() || Down())) g_focus = g_focus == kPlayOffline ? kBattleLog : kPlayOffline;
     if (g_focus == kPlayOffline || g_focus == kBattleLog) g_column = g_focus;
-    for (int i = 0; i < count && !g_problemOpen && !g_updateOpen; i++) {
+    for (int i = 0; i < count && free; i++) {
         const Frame& r = kFrames[i];
         if (takeInput && MouseIn(g_v.P(r.x, r.y), g_v.P(r.x + r.w, r.y + r.h))) {
             if (ImGui::GetIO().MouseDelta.x != 0 || ImGui::GetIO().MouseDelta.y != 0) g_focus = i;
@@ -454,10 +491,11 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     DrawPanel(d, f, entries[g_focus]);
     for (int i = 0; i < count; i++) DrawTile(d, f, entries[i], kFrames[i], i == g_focus, entries[i].action == HubAction::CustomRooms ? live.roomsState : "");
     int prompt = -1;
-    const bool modal = g_problemOpen || g_updateOpen;
+    const bool modal = g_problemOpen || g_updateOpen || !loading.title.empty();
     PromptLine(d, f.body, f.bold ? f.bold : f.strong, "", kGold, modal ? std::string() : entries[g_focus].text,
                modal ? PromptList{} : PromptList{{"button_a", TR(Str::common_prompt_select)}, {"button_start", TR(Str::hub_prompt_settings)}}, &prompt);
-    if (g_updateOpen) action = DrawUpdateModal(d, f, live);
+    if (!loading.title.empty()) DrawLoadingModal(d, f, loading);
+    else if (g_updateOpen) action = DrawUpdateModal(d, f, live);
     else if (g_problemOpen) action = DrawRoomsProblem(d, f, live);
     else {
         if (Confirm() || std::exchange(g_clickedTile, false)) action = entries[g_focus].action;
@@ -477,6 +515,11 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
         Log("hub: %s", kNames[static_cast<int>(action)]);
     }
     return action;
+}
+
+void HubSetLoading(const std::string& kicker, const std::string& title, const std::string& text) {
+    std::lock_guard lock(g_loadingMutex);
+    g_loading = {kicker, title, text};
 }
 
 void HubShowRoomsProblem() {

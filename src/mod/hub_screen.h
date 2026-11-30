@@ -82,6 +82,10 @@ void HubHide();
 // Custom Rooms' modal on the hub (HubLive::roomsProblem): the rooms screen
 // lost its server, so it gave way to the hub saying why.
 void HubShowRoomsProblem();
+// While an online mode loads what it needs before its screen opens: a modal
+// saying so, with no buttons, and the hub takes no input. An empty title
+// takes it away.
+void HubSetLoading(const std::string& kicker, const std::string& title, const std::string& text);
 // The update modal: the found update, its download, then Restart.
 void HubOpenUpdateModal();
 bool HubUpdateModalOpen();

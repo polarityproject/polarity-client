@@ -173,6 +173,8 @@ hub.tile.log	BATTLE LOG
 hub.tile.log_text	Your online matches, to watch again.
 hub.tile.my	MY CHARACTER
 hub.tile.my_text	The character, loadout and stage you play in Custom Rooms.
+hub.loading.title	Loading your character
+hub.loading.text	Getting %s ready for your matches.
 hub.prompt.settings	Polarity settings
 hub.problem.kicker	CUSTOM ROOMS
 hub.problem.connecting	Connecting...

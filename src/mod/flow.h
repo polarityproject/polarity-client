@@ -76,8 +76,9 @@ struct PreloadPick {
     int version = -1; // the match setup's; -1: the final game's if this game has it, else its latest
 };
 
-// Preloads each in turn, then runs `then` on the game thread (a replay's jump).
-void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()> then);
+// Preloads each in turn, then runs `then` on the game thread (a replay's
+// jump, an online mode's screen). `why` names the caller in the log.
+void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()> then, const char* why);
 void FlowSetPreloadSource(std::function<std::vector<PreloadPick>()> source);
 // Every pick of the source is in the character cache (or would not stay
 // there), as of the last check (about twice a second).

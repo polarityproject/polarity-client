@@ -246,7 +246,7 @@ void ReplayRequest(const std::string& path, int stressDistance, int watchFrom, i
         return;
     }
     if (!preload) picks.clear();
-    FlowPreloadCharacters(std::move(picks), [] { FlowJumpToBattle(); });
+    FlowPreloadCharacters(std::move(picks), [] { FlowJumpToBattle(); }, "replay");
 }
 
 } // namespace sfv::mod

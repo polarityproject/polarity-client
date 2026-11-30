@@ -386,9 +386,9 @@ void FlowPreloadCharacter(const std::string& code, int costume) {
     });
 }
 
-void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()> then) {
+void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()> then, const char* why) {
     struct Chain {
-        static void Step(std::vector<PreloadPick> picks, size_t next, std::function<void()> then, int frames) {
+        static void Step(std::vector<PreloadPick> picks, size_t next, std::function<void()> then, const char* why, int frames) {
             if (next == picks.size() && !g_preloading) {
                 if (then) then();
                 return;
@@ -399,14 +399,14 @@ void FlowPreloadCharacters(std::vector<PreloadPick> picks, std::function<void()>
                 return;
             }
             if (next < picks.size() && LatestVersion(picks[next].code) >= 0 &&
-                StartPreload(picks[next].code, picks[next].costume, picks[next].version, "replay")) {
+                StartPreload(picks[next].code, picks[next].costume, picks[next].version, why)) {
                 next++;
             }
-            FlowRunOnGameThreadAfter(1, [=] { Step(picks, next, then, frames + 1); });
+            FlowRunOnGameThreadAfter(1, [=] { Step(picks, next, then, why, frames + 1); });
         }
     };
 
-    FlowRunOnGameThread([picks = std::move(picks), then = std::move(then)] { Chain::Step(picks, 0, then, 0); });
+    FlowRunOnGameThread([picks = std::move(picks), then = std::move(then), why] { Chain::Step(picks, 0, then, why, 0); });
 }
 
 void FlowLogCharaVersions() {

@@ -512,12 +512,52 @@ std::string StageLabelOf(uint16_t stage) {
     return "";
 }
 
-void DrawHubScreens(bool takeInput) {
-    NetplayOptions& o = NetOptions();
-    if (g_roomsWhenReady && g_tables.loaded) {
-        g_roomsWhenReady = false;
+// Entering an online mode (Custom Rooms; later ones the same way): the
+// player's pick loads first, behind the hub's loading modal (no input), then
+// `open` shows the mode's screen. A load can stall the game for seconds; here
+// that happens while the player waits on purpose, not at the hub or before a
+// match. Nothing to load (no pick, Eleven, already loaded): `open` at once.
+std::atomic<bool> g_entering{false}, g_entered{false};
+std::function<void()> g_enterOpen;
+
+void EnterOnlineMode(const char* kicker, std::function<void()> open) {
+    if (g_entering) return;
+    const NetplayOptions o = NetOptions();
+    if (!o.hasPick || !o.pick.character || IsElevenSetup(o.pick)) {
+        open();
+        return;
+    }
+    const std::string code = UnpackCode(o.pick.character);
+    g_enterOpen = std::move(open);
+    g_entered = false;
+    g_entering = true;
+    HubSetLoading(kicker, TR(Str::hub_loading_title), TRF(Str::hub_loading_text, CharaLabel(code).c_str()));
+    Log("overlay: entering %s: loading %s costume %d first", kicker, code.c_str(), o.pick.costume);
+    FlowPreloadCharacters({{code, static_cast<int>(o.pick.costume)}}, [] { g_entered = true; }, "online mode");
+}
+
+void FinishEnteringOnlineMode() {
+    if (!g_entering || !g_entered) return;
+    g_entering = false;
+    HubSetLoading("", "", "");
+    std::function<void()> open = std::move(g_enterOpen);
+    g_enterOpen = nullptr;
+    if (open) open();
+}
+
+void OpenCustomRooms() {
+    EnterOnlineMode(TR(Str::hub_tile_rooms), [] {
         RoomsClearNotice();
         RoomsScreenShow();
+    });
+}
+
+void DrawHubScreens(bool takeInput) {
+    NetplayOptions& o = NetOptions();
+    FinishEnteringOnlineMode();
+    if (g_roomsWhenReady && g_tables.loaded) {
+        g_roomsWhenReady = false;
+        OpenCustomRooms();
     }
     if (!RoomsOpened()) {
         OpenHubRooms(o);
@@ -800,8 +840,7 @@ void DrawHubScreens(bool takeInput) {
                 g_roomsWhenReady = true;
                 break;
             }
-            RoomsClearNotice();
-            RoomsScreenShow();
+            OpenCustomRooms();
             break;
         case HubAction::Settings:
             SettingsScreenShow();
