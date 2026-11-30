@@ -184,26 +184,74 @@ struct Loading {
 std::mutex g_loadingMutex;
 Loading g_loading;
 
-void DrawLoadingModal(ImDrawList* d, const HubFonts& f, const Loading& l) {
+// A hub modal: a kicker, a title and wrapped text, then an optional bar and
+// up to two buttons, `primary` and `close` (alone, either spans the row).
+struct HubModal {
+    std::string kicker, title, text;
+    bool danger = false;
+    // The bar under the text: none below 0, else the share done (0..1), or
+    // kBarSweep: a light sweeping along it, for a load that reports no progress.
+    float bar = -1;
+    const char* primary = nullptr;
+    const char* close = nullptr;
+    // The B prompt's label; `close` when null.
+    const char* closePrompt = nullptr;
+    // The button lit when there are two.
+    int choice = 0;
+};
+
+constexpr float kBarSweep = 2;
+
+// Draws `h`; returns the button clicked (0 the first, 1 the second), or -1.
+int DrawHubModal(ImDrawList* d, const HubFonts& f, const HubModal& h) {
     ImFont* bold = f.bold ? f.bold : f.strong;
     const float wrap = 544;
-    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), l.text.c_str()).y / g_v.s;
+    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), h.text.c_str()).y / g_v.s;
+    const int buttons = (h.primary ? 1 : 0) + (h.close ? 1 : 0);
     ModalSpec m;
     m.w = 600;
     m.x0 = 500;
-    m.h = 44 + 22 + 34 + 12 + textH + 24 + 6 + 26 + 48;
+    m.h = 44 + 22 + 34 + 12 + textH + (h.bar >= 0 ? 30 : 0) + (buttons ? 24 + 48 : 0) + 26 + 48;
     m.y0 = (844 - m.h) / 2;
-    m.kicker = l.kicker;
-    float y = Modal(d, bold, f.body, m, nullptr) + 22;
-    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, l.title);
+    m.kicker = h.kicker;
+    m.danger = h.danger;
+    if (h.close) m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", h.closePrompt ? h.closePrompt : h.close}};
+    int prompt = -1;
+    float y = Modal(d, bold, f.body, m, &prompt) + 22;
+    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, h.title);
     y += 46;
-    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, l.text.c_str(), nullptr, g_v.L(wrap));
-    y += textH + 24;
-    // A light sweeping along the bar: the load reports no progress.
-    const float t = static_cast<float>(std::fmod(ImGui::GetTime(), 1.4) / 1.4);
-    d->AddRectFilled(g_v.P(528, y), g_v.P(1072, y + 6), Rgba(255, 255, 255, 31));
-    const float x = 528 + (544 - 136) * t;
-    d->AddRectFilled(g_v.P(x, y), g_v.P(x + 136, y + 6), kGold);
+    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, h.text.c_str(), nullptr, g_v.L(wrap));
+    y += textH;
+    if (h.bar >= 0) {
+        y += 14;
+        d->AddRectFilled(g_v.P(528, y), g_v.P(1072, y + 6), Rgba(255, 255, 255, 31));
+        if (h.bar == kBarSweep) {
+            const float t = static_cast<float>(std::fmod(ImGui::GetTime(), 1.4) / 1.4);
+            const float x = 528 + (544 - 136) * t;
+            d->AddRectFilled(g_v.P(x, y), g_v.P(x + 136, y + 6), kGold);
+        } else {
+            d->AddRectFilled(g_v.P(528, y), g_v.P(528 + 544 * std::clamp(h.bar, 0.0f, 1.0f), y + 6), kGold);
+        }
+        y += 16;
+    }
+    y += 24;
+    int pressed = -1;
+    if (buttons == 2) {
+        if (Button(d, bold, 528, y, 806, y + 48, h.primary, h.choice == 0)) pressed = 0;
+        if (Button(d, bold, 822, y, 1072, y + 48, h.close, h.choice == 1)) pressed = 1;
+    } else if (buttons == 1 && Button(d, bold, 528, y, 1072, y + 48, h.primary ? h.primary : h.close, true)) {
+        pressed = 0;
+    }
+    return pressed;
+}
+
+void DrawLoadingModal(ImDrawList* d, const HubFonts& f, const Loading& l) {
+    HubModal h;
+    h.kicker = l.kicker;
+    h.title = l.title;
+    h.text = l.text;
+    h.bar = kBarSweep;
+    DrawHubModal(d, f, h);
 }
 
 bool g_discordOpen = false;
@@ -211,26 +259,14 @@ int g_discordChoice = 0;
 
 // Before the Discord tile opens the browser: says so, Open or Cancel.
 HubAction DrawDiscordModal(ImDrawList* d, const HubFonts& f) {
-    ImFont* bold = f.bold ? f.bold : f.strong;
-    const std::string text = TR(Str::hub_discord_text);
-    const float wrap = 544;
-    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), text.c_str()).y / g_v.s;
-    ModalSpec m;
-    m.w = 600;
-    m.x0 = 500;
-    m.h = 44 + 22 + 34 + 12 + textH + 24 + 48 + 26 + 48;
-    m.y0 = (844 - m.h) / 2;
-    m.kicker = TR(Str::hub_discord_kicker);
-    m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_cancel)}};
-    int prompt = -1;
-    float y = Modal(d, bold, f.body, m, &prompt) + 22;
-    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, TR(Str::hub_discord_title));
-    y += 46;
-    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, text.c_str(), nullptr, g_v.L(wrap));
-    y += textH + 24;
-    int pressed = -1;
-    if (Button(d, bold, 528, y, 806, y + 48, TR(Str::hub_discord_open), g_discordChoice == 0)) pressed = 0;
-    if (Button(d, bold, 822, y, 1072, y + 48, TR(Str::common_prompt_cancel), g_discordChoice == 1)) pressed = 1;
+    HubModal h;
+    h.kicker = TR(Str::hub_discord_kicker);
+    h.title = TR(Str::hub_discord_title);
+    h.text = TR(Str::hub_discord_text);
+    h.primary = TR(Str::hub_discord_open);
+    h.close = TR(Str::common_prompt_cancel);
+    h.choice = g_discordChoice;
+    const int pressed = DrawHubModal(d, f, h);
     if (!g_inputOn) return HubAction::None;
     if (Left() || Right()) g_discordChoice = 1 - g_discordChoice;
     if (pressed >= 0) g_discordChoice = pressed;
@@ -257,7 +293,6 @@ HubAction DrawRoomsProblem(ImDrawList* d, const HubFonts& f, const HubLive& live
         Log("hub: custom rooms can be used now: opening them");
         return HubAction::CustomRooms;
     }
-    ImFont* bold = f.bold ? f.bold : f.strong;
     const std::string server = live.roomsServer.empty() ? std::string(TR(Str::hub_problem_the_server)) : live.roomsServer;
     std::string title, text;
     const char* primary = nullptr;
@@ -296,29 +331,18 @@ HubAction DrawRoomsProblem(ImDrawList* d, const HubFonts& f, const HubLive& live
             primaryAction = HubAction::RetryRooms;
             break;
     }
-    const float wrap = 544;
-    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), text.c_str()).y / g_v.s;
-    ModalSpec m;
-    m.w = 600;
-    m.x0 = 500;
-    m.h = 44 + 22 + 34 + 12 + textH + 24 + 48 + 26 + 48;
-    m.y0 = (844 - m.h) / 2;
-    m.kicker = TR(Str::hub_problem_kicker);
-    m.danger = live.roomsProblem == P::Unreachable;
-    m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_close)}};
-    int prompt = -1;
-    float y = Modal(d, bold, f.body, m, &prompt) + 22;
-    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, title);
-    y += 46;
-    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, text.c_str(), nullptr, g_v.L(wrap));
-    y += textH + 24;
     const int buttons = primary ? 2 : 1;
     if (g_problemChoice >= buttons) g_problemChoice = 0;
-    int pressed = -1;
-    if (primary) {
-        if (Button(d, bold, 528, y, 806, y + 48, primary, g_problemChoice == 0)) pressed = 0;
-        if (Button(d, bold, 822, y, 1072, y + 48, TR(Str::common_close), g_problemChoice == 1)) pressed = 1;
-    } else if (Button(d, bold, 528, y, 1072, y + 48, TR(Str::common_close), true)) pressed = 0;
+    HubModal h;
+    h.kicker = TR(Str::hub_problem_kicker);
+    h.title = title;
+    h.text = text;
+    h.danger = live.roomsProblem == P::Unreachable;
+    h.primary = primary;
+    h.close = TR(Str::common_close);
+    h.closePrompt = TR(Str::common_prompt_close);
+    h.choice = g_problemChoice;
+    const int pressed = DrawHubModal(d, f, h);
     if (!g_inputOn) return HubAction::None;
     if (buttons == 2 && (Left() || Right())) g_problemChoice = 1 - g_problemChoice;
     if (pressed >= 0) g_problemChoice = pressed;
@@ -341,7 +365,6 @@ HubAction DrawRoomsProblem(ImDrawList* d, const HubFonts& f, const HubLive& live
 HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live) {
     using S = UpdateView::State;
     const UpdateView& u = live.update;
-    ImFont* bold = f.bold ? f.bold : f.strong;
     std::string title, text;
     const char* primary = nullptr;
     HubAction primaryAction = HubAction::None;
@@ -388,36 +411,18 @@ HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live)
             close = TR(Str::common_close);
             break;
     }
-    const float wrap = 544;
-    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), text.c_str()).y / g_v.s;
-    ModalSpec m;
-    m.w = 600;
-    m.x0 = 500;
     const int buttons = (primary ? 1 : 0) + (close ? 1 : 0);
-    m.h = 44 + 22 + 34 + 12 + textH + (progress >= 0 ? 30 : 0) + (buttons ? 24 + 48 : 0) + 26 + 48;
-    m.y0 = (844 - m.h) / 2;
-    m.kicker = TR(Str::hub_update_kicker);
-    m.danger = u.state == S::Failed;
-    if (close) m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", close}};
-    int prompt = -1;
-    float y = Modal(d, bold, f.body, m, &prompt) + 22;
-    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, title);
-    y += 46;
-    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, text.c_str(), nullptr, g_v.L(wrap));
-    y += textH;
-    if (progress >= 0) {
-        y += 14;
-        d->AddRectFilled(g_v.P(528, y), g_v.P(1072, y + 6), Rgba(255, 255, 255, 31));
-        d->AddRectFilled(g_v.P(528, y), g_v.P(528 + 544 * std::clamp(progress, 0.0f, 1.0f), y + 6), look::kGold);
-        y += 16;
-    }
-    y += 24;
     if (g_updateChoice >= buttons) g_updateChoice = 0;
-    int pressed = -1;
-    if (primary && close) {
-        if (Button(d, bold, 528, y, 806, y + 48, primary, g_updateChoice == 0)) pressed = 0;
-        if (Button(d, bold, 822, y, 1072, y + 48, close, g_updateChoice == 1)) pressed = 1;
-    } else if (close && Button(d, bold, 528, y, 1072, y + 48, close, true)) pressed = 0;
+    HubModal h;
+    h.kicker = TR(Str::hub_update_kicker);
+    h.title = title;
+    h.text = text;
+    h.danger = u.state == S::Failed;
+    h.bar = progress;
+    h.primary = primary;
+    h.close = close;
+    h.choice = g_updateChoice;
+    const int pressed = DrawHubModal(d, f, h);
     if (!g_inputOn || !buttons) return HubAction::None;
     if (buttons == 2 && (Left() || Right())) g_updateChoice = 1 - g_updateChoice;
     if (pressed >= 0) g_updateChoice = pressed;
@@ -437,6 +442,23 @@ HubAction DrawUpdateModal(ImDrawList* d, const HubFonts& f, const HubLive& live)
         return primaryAction;
     }
     return HubAction::None;
+}
+
+const char* ActionName(HubAction action) {
+    switch (action) {
+        case HubAction::None: return "none";
+        case HubAction::PlayOffline: return "play offline";
+        case HubAction::CustomRooms: return "custom rooms";
+        case HubAction::Settings: return "settings";
+        case HubAction::RetryRooms: return "retry rooms";
+        case HubAction::UpdateInstall: return "update install";
+        case HubAction::UpdateRestart: return "update restart";
+        case HubAction::UpdateRetry: return "update retry";
+        case HubAction::BattleLog: return "battle log";
+        case HubAction::MyCharacter: return "my character";
+        case HubAction::Discord: return "discord";
+    }
+    return "?";
 }
 
 void DrawTop(ImDrawList* d, const HubFonts& f, const HubLive& live) {
@@ -566,10 +588,7 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     g_inputOn = false;
     d->PopClipRect();
     FadeFrom(d, from, alpha);
-    if (action != HubAction::None) {
-        static const char* const kNames[] = {"none", "play offline", "custom rooms", "settings", "retry rooms", "update install", "update restart", "update retry", "battle log", "my character", "discord"};
-        Log("hub: %s", kNames[static_cast<int>(action)]);
-    }
+    if (action != HubAction::None) Log("hub: %s", ActionName(action));
     return action;
 }
 
