@@ -72,9 +72,11 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     int handoffTable = -1;
     for (int t = 0; t < static_cast<int>(v.tableViews.size()) && callTable < 0; t++) {
         const keeper::TableState& s = v.tableViews[t].s;
-        if ((s.seat[0] == v.self || s.seat[1] == v.self) && (s.phase == TablePhase::Connecting || s.phase == TablePhase::Playing)) {
-            handoffTable = t;
-        }
+        // A table still Playing once this player's session is gone (they left
+        // it, or it ended) is over for them: the keeper hears of it a moment
+        // later, and the modal would show again until then.
+        const bool playing = s.phase == TablePhase::Playing && g_handoff.session;
+        if ((s.seat[0] == v.self || s.seat[1] == v.self) && (s.phase == TablePhase::Connecting || playing)) handoffTable = t;
     }
     std::vector<HandoffStep> steps;
     double stepSeconds = 0;
