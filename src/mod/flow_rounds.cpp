@@ -667,9 +667,8 @@ uint32_t FlowPresentationStart(uint32_t p1, uint32_t p2) {
     f.startTicks = kStartTicks - 1;
     static int loggedFor = -1;
     if (loggedFor != f.lastCode) {
-        Log("flow: %s pressed Start during the presentation (after flow event %d): skipping", who == 3 ? "both players" : who == 1 ? "P1"
-                                                                                                                                   : "P2",
-            f.lastCode);
+        const char* const kWho[] = {"", "P1", "P2", "both players"};
+        Log("flow: %s pressed Start during the presentation (after flow event %d): skipping", kWho[who], f.lastCode);
     }
     loggedFor = f.lastCode;
     if (MatchOver(f.lastCode)) {
