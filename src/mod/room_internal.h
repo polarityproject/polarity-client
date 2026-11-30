@@ -88,6 +88,12 @@ inline std::vector<RoomChara> g_charas;
 inline std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> g_skillNames;
 inline CardPick g_cardPick;
 
+// Whether the card's row `r` can be changed: Character and Delay always, the
+// skills only when the pick's are not random.
+inline bool CardRowUsable(int r) { return r == kCardDelay || r == kCardChara || g_cardPick.editable; }
+
+// The characters this player owns, in the Character list's order.
+std::vector<const RoomChara*> OwnedCharas();
 std::string SkillLabel(const std::string& code, bool trigger, int index);
 int SkillCount(const std::string& code, bool trigger);
 // A character's name from the overlay's tables, or its code.

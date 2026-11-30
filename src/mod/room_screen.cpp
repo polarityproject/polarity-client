@@ -138,14 +138,13 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     if (g.typing && takeInput) ui::g_textEntry = true;
     bool send = false;
     if (g.cardTable >= 0) {
-        if (g.charaList) {
-            // CharaList (drawn with the card) takes the input.
-        } else if (!g.cardReady) {
-            const auto usable = [](int r) { return r == kCardDelay || r == kCardChara || g_cardPick.editable; };
-            if (!usable(g.cardRow)) g.cardRow = kCardDelay;
+        // While the Character list is open, CharaList (drawn with the card)
+        // takes the input.
+        if (!g.charaList && !g.cardReady) {
+            if (!CardRowUsable(g.cardRow)) g.cardRow = kCardDelay;
             if (Up()) {
                 for (int r = g.cardRow - 1; r >= 0; r--) {
-                    if (usable(r)) {
+                    if (CardRowUsable(r)) {
                         g.cardRow = r;
                         break;
                     }
@@ -162,10 +161,10 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             }
             const bool confirm = Confirm();
             const bool openList = g.cardRow == kCardChara && (confirm || clickedChara);
-            if (dir && g.cardRow == kCardChara) {
-                // a list, not steps: A opens it
-            } else if (dir && g.cardRow == kCardDelay) g.cardDelay = std::clamp(g.cardDelay + dir, 0, kMaxCardDelay);
-            else if (dir) {
+            // Character is a list, not steps: A opens it.
+            if (dir && g.cardRow == kCardDelay) {
+                g.cardDelay = std::clamp(g.cardDelay + dir, 0, kMaxCardDelay);
+            } else if (dir && g.cardRow != kCardChara) {
                 const bool trigger = g.cardRow == kCardVTrigger;
                 int& value = trigger ? g.cardVt : g.cardVs;
                 const int n = SkillCount(g_cardPick.chara, trigger);
@@ -175,13 +174,9 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             if (openList) {
                 g.charaList = true;
                 g.charaListFrame = ImGui::GetFrameCount();
-                g.charaCursor = 0;
-                int owned = 0;
-                for (const RoomChara& c : g_charas) {
-                    if (!c.owned) continue;
-                    if (c.code == g_cardPick.chara) g.charaCursor = owned;
-                    owned++;
-                }
+                const std::vector<const RoomChara*> owned = OwnedCharas();
+                const auto it = std::find_if(owned.begin(), owned.end(), [](const RoomChara* c) { return c->code == g_cardPick.chara; });
+                g.charaCursor = it == owned.end() ? 0 : static_cast<int>(it - owned.begin());
             } else if (confirm) {
                 g.cardReady = true;
                 Request(in, "ready", {std::to_string(g.cardTable)});

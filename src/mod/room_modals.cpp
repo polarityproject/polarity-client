@@ -108,7 +108,7 @@ void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const Pro
     const float rx0 = x0 + 160, rx1 = x1 - 160, vx = rx1 - 150;
     for (int r = 0; r < kCardRows; r++) {
         const float ry = ty + 62 + r * 56;
-        const bool on = r == g.cardRow, usable = r == kCardDelay || r == kCardChara || g_cardPick.editable;
+        const bool on = r == g.cardRow, usable = CardRowUsable(r);
         Control(d, rx0, ry, rx1, ry + 50, on);
         const ImU32 col = on ? look::kInk : usable ? kCream
                                                    : Rgba(244, 241, 232, 110);
@@ -135,11 +135,16 @@ std::string CharaName(const std::string& code) {
     return it != g_names.end() ? it->second : code;
 }
 
-void CharaList(ImDrawList* d, const HubFonts& f, RoomScreenInput* in) {
+std::vector<const RoomChara*> OwnedCharas() {
     std::vector<const RoomChara*> list;
     for (const RoomChara& c : g_charas) {
         if (c.owned) list.push_back(&c);
     }
+    return list;
+}
+
+void CharaList(ImDrawList* d, const HubFonts& f, RoomScreenInput* in) {
+    const std::vector<const RoomChara*> list = OwnedCharas();
     const int n = static_cast<int>(list.size());
     if (n == 0) {
         g.charaList = false;
