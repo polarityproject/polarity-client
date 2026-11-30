@@ -514,15 +514,16 @@ std::string StageLabelOf(uint16_t stage) {
     return "";
 }
 
+std::atomic<bool> g_entering{false}, g_entered{false};
+std::function<void()> g_enterOpen;
+
 // Entering an online mode (Custom Rooms; later ones the same way): the
 // player's pick loads first, behind the hub's loading modal (no input), then
 // `open` shows the mode's screen. A load can stall the game for seconds; here
 // that happens while the player waits on purpose, not at the hub or before a
 // match. Nothing to load (no pick, Eleven, already loaded): `open` at once.
-std::atomic<bool> g_entering{false}, g_entered{false};
-std::function<void()> g_enterOpen;
-
-void EnterOnlineMode(const char* kicker, std::function<void()> open) {
+// `mode` names the mode in the log; `kicker` is the modal's, translated.
+void EnterOnlineMode(const char* mode, const char* kicker, std::function<void()> open) {
     if (g_entering) return;
     const NetplayOptions o = NetOptions();
     if (!o.hasPick || !o.pick.character || IsElevenSetup(o.pick)) {
@@ -534,7 +535,7 @@ void EnterOnlineMode(const char* kicker, std::function<void()> open) {
     g_entered = false;
     g_entering = true;
     HubSetLoading(kicker, TR(Str::hub_loading_title), TRF(Str::hub_loading_text, CharaLabel(code).c_str()));
-    Log("overlay: entering %s: loading %s costume %d first", kicker, code.c_str(), o.pick.costume);
+    Log("overlay: entering %s: loading %s costume %d first", mode, code.c_str(), o.pick.costume);
     FlowPreloadCharacters({{code, static_cast<int>(o.pick.costume)}}, [] { g_entered = true; }, "online mode");
 }
 
@@ -548,7 +549,7 @@ void FinishEnteringOnlineMode() {
 }
 
 void OpenCustomRooms() {
-    EnterOnlineMode(TR(Str::hub_tile_rooms), [] {
+    EnterOnlineMode("custom rooms", TR(Str::hub_tile_rooms), [] {
         RoomsClearNotice();
         RoomsScreenShow();
     });
