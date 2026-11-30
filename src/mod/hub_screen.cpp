@@ -24,6 +24,7 @@ using namespace ui;
 enum class Icon { Pad,
                   Rooms,
                   Log,
+                  Chat,
                   None };
 
 struct Entry {
@@ -40,9 +41,10 @@ struct Frame {
 };
 
 std::atomic<bool> g_open{false};
-// The tiles, in the entries' order: the left column (Play Offline over the
-// Battle Log), Custom Rooms and My Character.
-constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3;
+// The tiles, in the entries' order: the left column (Play Offline, the
+// Battle Log, Discord), Custom Rooms and My Character.
+constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kDiscord = 4;
+constexpr int kColumn[] = {kPlayOffline, kBattleLog, kDiscord};
 int g_focus = kCustomRooms;
 int g_column = kPlayOffline;
 double g_openedAt = 0;
@@ -50,7 +52,7 @@ bool g_fromBlack = false;
 float g_blackFade = 0;
 bool g_clickedTile = false;
 
-const Frame kFrames[] = {{60, 118, 470, 345}, {546, 464, 650, 360}, {60, 479, 470, 345}, {1212, 464, 328, 360}};
+const Frame kFrames[] = {{60, 118, 470, 345}, {546, 464, 650, 360}, {60, 479, 470, 229}, {1212, 464, 328, 360}, {60, 724, 470, 100}};
 constexpr Frame kPanel{546, 118, 994, 330};
 
 const ImU32 kGold = IM_COL32(233, 196, 106, 255);
@@ -66,6 +68,8 @@ std::vector<Entry> Entries(const HubLive& live) {
          live.offlineChara, live.offlineStage},
         {HubAction::MyCharacter, TR(Str::hub_tile_my), Icon::None, live.mySubtitle, TR(Str::hub_tile_my_text),
          live.myChara, live.myStage},
+        {HubAction::Discord, TR(Str::hub_tile_discord), Icon::Chat, TR(Str::hub_tile_discord_info), TR(Str::hub_tile_discord_text),
+         live.offlineChara, live.offlineStage},
     };
 }
 
@@ -98,6 +102,10 @@ void DrawIcon(ImDrawList* d, Icon icon, float cx, float cy, float size, ImU32 co
         d->AddLine(at(6, 12), at(9, 12), col, stroke);
         d->AddCircleFilled(at(15.5f, 11.2f), g_v.L(0.9f * k), col);
         d->AddCircleFilled(at(17.3f, 13), g_v.L(0.9f * k), col);
+    } else if (icon == Icon::Chat) {
+        d->AddRect(at(2.5f, 4), at(21.5f, 16), col, g_v.L(3 * k), 0, stroke);
+        d->AddTriangleFilled(at(6, 15.5f), at(11, 15.5f), at(6, 20.5f), col);
+        for (const float x : {8.0f, 12.0f, 16.0f}) d->AddCircleFilled(at(x, 10), g_v.L(1.1f * k), col);
     } else if (icon == Icon::Log) {
         d->AddTriangleFilled(at(3, 4.5f), at(3, 9.5f), at(7, 7), col);
         d->AddLine(at(9.5f, 7), at(21, 7), col, stroke);
@@ -164,7 +172,7 @@ void DrawTile(ImDrawList* d, const HubFonts& f, const Entry& e, const Frame& r, 
     Strip(d, r.x + 2, r.y + 2, r.x + r.w - 2, r.y + 46, on);
     Text(d, f.display, g_v.L(22), g_v.P(r.x + 24, r.y + 11), on ? look::kInk : kCream, e.title);
     if (!state.empty()) Text(d, f.bold ? f.bold : f.strong, g_v.L(15), g_v.P(r.x + r.w - 24, r.y + 14), on ? look::kInkSoft : look::kSoft, state, 1);
-    const float icon = r.h > 400 ? 96.0f : 80.0f;
+    const float icon = std::min(r.h > 400 ? 96.0f : 80.0f, (r.h - 46) * 0.75f);
     DrawIcon(d, e.icon, r.x + r.w / 2, r.y + 46 + (r.h - 46) / 2, icon, on ? kGold : look::kSoft);
     if (on) Ring(d, r.x, r.y, r.x + r.w, r.y + r.h);
 }
@@ -196,6 +204,45 @@ void DrawLoadingModal(ImDrawList* d, const HubFonts& f, const Loading& l) {
     d->AddRectFilled(g_v.P(528, y), g_v.P(1072, y + 6), Rgba(255, 255, 255, 31));
     const float x = 528 + (544 - 136) * t;
     d->AddRectFilled(g_v.P(x, y), g_v.P(x + 136, y + 6), kGold);
+}
+
+bool g_discordOpen = false;
+int g_discordChoice = 0;
+
+// Before the Discord tile opens the browser: says so, Open or Cancel.
+HubAction DrawDiscordModal(ImDrawList* d, const HubFonts& f) {
+    ImFont* bold = f.bold ? f.bold : f.strong;
+    const std::string text = TR(Str::hub_discord_text);
+    const float wrap = 544;
+    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), text.c_str()).y / g_v.s;
+    ModalSpec m;
+    m.w = 600;
+    m.x0 = 500;
+    m.h = 44 + 22 + 34 + 12 + textH + 24 + 48 + 26 + 48;
+    m.y0 = (844 - m.h) / 2;
+    m.kicker = TR(Str::hub_discord_kicker);
+    m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_cancel)}};
+    int prompt = -1;
+    float y = Modal(d, bold, f.body, m, &prompt) + 22;
+    Text(d, f.display, g_v.L(28), g_v.P(528, y), look::kCream, TR(Str::hub_discord_title));
+    y += 46;
+    d->AddText(f.body, TextPx(19), g_v.P(528, y), look::kCream, text.c_str(), nullptr, g_v.L(wrap));
+    y += textH + 24;
+    int pressed = -1;
+    if (Button(d, bold, 528, y, 806, y + 48, TR(Str::hub_discord_open), g_discordChoice == 0)) pressed = 0;
+    if (Button(d, bold, 822, y, 1072, y + 48, TR(Str::common_prompt_cancel), g_discordChoice == 1)) pressed = 1;
+    if (!g_inputOn) return HubAction::None;
+    if (Left() || Right()) g_discordChoice = 1 - g_discordChoice;
+    if (pressed >= 0) g_discordChoice = pressed;
+    if (Back() || ((Confirm() || pressed >= 0) && g_discordChoice == 1)) {
+        g_discordOpen = false;
+        return HubAction::None;
+    }
+    if (Confirm() || pressed >= 0) {
+        g_discordOpen = false;
+        return HubAction::Discord;
+    }
+    return HubAction::None;
 }
 
 bool g_problemOpen = false;
@@ -466,17 +513,20 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     g_focus = std::clamp(g_focus, 0, count - 1);
 
     HubAction action = HubAction::None;
-    const bool inColumn = g_focus == kPlayOffline || g_focus == kBattleLog;
+    const int rows = static_cast<int>(std::size(kColumn));
+    const int row = static_cast<int>(std::find(std::begin(kColumn), std::end(kColumn), g_focus) - std::begin(kColumn));
+    const bool inColumn = row < rows;
     Loading loading;
     {
         std::lock_guard lock(g_loadingMutex);
         loading = g_loading;
     }
-    const bool free = !g_problemOpen && !g_updateOpen && loading.title.empty();
+    const bool free = !g_problemOpen && !g_updateOpen && !g_discordOpen && loading.title.empty();
     if (free && Left()) g_focus = g_focus == kMyCharacter ? kCustomRooms : g_column;
     if (free && Right()) g_focus = inColumn ? kCustomRooms : kMyCharacter;
-    if (free && inColumn && (Up() || Down())) g_focus = g_focus == kPlayOffline ? kBattleLog : kPlayOffline;
-    if (g_focus == kPlayOffline || g_focus == kBattleLog) g_column = g_focus;
+    if (free && inColumn && Up()) g_focus = kColumn[std::max(row - 1, 0)];
+    if (free && inColumn && Down()) g_focus = kColumn[std::min(row + 1, rows - 1)];
+    if (std::find(std::begin(kColumn), std::end(kColumn), g_focus) != std::end(kColumn)) g_column = g_focus;
     for (int i = 0; i < count && free; i++) {
         const Frame& r = kFrames[i];
         if (takeInput && MouseIn(g_v.P(r.x, r.y), g_v.P(r.x + r.w, r.y + r.h))) {
@@ -491,14 +541,20 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     DrawPanel(d, f, entries[g_focus]);
     for (int i = 0; i < count; i++) DrawTile(d, f, entries[i], kFrames[i], i == g_focus, entries[i].action == HubAction::CustomRooms ? live.roomsState : "");
     int prompt = -1;
-    const bool modal = g_problemOpen || g_updateOpen || !loading.title.empty();
+    const bool modal = g_problemOpen || g_updateOpen || g_discordOpen || !loading.title.empty();
     PromptLine(d, f.body, f.bold ? f.bold : f.strong, "", kGold, modal ? std::string() : entries[g_focus].text,
                modal ? PromptList{} : PromptList{{"button_a", TR(Str::common_prompt_select)}, {"button_start", TR(Str::hub_prompt_settings)}}, &prompt);
     if (!loading.title.empty()) DrawLoadingModal(d, f, loading);
     else if (g_updateOpen) action = DrawUpdateModal(d, f, live);
     else if (g_problemOpen) action = DrawRoomsProblem(d, f, live);
+    else if (g_discordOpen) action = DrawDiscordModal(d, f);
     else {
         if (Confirm() || std::exchange(g_clickedTile, false)) action = entries[g_focus].action;
+        if (action == HubAction::Discord) {
+            action = HubAction::None;
+            g_discordOpen = true;
+            g_discordChoice = 0;
+        }
         if (Pressed({ImGuiKey_GamepadStart}, false)) action = HubAction::Settings, UiSoundPlay(UiSound::Decide);
         if (action == HubAction::CustomRooms && live.roomsProblem != HubLive::RoomsProblem::None) {
             action = HubAction::None;
@@ -511,7 +567,7 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     d->PopClipRect();
     FadeFrom(d, from, alpha);
     if (action != HubAction::None) {
-        static const char* const kNames[] = {"none", "play offline", "custom rooms", "settings", "retry rooms", "update install", "update restart", "update retry", "battle log", "my character"};
+        static const char* const kNames[] = {"none", "play offline", "custom rooms", "settings", "retry rooms", "update install", "update restart", "update retry", "battle log", "my character", "discord"};
         Log("hub: %s", kNames[static_cast<int>(action)]);
     }
     return action;

@@ -173,6 +173,13 @@ hub.tile.log	BATTLE LOG
 hub.tile.log_text	Your online matches, to watch again.
 hub.tile.my	MY CHARACTER
 hub.tile.my_text	The character, loadout and stage you play in Custom Rooms.
+hub.tile.discord	DISCORD
+hub.tile.discord_info	Polarity's Discord server
+hub.tile.discord_text	News, help and players to play with.
+hub.discord.kicker	DISCORD
+hub.discord.title	Join Polarity's Discord
+hub.discord.text	This opens Polarity's Discord server in your web browser.
+hub.discord.open	Open
 hub.loading.title	Loading your character
 hub.loading.text	Getting %s ready for your matches.
 hub.prompt.settings	Polarity settings

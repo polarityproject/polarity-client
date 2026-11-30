@@ -73,7 +73,8 @@ enum class HubAction { None,
                        UpdateRestart,
                        UpdateRetry,
                        BattleLog,
-                       MyCharacter };
+                       MyCharacter,
+                       Discord }; // after its modal: the Discord invite in the browser
 
 // `fromBlack`: at launch, in place of the game's main menu: it fades in
 // from black (the menu never shows), else over whatever is there.

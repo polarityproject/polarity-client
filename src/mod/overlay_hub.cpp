@@ -2,6 +2,8 @@
 
 #include "core/text.h"
 
+#include <shellapi.h>
+
 namespace sfv::mod::overlay {
 
 void UseServer(const std::string& chosen) {
@@ -850,6 +852,10 @@ void DrawHubScreens(bool takeInput) {
             break;
         case HubAction::MyCharacter:
             if (g_tables.loaded) OpenMyCharacter();
+            break;
+        case HubAction::Discord:
+            // The site redirects it to the current invite (polarity-web _redirects).
+            ShellExecuteW(nullptr, L"open", L"https://polaritymod.link/discord", nullptr, nullptr, SW_SHOWNORMAL);
             break;
         case HubAction::UpdateInstall:
             g_restartError.clear();
