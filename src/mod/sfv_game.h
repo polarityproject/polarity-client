@@ -112,6 +112,19 @@ public:
         RefreshRegions();
     }
 
+    // Research (startgap): the next RefreshRegions builds the layout again.
+    void ForgetLayout() { rawLayout_.clear(); }
+
+    // While a battle is frozen before its start: takes in the regions that
+    // appeared since. A battle made while the game was busy loading can freeze
+    // before its HUD's pool of objects is complete or before the pawns exist
+    // (bundle 225435: starts refused for 90 fewer 4- and 8-byte regions, or no
+    // pawn.clock). True if the layout changed.
+    bool RegatherFrozen() {
+        if (presentation_.size() < kPresentationRegions) FindPresentationState();
+        return RefreshRegions();
+    }
+
     // Battle state the game keeps outside its snapshot that the battle ticks
     // advance (outside_probe.h): the pawns' and the camera's animation clocks.
     // Rolled back with the rest, else a rollback during the intro or the round
@@ -340,6 +353,8 @@ private:
         size_t size;
     };
 
+    // Two pawns' clocks and the view target's (FindPresentationState).
+    static constexpr size_t kPresentationRegions = 3;
     std::vector<ExtraRegion> presentation_;
     uint64_t lastInputMs_ = 0;
     uint8_t* battleFrame_ = nullptr;

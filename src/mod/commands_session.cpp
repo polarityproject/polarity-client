@@ -742,6 +742,11 @@ void StartskewCommand(const std::string&, std::stringstream&) {
     Log("startskew: the next frozen start hashes differently");
 }
 
+void StartgapCommand(const std::string&, std::stringstream&) {
+    NetGapNextStartForTest();
+    Log("startgap: the next frozen start leaves out its last regions until it gathers them again");
+}
+
 void PickcheckCommand(const std::string&, std::stringstream&) {
     BattleSetupLogPickCheck();
 }
@@ -818,6 +823,7 @@ constexpr Command kCommands[] = {
     {"battle", BattleCommand},
     {"setstage", SetstageCommand},
     {"startskew", StartskewCommand},
+    {"startgap", StartgapCommand},
     {"pickcheck", PickcheckCommand},
     {"badpick", BadpickCommand},
     {"setrounds", SetroundsCommand},

@@ -66,10 +66,20 @@ constexpr uint8_t kGekkoChannel = 2;
 constexpr int kSettleFrames = 90;
 constexpr int kDirectJumpSeconds = 60;
 constexpr int kMenuAfterMatchFrames = 60 * 3;
-constexpr auto kDifferentStartGrace = std::chrono::seconds(2);
+// How long two different frozen starts may take to agree before the session
+// ends. Meanwhile each side gathers its frozen regions again every
+// kFrozenRegatherFrames (SfvGame::RegatherFrozen), which takes in objects that
+// a battle made while its game was busy loading had not finished yet.
+constexpr auto kDifferentStartGrace = std::chrono::seconds(8);
+constexpr int kFrozenRegatherFrames = 30;
 constexpr uint8_t kPredictionWindow = 8;
 constexpr int kMaxInputDelay = 10;
 inline std::atomic<bool> g_skewStart{false};
+// startgap: the next frozen start leaves out its newest regions until both
+// sides have loaded, as a battle frozen before its objects finished loading
+// does. 1 asked for, 2 left out.
+inline std::atomic<int> g_gapStart{0};
+constexpr size_t kGapRegions = 8;
 inline std::mutex g_badPickMutex;
 inline std::optional<BadPick> g_badPick;
 constexpr auto kBeat = std::chrono::milliseconds(250);
@@ -465,6 +475,7 @@ private:
     std::atomic<bool> selfLoaded_{false};
     std::atomic<bool> peerLoaded_{false};
     Clock::time_point startsDifferAt_{};
+    bool startsDifferEnded_ = false;
     std::atomic<bool> peerLeft_{false};
     std::atomic<bool> peerLeftRoom_{false};
     uint64_t switchesAtJump_ = 0;

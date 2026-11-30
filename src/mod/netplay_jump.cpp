@@ -56,6 +56,7 @@ void NetplayDriver::BeginJump() {
     selfLoaded_ = false;
     peerLoaded_ = false;
     startsDifferAt_ = {};
+    startsDifferEnded_ = false;
     myChoice_ = Choice::None;
     specWanted_ = 0;
     specPlayed_ = 0;
@@ -118,6 +119,11 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
         game.Recanonicalize();
         std::vector<uint64_t> hashes(game.Regions().size());
         HashRegions(game.Regions(), hashes.data());
+        if (g_gapStart == 1 && hashes.size() > kGapRegions) {
+            g_gapStart = 2;
+            hashes.resize(hashes.size() - kGapRegions);
+            Log("netplay: test: this side's frozen start leaves out its last %zu regions (startgap)", kGapRegions);
+        }
         if (g_skewStart.exchange(false) && !hashes.empty()) {
             hashes[0] ^= 1;
             Log("netplay: test: this side's frozen start hashes differently (startskew)");
@@ -137,7 +143,22 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
         BattleDataCheckSoon("match");
         BenchmarkNoteActivity("match");
     }
-    if (++frozenFrames_ == kSettleFrames) {
+    if (g_gapStart == 2 && selfLoaded_ && peerLoaded_) {
+        g_gapStart = 0;
+        game.ForgetLayout();
+    }
+    if (++frozenFrames_ % kFrozenRegatherFrames == 0 && !session_ && !spectate_ && game.RegatherFrozen()) {
+        std::vector<uint64_t> hashes(game.Regions().size());
+        HashRegions(game.Regions(), hashes.data());
+        const uint32_t checksum = FoldChecksum(hashes.data(), hashes.size());
+        if (checksum != frozenChecksum_) {
+            Log("netplay: the frozen battle has %zu regions after %d frames (checksum %08X, was %08X)", hashes.size(),
+                frozenFrames_, checksum, frozenChecksum_);
+            frozenChecksum_ = checksum;
+            KeepFrozenState();
+        }
+    }
+    if (frozenFrames_ == kSettleFrames) {
         selfLoaded_ = true;
         Log("netplay: loaded; waiting for the %s", role_ == Role::Spectator ? "host" : "other player");
     }
@@ -163,10 +184,18 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
         if (frozenChecksum_ != peerChecksum) {
             if (startsDifferAt_ == Clock::time_point{}) {
                 startsDifferAt_ = Clock::now();
-                SaveDifferentStart(game, peerChecksum);
+                Log("netplay: frozen state checksums %08X here, %08X there; waiting for them to agree", frozenChecksum_,
+                    peerChecksum);
             }
-            if (Clock::now() - startsDifferAt_ >= kDifferentStartGrace) EndSession(Say(Str::net_end_differ_start));
+            if (Clock::now() - startsDifferAt_ >= kDifferentStartGrace && !std::exchange(startsDifferEnded_, true)) {
+                SaveDifferentStart(game, peerChecksum);
+                EndSession(Say(Str::net_end_differ_start));
+            }
             return true;
+        }
+        if (startsDifferAt_ != Clock::time_point{}) {
+            Log("netplay: the frozen starts agree after %lld ms",
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - startsDifferAt_).count()));
         }
         Log("netplay: frozen state checksums %08X here and there", frozenChecksum_);
         if (role_ == Role::Spectator) StartWatching(game);

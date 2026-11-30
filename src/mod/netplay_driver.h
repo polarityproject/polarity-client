@@ -162,6 +162,9 @@ void NetPark();
 // Testing: this side's next frozen start hashes differently, as a game
 // whose frame 0 differs would: the session ends before the match starts.
 void NetSkewNextStartForTest();
+// Research: this side's next frozen start leaves out its last regions until
+// both sides have loaded; then it gathers them again.
+void NetGapNextStartForTest();
 // Testing: what this side sends from now on carries a pick or stage no game
 // has (core/bad_pick.h); nullopt stops it.
 void NetSendBadPickForTest(const std::optional<BadPick>& bad);

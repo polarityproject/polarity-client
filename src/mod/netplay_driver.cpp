@@ -777,6 +777,8 @@ void NetAgainAnswer(bool ok, const std::string& rules) {
 
 void NetSkewNextStartForTest() { g_skewStart = true; }
 
+void NetGapNextStartForTest() { g_gapStart = 1; }
+
 void NetSendBadPickForTest(const std::optional<BadPick>& bad) {
     std::lock_guard lock(g_badPickMutex);
     g_badPick = bad;

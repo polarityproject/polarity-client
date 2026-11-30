@@ -65,6 +65,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `watchmatch <n \| live>` | a spectator watches the n-th kept match (1: the oldest) or the newest from its start |
 | `watchchat toggle \| type <text> \| say <text>` | the spectators' chat box: shows or hides it, starts typing that text, sends it |
 | `startskew` | this side's next frozen start hashes differently, so the session must end before the match |
+| `startgap` | this side's next frozen start leaves out its last 8 regions until it gathers them again while frozen, as a battle frozen before its objects finished loading does: the starts differ, then agree |
 | `setrounds <n>` | the battle data's round count (+0x08) that setups write, as a game that kept another count would; 0: the match's own |
 | `badpick <field\|off> [message]` | what this side sends carries a pick or stage no game has (core/bad_pick.h): `character`, `costume`, `color`, `vskill`, `vtrigger`, `comment`, `variant`, `stage`, in `state`, `session`, `welcome`, `loaded` or `matches` (all when left out) |
 | `pickcheck` | runs every pick the select screen offers, and every selectable stage, through the check on other PCs' picks (core/pick_check.h), and logs what it refuses |
