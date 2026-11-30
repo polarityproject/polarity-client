@@ -17,6 +17,7 @@
 #include "mod/boot.h"
 #include "mod/weyve_service.h"
 #include "mod/status.h"
+#include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/netplay_driver.h"
 #include "mod/overlay.h"
@@ -449,6 +450,25 @@ void UipadsCommand(const std::string&, std::stringstream& ss) {
 void UisoundCommand(const std::string&, std::stringstream& ss) {
     std::string name;
     ss >> name;
+    if (name == "stress") {
+        int seconds = 60;
+        ss >> seconds;
+        // Research: a cursor, step or decide sound asked for every 16 ms, as
+        // screens do, while the game plays its own (bundle 225435's audio
+        // crashes).
+        std::thread([seconds] {
+            ThreadGuard running;
+            Log("uisound: stress for %d s", seconds);
+            const UiSound sounds[] = {UiSound::Cursor, UiSound::Step, UiSound::Decide};
+            int asked = 0;
+            for (const auto end = GetTickCount64() + 1000ull * seconds; GetTickCount64() < end && !Stopping(); asked++) {
+                UiSoundPlay(sounds[asked % 3]);
+                Sleep(16);
+            }
+            Log("uisound: stress done, %d sounds asked for", asked);
+        }).detach();
+        return;
+    }
     if (!UiSoundPlayNamed(name)) Log("uisound: no sound %s", name.c_str());
 }
 

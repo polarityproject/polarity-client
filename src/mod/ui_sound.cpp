@@ -3,6 +3,7 @@
 #include "mod/ui_sound.h"
 
 #include "mod/battle_driver.h"
+#include "mod/flow.h"
 #include "mod/image.h"
 #include "mod/log.h"
 
@@ -101,12 +102,17 @@ std::array<bool, kSounds> g_pending{};
 UiSoundSet g_set = UiSoundSet::Menu;
 bool g_modalNow = false, g_modalBefore = false;
 
+// On the game thread, where the game's own menus play them: the sound system
+// is not made for calls from the render thread (bundle 225435: XAudio2 crashes
+// and a heap deadlock with XAudio2's thread, only since these sounds came in).
 void PlayCue(uint8_t cue) {
     if (!g_play || cue >= kCueCount) return;
-    const uint8_t mode = 0;
-    BattleSetSoundCaptureExempt(true);
-    g_play(&cue, &mode);
-    BattleSetSoundCaptureExempt(false);
+    FlowRunOnGameThread([cue] {
+        const uint8_t mode = 0;
+        BattleSetSoundCaptureExempt(true);
+        g_play(&cue, &mode);
+        BattleSetSoundCaptureExempt(false);
+    });
 }
 
 } // namespace

@@ -81,6 +81,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `uistart [ms] [buttons]` | buttons (default `start`) on the game's own pad input |
 | `uipads 0\|1` | 1 lets the game see the local pads (with Start and Back) during a netplay match; 0 isolates them again |
 | `uisound <name \| cue number>` | plays one of the mod's menu sounds (ui_sound.h) |
+| `uisound stress [seconds]` | asks for a menu sound every 16 ms for that long (default 60), as the screens do |
 | `shot <path> [scale]` | the next frame as shown, to a PNG (path relative to `Win64`) |
 | `shotburst <dir> <frames> [scale]`, `burston <code> <dir> <frames> [scale] [count]` | a burst of frames to PNGs, now or on each of the next `count` flow events `code` |
 | `echo <text>` | logs the text once every step before it has run; scripts wait for it |

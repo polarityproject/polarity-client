@@ -48,7 +48,8 @@ enum class UiSoundSet : uint8_t {
 };
 
 void UiSoundInstall(const GameImage& image);
-// Any thread. Played at the end of the render thread's frame.
+// Any thread. Gathered at the end of the render thread's frame and played on
+// the game thread at its next frame.
 void UiSoundPlay(UiSound sound);
 // The render thread, while a screen draws: its set for this frame's sounds.
 void UiSoundUseSet(UiSoundSet set);
@@ -56,7 +57,8 @@ void UiSoundUseSet(UiSoundSet set);
 // appears plays Open; one that goes away plays Close (unless the press that
 // closed it already made its own sound).
 void UiSoundNoteModal();
-// The render thread, once a frame after every screen drew: plays what came.
+// The render thread, once a frame after every screen drew: sends what came
+// to the game thread to play.
 void UiSoundFlush();
 // The game's sounds but its music silenced (true) or back to the player's
 // settings (false): for a replay's fast runs, whose ticks would play every
