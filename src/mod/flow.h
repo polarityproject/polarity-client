@@ -157,13 +157,19 @@ uint8_t FlowCostumeVariants(int index, int costume);
 // The same without waiting: nullopt until a background thread has asked the
 // paks (the first call starts it).
 std::optional<uint8_t> FlowCostumeVariantsKnown(int index, int costume);
-// The character's special variant ("Thong", "Helmet off"), or nullptr.
+// The character's special variant ("Thong", Akira's helmet off: "Enabled"),
+// or nullptr.
 const char* FlowSpecialVariantName(const std::string& code);
-// A variation's name: "Normal", "Variant", "Thong", "Variant + Thong".
-// FlowVariantLabel is the English, for logs; FlowVariantText is in the
-// player's language, for the screens.
-std::string FlowVariantLabel(const std::string& code, uint8_t variation);
-std::string FlowVariantText(const std::string& code, uint8_t variation);
+// Whether a costume's dress state and the special variant are offered
+// together. Not for Akira: without the helmet her visor does not show.
+bool FlowVariantsCombine(const std::string& code);
+// A variation's name: "Normal", "Enabled", "Thong", "Enabled + Thong";
+// `offered` is the costume's variants (FlowCostumeVariants) when known: with
+// Akira's special offered (her Story costume), her dress state is the visor
+// up, "Visor Up". FlowVariantLabel is the English, for logs; FlowVariantText
+// is in the player's language, for the screens.
+std::string FlowVariantLabel(const std::string& code, uint8_t variation, uint8_t offered = 0);
+std::string FlowVariantText(const std::string& code, uint8_t variation, uint8_t offered = 0);
 
 // The game's own name and color ids of each costume of character `index`
 // (by costume index): colors 0.. are the costume's colors, 100.. its EX

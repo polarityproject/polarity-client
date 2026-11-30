@@ -108,7 +108,8 @@ inline constexpr const char* kUrienThong[] = {
     "URN/SkelMesh/07/DataAsset/DA_Z14_Costume_07", // Ad Style
 };
 
-// Akira's helmet off (its unique param 0 = 1): only her Story costume has one.
+// Akira's helmet off (its unique param 0 = 1; 2 does nothing): only her Story
+// costume has one. Its dress state is the visor up.
 inline constexpr const char* kAkiraHelmet[] = {
     "Z41/SkelMesh/02/DataAsset/DA_Z41_Costume_02", // Story
 };

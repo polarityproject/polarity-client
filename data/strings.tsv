@@ -565,7 +565,7 @@ select.pick_stage	Pick the stage.
 select.p1_picking	Player 1 is picking the stage...
 select.row.costume	Costume
 select.row.color	Color
-select.row.variant	Variant
+select.row.variant	Costume Code
 select.row.vskill	V-Skill
 select.row.vtrigger	V-Trigger
 select.row.vcomment	V-Comment
@@ -595,7 +595,7 @@ select.hint.comment_auto	Changes with your opponent's character.
 select.hint.comment	"%s"
 select.hint.comment_n	Comment %d
 select.checking	checking...
-select.no_variants	This costume has no variants.
+select.no_variants	This costume has no costume code.
 my.random_all	Random
 my.random_some	Random (%d of %d stages)
 my.custom_rooms	Custom Rooms
@@ -875,10 +875,10 @@ choices.color_n	Color %d
 choices.ex_color_n	EX Color %d
 choices.setting_n	Setting %d
 flow.variant.normal	Normal
-flow.variant.dress	Variant
+flow.variant.dress	Enabled
 flow.variant.thong	Thong
-flow.variant.helmet_off	Helmet off
-flow.variant.both	Variant + %s
+flow.variant.visor_up	Visor Up
+flow.variant.both	Enabled + %s
 
 # The status line over a direct match (overlay_select.cpp), and the benchmark's title in the stripe (replay_*.cpp).
 strip.hosting	Hosting %s: waiting for the other player

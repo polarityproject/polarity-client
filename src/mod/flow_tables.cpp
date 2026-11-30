@@ -324,15 +324,16 @@ namespace {
 
 std::optional<Str> SpecialVariantKey(const std::string& code) {
     if (code == "URN") return Str::flow_variant_thong;
-    if (code == "Z41") return Str::flow_variant_helmet_off;
+    if (code == "Z41") return Str::flow_variant_dress; // the helmet off: the Story costume's code
     return std::nullopt;
 }
 
-std::string VariantLabelIn(size_t language, const std::string& code, uint8_t variation) {
+std::string VariantLabelIn(size_t language, const std::string& code, uint8_t variation, uint8_t offered) {
     const std::optional<Str> special = SpecialVariantKey(code);
     const bool dress = variation & kVariantDress, other = (variation & kVariantSpecial) && special;
-    if (dress && other) return TextFormat(language, Str::flow_variant_both, TextIn(language, *special));
+    if (dress && other && FlowVariantsCombine(code)) return TextFormat(language, Str::flow_variant_both, TextIn(language, *special));
     if (other) return TextIn(language, *special);
+    if (dress && code == "Z41" && (offered & kVariantSpecial)) return TextIn(language, Str::flow_variant_visor_up);
     return TextIn(language, dress ? Str::flow_variant_dress : Str::flow_variant_normal);
 }
 
@@ -343,10 +344,14 @@ const char* FlowSpecialVariantName(const std::string& code) {
     return key ? TextIn(0, *key) : nullptr;
 }
 
-std::string FlowVariantLabel(const std::string& code, uint8_t variation) { return VariantLabelIn(0, code, variation); }
+bool FlowVariantsCombine(const std::string& code) { return code != "Z41"; }
 
-std::string FlowVariantText(const std::string& code, uint8_t variation) {
-    return VariantLabelIn(TextLanguage(), code, variation);
+std::string FlowVariantLabel(const std::string& code, uint8_t variation, uint8_t offered) {
+    return VariantLabelIn(0, code, variation, offered);
+}
+
+std::string FlowVariantText(const std::string& code, uint8_t variation, uint8_t offered) {
+    return VariantLabelIn(TextLanguage(), code, variation, offered);
 }
 
 namespace {

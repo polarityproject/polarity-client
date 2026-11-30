@@ -87,7 +87,7 @@ SelectSide SelectSideFor(const NetView& v, int i) {
     s.rows[1].swatch2 = swatch.second;
     s.rows[1].hint = "";
     const int variants = mine ? VariantsOf(chara, pick.costume) : 1;
-    s.rows[2].value = variants < 0 ? std::string(TR(Str::select_checking)) : FlowVariantText(code, pick.variation);
+    s.rows[2].value = variants < 0 ? std::string(TR(Str::select_checking)) : FlowVariantText(code, pick.variation, static_cast<uint8_t>(std::max(variants, 0)));
     s.rows[2].fixed = mine && variants <= 0;
     s.rows[2].hint = variants == 0 ? TR(Str::select_no_variants) : "";
     s.rows[3].value = SkillText(code, false, pick.vskill);
@@ -176,8 +176,9 @@ void StepRow(Choices& c, int row, int delta) {
             const int variants = VariantsOf(c.chara, c.costume);
             if (variants <= 0) break;
             std::vector<int> options;
+            const bool combine = FlowVariantsCombine(g_tables.charas[c.chara]);
             for (int n = 0; n <= variants; n++) {
-                if ((n & variants) == n) options.push_back(n);
+                if ((n & variants) == n && (combine || n != (kVariantDress | kVariantSpecial))) options.push_back(n);
             }
             const int at = static_cast<int>(std::find(options.begin(), options.end(), c.variant) - options.begin());
             c.variant = options[cycle(at < static_cast<int>(options.size()) ? at : 0, static_cast<int>(options.size()))];
