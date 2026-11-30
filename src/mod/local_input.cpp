@@ -243,8 +243,37 @@ DWORD WINAPI GetStateDetour(DWORD user, XINPUT_STATE* state) {
     return result;
 }
 
+// Logs the game window's focus changes (the first kFocusLogs): which window
+// took it, so a report can name what made the game stop reading the pad.
+// GetClassNameW sends no message, so it is safe here.
+void LogFocusChange(UINT msg, WPARAM wp, LPARAM lp) {
+    constexpr int kFocusLogs = 40;
+    static int logged = 0;
+    if (logged >= kFocusLogs) return;
+    if (msg == WM_ACTIVATE) {
+        const bool losing = LOWORD(wp) == WA_INACTIVE;
+        const HWND other = reinterpret_cast<HWND>(lp);
+        wchar_t cls[64] = {};
+        DWORD pid = 0;
+        if (other) {
+            GetClassNameW(other, cls, 64);
+            GetWindowThreadProcessId(other, &pid);
+        }
+        char name[64];
+        WideCharToMultiByte(CP_UTF8, 0, cls, -1, name, sizeof(name), nullptr, nullptr);
+        logged++;
+        Log("window: the game window %s %s (class '%s', %s)", losing ? "lost focus to" : "got focus from", other ? "a window" : "none",
+            name, !other ? "-" : pid == GetCurrentProcessId() ? "this process"
+                                                              : ("process " + std::to_string(pid)).c_str());
+    } else if (msg == WM_ACTIVATEAPP) {
+        logged++;
+        Log("window: the game %s (thread %lu)", wp ? "is the active app again" : "is no longer the active app", static_cast<unsigned long>(lp));
+    }
+}
+
 LRESULT CALLBACK ActiveWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     HookGuard guard;
+    if (msg == WM_ACTIVATE || msg == WM_ACTIVATEAPP) LogFocusChange(msg, wp, lp);
     if (OverlayWndProc(w, msg, wp, lp)) {
         if (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST && GetCapture() == w) {
             ReleaseCapture();
