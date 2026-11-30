@@ -180,7 +180,7 @@ inline std::atomic<uint8_t*> g_phaseMachine{nullptr};
 // each tick it compares four requests (+0x160, 0x20 each) with last tick's
 // copy (+0x1E8) and sets the mask's bits back when a request ends, then
 // copies them over and clears the requests. The game's snapshot leaves the
-// copy out, so a resimulated tick missed the end of a request.
+// copy out; the mod adds it (docs/snapshot.md).
 constexpr uintptr_t kDisplayTask = 0x3E3490;
 constexpr uint32_t kDisplayRequestsAt = 0x160;
 

@@ -117,9 +117,8 @@ public:
 
     // While a battle is frozen before its start: takes in the regions that
     // appeared since. A battle made while the game was busy loading can freeze
-    // before its HUD's pool of objects is complete or before the pawns exist
-    // (bundle 225435: starts refused for 90 fewer 4- and 8-byte regions, or no
-    // pawn.clock). True if the layout changed.
+    // before its HUD's pool of objects is complete or before the pawns exist.
+    // True if the layout changed.
     bool RegatherFrozen() {
         if (presentation_.size() < kPresentationRegions) FindPresentationState();
         return RefreshRegions();

@@ -454,8 +454,7 @@ void UisoundCommand(const std::string&, std::stringstream& ss) {
         int seconds = 60;
         ss >> seconds;
         // Research: a cursor, step or decide sound asked for every 16 ms, as
-        // screens do, while the game plays its own (bundle 225435's audio
-        // crashes).
+        // screens do, while the game plays its own.
         std::thread([seconds] {
             ThreadGuard running;
             Log("uisound: stress for %d s", seconds);

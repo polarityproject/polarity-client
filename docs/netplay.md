@@ -143,8 +143,11 @@ battle, so both sides run neutral ticks until they do, then hold still. From
 then on the game sees neutral pads and the session feeds it.
 
 Each side builds frame 0 itself, and a match starts only from equal frozen
-states: no other machine's bytes are written into this game. States that
-differ end the session 2 s later, while each side's Loaded still goes out so
+states: no other machine's bytes are written into this game. A battle made
+while the game was busy loading can freeze before its HUD's pool of objects
+is complete or before the pawns exist, so while frozen each side gathers its
+regions again every 30 frames (`SfvGame::RegatherFrozen`) and sends its new
+checksum. States that still differ end the session 8 s later, while each side's Loaded still goes out so
 the other side and the spectators find it too. Each side saves a desync
 report of its start, and the server pairs them by match id.
 

@@ -651,8 +651,7 @@ void NetInstall(SfvGame* game, const std::wstring& reportDir, const std::string&
     g_modVersion = modVersion;
     // A session's picks only. Outside one nothing loads by itself: entering an
     // online mode loads the player's pick behind a modal (overlay
-    // EnterOnlineMode). Loading it at the hub froze the menus for seconds
-    // at times (bundle 225435), with nothing gained there.
+    // EnterOnlineMode), since a load can stall the game for seconds.
     FlowSetPreloadSource([] {
         std::unique_lock lock(g_driverMutex, std::try_to_lock);
         if (!lock.owns_lock() || !g_driver) return std::vector<PreloadPick>{};

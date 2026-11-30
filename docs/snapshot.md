@@ -98,6 +98,17 @@ bytes snapshot from +0x764.
   Poison's unique part (Z33, `CharaUniquePart_035`) draws slot 0 or 1 from
   it (rva 0x3BDA38), so after a rollback the slot states came out
   differently.
+- **The display mask and its task's requests** (`display.mask`,
+  `display.requests`). A mask in the exe's data (rva 0x39DA140) says what
+  the battle shows; 0x1F shows everything. Battle code clears and sets its
+  bits around a KO and cinematics (rva 0x308F10). A battle task (rva
+  0x3E3490) compares four requests (+0x160, 0x20 each) with last tick's copy
+  (+0x1E8), sets the mask's bits back when a request ends, then copies the
+  requests over and clears them. The fighters' effect code adds an effect
+  only while the mask is 0x1F (rva 0x2FBF00). Neither the mask nor the copy
+  is in the game's snapshot, so a rollback across a KO's mask change left an
+  effect out on one side (the s1624 +0x2C0 effect count). The mod adds the
+  mask and the task's +0x160..+0x26F, and replayed ticks run the task.
 
 The fighters' added regions are named after the region they sit next to
 (`fighter.event.<n>`, `fighter.switch<k>.<n>`, `effects.owner.<n>`), since

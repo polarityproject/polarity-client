@@ -262,7 +262,9 @@ the value does.
 The mod's menu sounds are the game's own: `PlayGameSE` (rva 0x80DD30 maps a
 `GameSoundSECue` to the system cue sheet's id, rva 0x777F40 plays it on the
 system SE player), through the CriWare plugin's play request, which takes
-requests from any thread. They follow the game's SE volume: the options
+requests from any thread. The mod still asks for them on the game thread,
+where the game's own menus do: asked for from the render thread, they
+crashed XAudio2 and deadlocked the heap with XAudio2's thread. They follow the game's SE volume: the options
 apply it to the CriWare category `M_SE` at the setting x 0.9 (rva
 0xA77BCF), and the game's own apply sets every category from
 `KWOptionSettingsSave` (game instance, rva 0x521690, then the system save,
