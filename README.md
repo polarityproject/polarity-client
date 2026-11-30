@@ -20,7 +20,7 @@ directly.
   and Polarity suggests one from the ping. Every frame is checksummed, and
   desyncs produce a report.
 - The game's own select screen, intros, round calls, KOs and win poses,
-  online. Start skips them once both players press it.
+  online. Either player can skip them with Start.
 - A Battle Log of every match. Watch a match back, step through it, or take
   over the replay at any point.
 - A frame meter and a hitbox display in Training and replays, and an online

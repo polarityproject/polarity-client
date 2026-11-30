@@ -661,14 +661,19 @@ uint32_t FlowPresentationStart(uint32_t p1, uint32_t p2) {
         return kGameStart;
     }
     f.startPressed |= ((p1 & kGameStart) ? 1u : 0u) | ((p2 & kGameStart) ? 2u : 0u);
-    if (f.startPressed != 3) return 0;
+    if (!f.startPressed) return 0;
+    const uint32_t who = f.startPressed;
     f.startPressed = 0;
     f.startTicks = kStartTicks - 1;
     static int loggedFor = -1;
-    if (loggedFor != f.lastCode) Log("flow: both players pressed Start during the presentation (after flow event %d): skipping", f.lastCode);
+    if (loggedFor != f.lastCode) {
+        Log("flow: %s pressed Start during the presentation (after flow event %d): skipping", who == 3 ? "both players" : who == 1 ? "P1"
+                                                                                                                                   : "P2",
+            f.lastCode);
+    }
     loggedFor = f.lastCode;
     if (MatchOver(f.lastCode)) {
-        Log("flow: both players pressed Start after the match: confirm on each game's pad input");
+        Log("flow: Start pressed after the match: confirm on each game's pad input");
         InputPressUi(kUiButtons, kUiStartMs);
     }
     return kGameStart;

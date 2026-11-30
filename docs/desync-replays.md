@@ -275,7 +275,7 @@ lobby does. A compact recording keeps only a checksum per frame, so a
 mismatch names no region; at its state dumps (every 600 frames) the replay
 compares word by word and logs the regions and words that differ.
 
-Skips (both players pressed Start in an intro, round call or win pose):
+Skips (a player pressed Start in an intro, round call or win pose):
 the battle reads the pads through a latch (InputUnit +0x128, rva 0x4440D0)
 the game fills once per rendered frame, outside the battle tick. Ticks
 replayed within one frame read the newest frame's latch, so a stress replay

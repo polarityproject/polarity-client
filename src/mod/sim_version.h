@@ -28,10 +28,11 @@
 // part count their adapter version as it). 13 = driven ticks run the battle's
 // jobs in order on the game thread (battle_driver.cpp, serial jobs): a frame
 // whose result hung on which worker thread ran first can come out the other
-// way (779bc488: four single frames of a sim-12 recording).
+// way (779bc488: four single frames of a sim-12 recording). 14 = one player's
+// Start skips the presentation online (it took both before).
 
 namespace sfv::mod {
 
-constexpr int kSimVersion = 13;
+constexpr int kSimVersion = 14;
 
 } // namespace sfv::mod

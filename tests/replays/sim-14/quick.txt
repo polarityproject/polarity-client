@@ -1,0 +1,8 @@
+# scripts/replay-regression.ps1 -Quick: a few minutes
+2026-11-29_22-50-59_Player-1-ZGF_vs_Player-2-RYU_d9bbc23e_p1.sfvr
+2026-11-29_22-48-37_Player-1-LAR_vs_Player-2-NCL_9c0256c0_p1.sfvr
+2026-11-29_22-36-22_Player-1-RMK_vs_Player-2-Z24_e9afd367_p1.sfvr
+2026-11-29_21-42-31_Player-1-VEG_vs_Player-2-CNL_1bad981a_p1.sfvr
+2026-11-29_21-54-08_Player-1-RSD_vs_Player-2-FAN_2ac0df72_p1.sfvr
+2026-11-29_22-30-54_Player-1-Z24_vs_Player-2-Z36_43d1fb1f_p1.sfvr
+2026-11-29_22-58-04_Player-1-DSM_vs_Player-2-BSN_6ff621e3_p1.sfvr

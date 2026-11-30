@@ -1,0 +1,7 @@
+# scripts/replay-regression.ps1 -Stress <n>: the first n also run under stress 8
+# (Abigail vs Gill: the display mask across a KO, the effect count desyncs of
+# bundle 225435.)
+2026-11-29_22-50-59_Player-1-ZGF_vs_Player-2-RYU_d9bbc23e_p1.sfvr
+2026-11-29_22-30-54_Player-1-Z24_vs_Player-2-Z36_43d1fb1f_p1.sfvr
+2026-11-29_21-42-31_Player-1-VEG_vs_Player-2-CNL_1bad981a_p1.sfvr
+2026-11-29_22-48-37_Player-1-LAR_vs_Player-2-NCL_9c0256c0_p1.sfvr

@@ -7,16 +7,26 @@ changes what a battle computes from the same start and inputs. These
 recordings check that nothing else does.
 
 `sim-<n>/` holds the reference recordings for sim version n: P1's file of a
-live match each, made by test players (no real players' names). sim-12 came
-from two-PC matches; sim-13 (2026-11-11) from two game instances on one PC
-in a session through the local rooms server, input delay 0, both mashing
-(the time-over: both idle, so it has no rollbacks).
-Together they cover every character, plus:
+live match each. sim-12 came from two-PC matches; sim-13 (2026-11-11) from
+two game instances on one PC in a session through the local rooms server;
+sim-14 (2026-11-29) from the Steam Deck hosting and the second PC joining,
+one session, a character select before each match. Input delay 0, both
+mashing (the time-over: both idle, so it has no rollbacks). Together they
+cover the roster, plus:
 - Zangief's throw cinematics, with rollbacks during them;
-- a game 2 of a Direct Match set (battle to battle, Laura vs Necalli: the stage transition KO);
+- battle to battle (Laura vs Necalli: the stage transition KO);
 - a time-over.
 
-The files are thinned with `sfvr thin <in> <out> 3000`: the start state and a state dump every 3000 frames.
+In sim-14, Dan, Rose, Oro, Akira and Luke come from a second run with
+a PC that owns them hosting, against the Deck (the Deck and the second PC do not own
+them).
+
+Real players' matches from the report bundles may join a corpus too (named
+Player-1 / Player-2 like the rest), when they show something the test
+matches do not; a recording fits only the corpus of the sim version it was
+made on.
+
+The files are thinned with `polarity thin <in> <out> 3000`: the start state and a state dump every 3000 frames.
 
 Two lists sit next to the recordings:
 - `quick.txt`: the `-Quick` subset.
