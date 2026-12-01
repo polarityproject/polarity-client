@@ -31,7 +31,7 @@ gauges. One block is one battle tick.
 | IASA | blue #2a63c4 | from the script's interrupt frame on |
 | Parry | purple #8657e0 | a live hurtbox whose move-file record has armor effect 2 |
 | Armor | orchid #d662d0 | a live hurtbox with armor effect 1. In a move before its interrupt frame it counts as the move; otherwise the fighter counts as free to act |
-| Hit / block stun | yellow #f2d94a | the fighter is in stun, from a script change on, until the damage script's interrupt frame |
+| Hit / block stun | yellow #f2d94a | the fighter is in stun, from a script change on, through the tick the damage script reaches its interrupt frame |
 | Proximity guard | brown #9c683a | the guard pose before an attack is blocked (scripts 50–61, FGUARD_L/M/H/C with their _NEAR and _FAR forms) |
 | Invincible | white | no strike or projectile hurtbox while acting |
 | Strike invincible | white/red stripes | projectile hurtboxes only |
@@ -84,6 +84,12 @@ The numbers on the left:
   fireball reads its own startup.
 - **Stun** counts only from a script change on. Some moves drop the stun flag
   with no hit (Akuma's air fireball landing).
+- **A stun's last block** is the tick its damage script reaches the interrupt
+  frame. The game reads the next input on that tick, and a move pressed as
+  early as possible starts at its frame 0 on the next one, so a wake-up
+  reversal or a mashed move out of hitstun follows the yellow run directly.
+  That tick still counts as free for Total and Advantage, as the first IASA
+  block of a move does.
 - **STAND (script 0) is always neutral,** whatever its move file says. Akuma's
   and Birdie's long idle poses would otherwise read as attacks.
 - **Proximity guard** ends a move like stun does, but starts no exchange.

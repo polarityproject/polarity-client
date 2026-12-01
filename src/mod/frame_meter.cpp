@@ -47,16 +47,21 @@ enum Kind : uint8_t { Empty,
                       StrikeInv,
                       ProjInv,
                       Armor,
-                      ArmorFree };
+                      ArmorFree,
+                      // The tick a damage script reaches its interrupt frame:
+                      // free to act (the game reads the next input there), drawn
+                      // as the stun's last block.
+                      StunEnd };
 
 Kind Group(Kind k) { return k == FirstActive ? Active : k == ArmorFree ? Armor
+                                                    : k == StunEnd     ? Stun
                                                     : k == Empty       ? Idle
                                                                        : k; }
 
-bool Actionable(Kind k) { return k == Idle || k == Iasa || k == Empty || k == ArmorFree; }
+bool Actionable(Kind k) { return k == Idle || k == Iasa || k == Empty || k == ArmorFree || k == StunEnd; }
 
 const char* KindName(Kind k) {
-    static const char* names[] = {"-", "idle", "cnt", "act", "act1", "rec", "iasa", "par", "stun", "prox", "inv", "sinv", "pinv", "arm", "armf"};
+    static const char* names[] = {"-", "idle", "cnt", "act", "act1", "rec", "iasa", "par", "stun", "prox", "inv", "sinv", "pinv", "arm", "armf", "stunend"};
     return names[k];
 }
 
@@ -201,6 +206,8 @@ struct Sample {
     uint32_t script = 0;
     int frame = 0, interrupt = -1, firstHit = -1;
     bool held = false, cinematic = false, frozen = false, stun = false;
+    // This tick moved the script onto its interrupt frame (from before it).
+    bool reachedInterrupt = false;
     bool hit = false, strike = false, projectile = false, hurt = false, parry = false, armor = false, counter = false, air = false;
     bool move = false;
     bool jump = false;
@@ -213,11 +220,15 @@ Sample Read(const uint8_t* r, const uint8_t* state) {
     if (!runner || !IsReadable(runner, kRunnerSpeed + 4)) return s;
     const auto* script = At<const uint8_t*>(runner, kRunnerScript);
     s.script = At<uint32_t>(runner, kRunnerIndex);
-    s.frame = At<int32_t>(runner, kRunnerFrame) >> 16;
-    s.held = At<int32_t>(runner, kRunnerSpeed) == 0;
+    const int32_t rawFrame = At<int32_t>(runner, kRunnerFrame), speed = At<int32_t>(runner, kRunnerSpeed);
+    s.frame = rawFrame >> 16;
+    s.held = speed == 0;
     if (IsReadable(script, 64)) {
         s.firstHit = At<int32_t>(script, kScriptFirstHit);
         s.interrupt = At<int32_t>(script, kScriptInterrupt);
+        // 16.16 frames: a slowed damage script can sit on one frame for more than a tick.
+        const int64_t interruptAt = static_cast<int64_t>(s.interrupt) << 16;
+        s.reachedInterrupt = s.interrupt > 0 && rawFrame >= interruptAt && static_cast<int64_t>(rawFrame) - speed < interruptAt;
         const uint32_t flags = StatusFlags(script, s.frame);
         s.counter = (flags & kStatusCounter) != 0;
         s.air = (flags & kStatusAir) != 0;
@@ -261,7 +272,8 @@ Kind Classify(const Sample& s) {
     const bool past = interruptible && s.frame >= s.interrupt;
     const bool action = !stand && (interruptible || s.jump || s.firstHit >= 0 || s.counter || s.move || s.air);
     if (s.script >= kScriptFirstFakeGuard && s.script <= kScriptLastFakeGuard) return ProxGuard;
-    if (s.stun) return past ? Idle : Stun;
+    if (s.stun) return !past ? Stun : s.reachedInterrupt ? StunEnd
+                                                         : Idle;
     if (s.hit && !stand) return Active;
     if (s.parry) return Parry;
     if (action || !s.hurt) {
@@ -773,7 +785,8 @@ void FrameMeterDraw(ImDrawList* d, ImFont* bold) {
             case Recovery: return Rgba(95, 220, 242);
             case Iasa: return Rgba(42, 99, 196);
             case Parry: return Rgba(134, 87, 224);
-            case Stun: return Rgba(242, 217, 74);
+            case Stun:
+            case StunEnd: return Rgba(242, 217, 74);
             case ProxGuard: return Rgba(156, 104, 58);
             case Armor:
             case ArmorFree: return Rgba(214, 98, 208);
