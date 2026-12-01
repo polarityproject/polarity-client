@@ -279,6 +279,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/hitbox_display.cpp
     src/mod/frame_meter.cpp
     src/mod/camera_rollback.cpp
+    src/mod/hud_marks.cpp
     src/mod/hud_step.cpp
     src/mod/kab_actors.cpp
     src/mod/stress_driver.cpp

@@ -32,6 +32,7 @@ void ReplayDriver::TakeoverControl(SfvGame& game, ReplayControl c, int arg) {
     t.start.inFight = true;
     t.start.regions.resize(StateSize(game.Regions()));
     SaveRegions(game.Regions(), t.start.regions.data());
+    t.start.marks = HudMarksSave();
     FlowSaveOutsideState(&t.start.outside, keys_.empty() ? nullptr : &keys_.back().outside);
     takeover_ = std::move(t);
     paused_ = true;
@@ -65,6 +66,7 @@ void ReplayDriver::TakeoverFrame(SfvGame& game) {
                 takeover_.koFrame = frame_;
                 takeover_.ko.resize(StateSize(game.Regions()));
                 SaveRegions(game.Regions(), takeover_.ko.data());
+                takeover_.koMarks = HudMarksSave();
                 takeover_.phase = TakeoverPhase::KoScreen;
                 takeover_.until = now + kTakeoverKoScreenMs;
                 takeover_.ticks = 0;
@@ -117,6 +119,7 @@ void ReplayDriver::TakeoverRewind(SfvGame& game) {
     Log("replay: rewinding the takeover from frame %d (%d of its sounds stopped)", frame_ - 1, stopped);
     if (!wasFight_ && !takeover_.ko.empty() && takeover_.ticks <= kTakeoverKoTicks) {
         LoadRegions(game.Regions(), takeover_.ko.data());
+        HudMarksRestore(takeover_.koMarks);
         game.OnStateLoaded(takeover_.koFrame - 1);
         frame_ = takeover_.koFrame;
         wasFight_ = FlowRoundInFight();
@@ -139,6 +142,7 @@ void ReplayDriver::TakeoverLoad(SfvGame& game) {
         const Keyframe& kept = takeover_.start;
         LoadRegions(game.Regions(), kept.regions.data());
         FlowRestoreOutsideState(kept.outside);
+        HudMarksRestore(kept.marks);
         game.OnStateLoaded(kept.frame - 1);
         frame_ = kept.frame;
         wasFight_ = FlowRoundInFight();

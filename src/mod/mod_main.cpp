@@ -8,6 +8,7 @@
 #include "mod/battle_driver.h"
 #include "mod/camera_rollback.h"
 #include "mod/hud_step.h"
+#include "mod/hud_marks.h"
 #include "mod/kab_actors.h"
 #include "mod/battle_setup.h"
 #include "mod/boot.h"
@@ -158,6 +159,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     BattleInstallDriver(image, &game);
     CameraInstall(image);
     HudStepInstall(image);
+    HudMarksInstall(image);
     KabActorsInstall(image);
     CameraSetRollback(config.netplay.cameraRollback);
     if (config.netplay.skipLoadCallbacks) GameSetSkippedLoadCallbacks(GameDefaultSkippedLoadCallbacks());

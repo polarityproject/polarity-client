@@ -340,6 +340,7 @@ int ReplayDriver::Compare(SfvGame& game, const uint64_t* ours, const uint64_t* r
 
 void ReplayDriver::Finish(SfvGame& game) {
     HudStepForgetMovies();
+    HudMarksForget();
     if (trapSlots_) {
         WatchReport();
         WatchDisarmAll();

@@ -219,6 +219,7 @@ void ReplayDriver::Simulate(SfvGame& game, bool lean) {
         k.inFight = wasFight_;
         k.regions.resize(StateSize(game.Regions()));
         SaveRegions(game.Regions(), k.regions.data());
+        if (viewer_) k.marks = HudMarksSave();
         if (!FlowSaveOutsideState(&k.outside, keys_.empty() ? nullptr : &keys_.back().outside) && keyWarnings_++ < 3) {
             Log("replay: keyframe at frame %d without the phase machine", frame_);
         }
@@ -228,6 +229,7 @@ void ReplayDriver::Simulate(SfvGame& game, bool lean) {
     if (!wasFight_ && firstPass) {
         pendingCallKey_.regions.resize(StateSize(game.Regions()));
         SaveRegions(game.Regions(), pendingCallKey_.regions.data());
+        if (viewer_) pendingCallKey_.marks = HudMarksSave();
         FlowSaveOutsideState(&pendingCallKey_.outside, keys_.empty() ? nullptr : &keys_.back().outside);
         pendingCallKey_.frame = frame_;
     }
@@ -307,6 +309,7 @@ void ReplayDriver::Seek(SfvGame& game, int target, bool quiet) {
         const Keyframe& key = keys_[k];
         LoadRegions(game.Regions(), key.regions.data());
         FlowRestoreOutsideState(key.outside);
+        HudMarksRestore(key.marks);
         game.OnStateLoaded(key.frame - 1);
         frame_ = key.frame;
         wasFight_ = FlowRoundInFight();

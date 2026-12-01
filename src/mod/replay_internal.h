@@ -14,6 +14,7 @@
 #include "mod/battle_setup.h"
 #include "mod/benchmark.h"
 #include "mod/hitch.h"
+#include "mod/hud_marks.h"
 #include "mod/hud_step.h"
 #include "mod/kab_actors.h"
 #include "mod/control.h"
@@ -129,6 +130,7 @@ private:
         bool beforeCall = false;
         std::vector<uint8_t> regions;
         OutsideState outside;
+        HudMarks marks;
     };
 
     int LoadableKey(int target) const;
@@ -169,6 +171,7 @@ private:
         int ticks = 0;
         int koFrame = -1;
         std::vector<uint8_t> ko;
+        HudMarks koMarks;
     };
 
     void TakeoverControl(SfvGame& game, ReplayControl c, int arg);

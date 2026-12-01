@@ -24,6 +24,9 @@ The code is
 | `replay_takeover.cpp` | Replay Takeover |
 | `replay_checks.cpp` | checks against the recording, watches and the end of a run |
 
+Two files outside it keep HUD state the snapshot doesn't hold: `hud_step.cpp`
+(banners) and `hud_marks.cpp` (round-win marks).
+
 [flow.md](flow.md) has the terms used here (tick, snapshot, rollback,
 keyframe, the jump to a battle) and the game state a load restores beyond
 the snapshot. A session is an online match between two players
@@ -180,6 +183,31 @@ own advance that frame captures for drawing). A movie is stepped only
 while its player plays (the native player's wrapper at +0x150, its
 playing flag at +0xA6, as `SetPause` at rva 0x17C72F0 uses them).
 `hudstep 0|1|2` turns it off, on, or on for the Announce movie only.
+
+### Round-win marks
+
+The marks by the timer that show each round's winner and how it was won
+("V", "T") belong to the HUD, not to the snapshot. The game only ever adds
+them, so a load back to before a round's KO kept that round's mark.
+
+The CockpitTop part (vtable rva 0x2C63BB8) keeps the marks' state from
++0x1E0. A round result event (8, handled at rva 0x3F2B00) sets a pending
+flag (+0x1E0, a 4-byte word per side) and a mark type, 2 to 8 (+0x1E8).
+Its frame update (rva 0x403220) then draws the next mark and adds it to
+the side's list: the types at +0x1F0 and the count at +0x200, 0x18 apart
+per side, 3 marks at most. Each mark is two elements of the part's element
+map (+0x118, 0x20-byte entries: the key, then the element), with keys 100
+higher for player 2. Mark n's icon is at key 10 + n, shown with
+GotoAndStop(type). Its play-in clip is at key 7 + n, played from frame 2.
+An empty mark is frame 1 of both. GotoAndStop (rva 0x2FA2A0) sets the element's frame (+0x88) and its
+stopped flag (+0x8C).
+
+`hud_marks.cpp` hooks the frame update to find the part, and each viewer
+keyframe (and a takeover's start and KO) keeps the 0x40 bytes from +0x1E0.
+A load puts them back. Each mark that differs is set with GotoAndStop to
+its type or to frame 1, and its play-in clip to frame 1, which is where it
+rests once played. The log names each mark set ("hud marks: P2 mark 1 2
+to 1").
 
 ### Characters a move brings in
 
