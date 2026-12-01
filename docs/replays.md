@@ -197,16 +197,18 @@ the part, the task asks for the right time (+0x3A8), but a dormant actor
 never applies it: the character stays in its last pose, usually off
 screen, though its clock may even read the time asked for. Writing the
 clock or clearing +0x4A0 does not bring it back. Running the part's start
-again does, even in lean ticks.
+again does, even in lean ticks. The task sends a new time each tick only
+while the part runs. After the part's end the last request stays, never
+applied, and a load after the end leaves the actor dormant as it should be.
 
 The actor takes the requested time once per rendered frame, so right after
 a seek its clock trails by the ticks of the seek's last rendered frame, and
 it catches up on the next one. Two rendered frames after a seek lands, each
-`KAB_CMN_C` actor with a requested time is checked. It is stuck if its
-component's animation data is gone, or if the time is more than 1.5 frames
-from its clock (a playing actor's clock trails the time it is asked for by
-a frame). Its part started that time's worth of frames before the frame
-shown. The viewer then seeks again, quietly, from 10 frames before that
+`KAB_CMN_C` actor sent a new time on the last tick is checked. It is stuck
+if its component's animation data is gone, or if the time is more than 1.5
+frames from its clock (a playing actor's clock trails the time it is asked
+for by a frame). Its part started that time's worth of frames before the
+frame shown. The viewer then seeks again, quietly, from 10 frames before that
 start (a keyframe at or before it) and on to the frame it was on, and that
 landing is not checked again. Where no keyframe that early loads, the
 battle starts again and runs to that frame. `kabreseek 0` turns this off.

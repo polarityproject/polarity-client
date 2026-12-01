@@ -32,10 +32,20 @@ constexpr size_t kAnimData = 0x720, kComponentSize = 0x980;
 // follows it.
 constexpr float kTolerance = 1.5f / 60;
 
+struct Actor {
+    uint8_t* object;
+    // Its asked time after the last tick, and whether that tick changed it.
+    float asked;
+    bool fresh;
+};
+
 bool g_ok = false;
 uintptr_t g_base = 0;
 std::atomic<bool> g_reseek{true};
-std::vector<uint8_t*> g_actors;
+std::vector<Actor> g_actors;
+
+// Its asked time, or -1 without a request.
+float AskedTime(const uint8_t* a) { return a[kHasRequest] ? *reinterpret_cast<const float*>(a + kAskedTime) : -1.0f; }
 
 } // namespace
 
@@ -53,19 +63,29 @@ void KabActorsFind() {
     ue4::ForEachObject([](const void* object) {
         if (ue4::ObjectName(ue4::ClassOf(object)) != "KAB_CMN_C" || ue4::ObjectName(object).rfind("Default__", 0) == 0) return;
         auto* a = static_cast<uint8_t*>(const_cast<void*>(object));
-        if (IsReadable(a, kActorSize)) g_actors.push_back(a);
+        if (IsReadable(a, kActorSize)) g_actors.push_back({a, AskedTime(a), false});
     });
     Log("kab actors: %zu in this battle", g_actors.size());
+}
+
+void KabActorsTicked() {
+    for (Actor& actor : g_actors) {
+        if (!IsReadable(actor.object, kActorSize)) continue;
+        const float asked = AskedTime(actor.object);
+        actor.fresh = asked >= 0 && asked != actor.asked;
+        actor.asked = asked;
+    }
 }
 
 KabStuck KabActorsStuck(int frame) {
     KabStuck out;
     if (!g_ok || !g_reseek) return out;
-    for (uint8_t* a : g_actors) {
-        if (!IsReadable(a, kActorSize) || ue4::ObjectName(ue4::ClassOf(a)) != "KAB_CMN_C") continue;
-        const float asked = *reinterpret_cast<const float*>(a + kAskedTime);
+    for (const Actor& actor : g_actors) {
+        const uint8_t* a = actor.object;
+        if (!actor.fresh || !IsReadable(a, kActorSize) || ue4::ObjectName(ue4::ClassOf(a)) != "KAB_CMN_C") continue;
+        const float asked = AskedTime(a);
         const float clock = *reinterpret_cast<const float*>(a + kClock);
-        if (!a[kHasRequest] || !(asked >= 0)) continue;
+        if (!(asked >= 0)) continue;
         const auto* component = static_cast<const uint8_t*>(ue4::OuterOf(a));
         const bool dormant = IsReadable(component, kComponentSize) &&
                              ue4::ObjectName(ue4::ClassOf(component)) == "KWPosableSkeletalMeshComponent" &&

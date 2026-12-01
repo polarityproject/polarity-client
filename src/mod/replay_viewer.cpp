@@ -235,6 +235,7 @@ void ReplayDriver::Simulate(SfvGame& game, bool lean) {
     g_tickFight = wasFight_;
     g_tickRound = CallsThrough(frame_ - 1);
     game.Advance(rf_.inputs[frame_], lean && wasFight_);
+    if (viewer_) KabActorsTicked();
     if (postLoadLogs_ > 0) {
         postLoadLogs_--;
         Log("replay: frame %d after the load: %s, battle frame stop flags %08X %08X", frame_, FlowRoundEndState().c_str(),

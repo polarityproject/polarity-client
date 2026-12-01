@@ -10,9 +10,11 @@
 // outer. None of this is in the snapshot. Once the actor's part ends the
 // component frees its animation data (+0x720) and the actor goes dormant; a
 // load back into the part makes the task ask for the right time, which a
-// dormant actor never applies (its clock may even read that time).
-// Replaying the part's start brings it back, so a seek that leaves an actor
-// stuck seeks again from before that start.
+// dormant actor never applies (its clock may even read that time). The task
+// sends a new time each tick only while the part runs; after its end the
+// last request stays, unapplied, and says nothing about the frame shown.
+// Replaying the part's start brings the actor back, so a seek that leaves
+// one stuck seeks again from before that start.
 
 #include "mod/image.h"
 
@@ -24,6 +26,8 @@ namespace sfv::mod {
 bool KabActorsInstall(const GameImage& image);
 // A new battle: finds its KAB_CMN_C actors (walks the object array).
 void KabActorsFind();
+// After each of the viewer's ticks: notes which actors it sent a new time.
+void KabActorsTicked();
 
 struct KabStuck {
     // The frame its part started, as its asked time puts it; -1: none stuck.
@@ -32,7 +36,8 @@ struct KabStuck {
     std::string text;
 };
 
-// The earliest part start among actors stuck at `frame` (the frame shown).
+// The earliest part start among actors stuck at `frame`, the frame shown:
+// those sent a new time on its tick that they did not take.
 KabStuck KabActorsStuck(int frame);
 // On by default; `kabreseek 0|1` (research).
 void KabActorsSetReseek(bool on);
