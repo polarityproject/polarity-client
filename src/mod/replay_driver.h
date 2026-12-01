@@ -125,6 +125,9 @@ struct ReplayView {
 };
 
 ReplayView ReplayViewNow();
+// Any thread: a step back is running, and the frames it draws are not shown
+// (the overlay skips presenting them; docs/replays.md).
+bool ReplayPictureHeld();
 // Game thread, inside a viewed replay's tick: the recording frame the tick
 // plays, and whether the state it starts from (after the frame before) is in
 // a round's fight (the frame meter's per-frame record, frame_meter.cpp).

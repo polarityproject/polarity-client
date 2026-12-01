@@ -1,5 +1,7 @@
 #include "mod/replay_internal.h"
 
+#include <chrono>
+
 namespace sfv::mod {
 
 using namespace replay;
@@ -8,8 +10,16 @@ namespace {
 
 // The battle frame's two stop flag words.
 constexpr uint32_t kStopFlagsOff = 0x190;
+// How long the last picture stays after a step back's run lands.
+constexpr std::chrono::milliseconds kPictureHold{50};
+
+std::atomic<int64_t> g_pictureHeldUntil{0};
+
+int64_t NowNs() { return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
 } // namespace
+
+bool ReplayPictureHeld() { return NowNs() < g_pictureHeldUntil.load(); }
 
 namespace replay {
 
@@ -202,6 +212,9 @@ bool ReplayDriver::ViewerFrame(SfvGame& game) {
         for (int k = 0; k < std::max(1, framesPerRender_) && frame_ <= last_ && (k == 0 || wasFight_); k++) Simulate(game, false);
     }
     if (frame_ > last_ && seekTarget_ < 0 && !findRound_ && runToFight_ < 0) paused_ = true;
+    if (stepBackMuted_ && (seekTarget_ >= 0 || ticksThisRender_ > 1)) {
+        g_pictureHeldUntil = NowNs() + std::chrono::nanoseconds(kPictureHold).count();
+    }
     Publish();
     FlowPumpGameThread();
     return true;

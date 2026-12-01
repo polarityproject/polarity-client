@@ -147,6 +147,14 @@ one.
 The controls (pad buttons; the stripe shows them):
 
 - **Step back:** silent, and only as far as a keyframe of this round loads.
+  The run from the keyframe takes a few rendered frames (16 ticks each at
+  most), and the frames it draws are not shown: the last picture stays
+  until 50 ms after the run lands. The camera is drawn as the engine last
+  updated it, before the frame's ticks, so it trails the battle by a
+  rendered frame. Shown, the run's frames would cut through earlier camera
+  positions in a cinematic, and the first frame after it would show the
+  run's last one. `ReplayPictureHeld` tells the overlay's Present hook to
+  skip them.
 - **Step forward:** only through a round's action frames, never past its
   KO (the KO's own frame is the last). The round's end, the win pose and
   the next round's call play as they did, or a round jump skips them.

@@ -407,6 +407,7 @@ void Draw(IDXGISwapChain* swapChain) {
 
 HRESULT DrawAndPresent(PresentFn next, IDXGISwapChain* self, UINT syncInterval, UINT flags) {
     if (Stopping() || (flags & DXGI_PRESENT_TEST)) return next(self, syncInterval, flags);
+    if (ReplayPictureHeld()) return S_OK;
     TexturesSaveQueued();
     PakTexturesCreate();
     static LARGE_INTEGER last{}, freq{}, windowStart{};
