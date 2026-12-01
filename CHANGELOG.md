@@ -7,6 +7,56 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
+## [0.4.5] - 2026-12-01
+
+Fixes the most common desync in the reports, matches that ended before
+they started, and a stall at the hub after the game starts. Online, one
+player's Start now skips intros and KO scenes, and holding Start opens the
+leave menu. Rooms show who is typing, and you can change character on the
+your-turn card. 0.4.5 plays only 0.4.5.
+
+### Added
+
+- A Discord tile on the hub opens Polarity's Discord server in your web
+  browser.
+- Room chat shows who is typing over the chat box.
+- The your-turn card has a Character row: pick another character and its
+  My Character loadout without leaving the room. Players who stay seated
+  can change at any time.
+
+### Changed
+
+- Online, one player's Start skips the intro and the scenes after a KO.
+  Both players had to press it before.
+- In a match, hold Start for 2 seconds to open the leave menu; a bar shows
+  the hold. A tap still skips. Back + Start no longer opens it in a match.
+- "Variant" is now "Costume Code", and a set code reads "Enabled". Akira's
+  Story costume offers "Enabled" (helmet off) and "Visor Up".
+- The hub no longer loads your character in the background. Entering
+  Custom Rooms loads it first, behind a short loading screen.
+- The update window stays up while an update downloads.
+- Polarity's menu sounds play on the game's own thread, as the game's
+  menu sounds do.
+- Battle Log recordings from 0.4.4 don't open in 0.4.5, because a match
+  now plays differently when one player presses Start.
+
+### Fixed
+
+- A desync after a rollback across a KO, where one side left out a hit
+  effect. It was the most common desync in the reports.
+- Matches that ended at the start ("the starts differ") when one game was
+  still loading. Both games now wait up to 8 seconds to agree.
+- The game could stall for a few seconds at the hub soon after starting,
+  and pad input could stop until the window was clicked.
+- Alex and Nash were swapped on the character grid.
+- Leaving a room's match showed "Setting up the match" for a few seconds.
+- Battle Log: after a rewind into R. Mika's Critical Art, Nadeshiko stayed
+  curled up; a jump back a round kept the later round's win marks; a step
+  back in a cinematic showed the camera cutting through earlier positions;
+  a long seek could land with an empty camera or a stale FIGHT banner.
+- Frame meter: a neutral block between a stun's end and a wake-up
+  reversal.
+
 ## [0.4.4] - 2026-11-25
 
 Fixes an Urien desync from his alternate costume, crashes when a session
