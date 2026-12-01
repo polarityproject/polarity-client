@@ -177,6 +177,7 @@ const std::vector<StateRegion>& ReplayDriver::CheckRegions(SfvGame& game) {
         if (canonical || recordedNames.count(r.name)) kept.push_back(r);
     }
     const size_t leftOut = live.size() - kept.size();
+    Log("replay: %zu live regions (%zu of them recorded or canonical), the recording has %zu", live.size(), kept.size(), rf_.regions.size());
     const auto masksOf = [](const std::string& id) {
         const size_t at = id.find("/map-");
         return at == std::string::npos ? std::string() : id.substr(at);
