@@ -7,6 +7,44 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
+## [0.4.6] - 2026-12-08
+
+Fixes the black screen that could stay after a Raging Demon. Players can
+chat during a match and on the vote, change costume and color on the
+your-turn card, and make rooms for wired connections only. Quick Training
+on the hub starts Training with your My Character loadout, and replays
+can be saved by hand. 0.4.6 plays only 0.4.6.
+
+### Added
+
+- A Quick Training tile on the hub starts Training with My Character's
+  character, costume, color, skills and stage, against Ryu.
+- Room chat during a match and on the post-match vote: tap Back to show it,
+  Back + Y to type. While you type or hold Back, your fighter gets no
+  input. Your opponent keeps playing.
+- The your-turn card has Costume and Color rows under Character. They load
+  from My Character and save back to it.
+- Wired-only rooms: the create form's Connection row offers Wired only when
+  your own connection is wired. The room list marks these rooms, and
+  players on Wi-Fi can't join them.
+- Auto-save replays in Polarity settings (on by default). When it's off,
+  Save Replay on the post-match screen keeps that match in the Battle Log.
+
+### Changed
+
+- The room chat stays usable while the your-turn card is up.
+- Training while waiting in a room starts straight away with My
+  Character's loadout, with no character select.
+- Hitboxes and the frame meter hide while Training is paused.
+
+### Fixed
+
+- After a Raging Demon, the screen could stay black and the next battle
+  started with the fighters hidden.
+- Hitboxes were drawn a little to one side on some stages.
+- A Start press that skipped a scene at the end of a battle could carry
+  into the next battle.
+
 ## [0.4.5] - 2026-12-01
 
 Fixes the most common desync in the reports, matches that ended before
