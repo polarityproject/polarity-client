@@ -589,9 +589,10 @@ inline double g_roomTrainingAt = 0;
 
 bool InTrainingScene();
 
-// Training with My Character's pick and stage against Ryu, no select
+// Training with My Character's pick against Ryu on The Grid, no select
 // screens (flow.h FlowStartTraining). False until the game's tables are
 // read. `why`: a literal naming the caller in the log.
+constexpr const char* kTrainingStage = "TRN";
 bool StartQuickTraining(const char* why);
 
 // Seconds Training from a room has to start (the characters preload, the

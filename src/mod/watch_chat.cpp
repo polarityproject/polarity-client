@@ -85,6 +85,7 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
         g_shown = true;
         g_typing = true;
         g_text.clear();
+        Log("watch chat: typing");
     }
     if (!takeInput) g_typing = false;
     {
@@ -97,7 +98,6 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
             if (g_testSend) {
                 in->send = g_text;
                 g_text.clear();
-                g_typing = false;
             }
         }
     }
@@ -114,13 +114,15 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
             while (n > 0 && (static_cast<unsigned char>(g_text[n]) & 0xC0) == 0x80) n--;
             g_text.erase(n);
         }
+        // Enter sends and keeps typing; Enter with nothing typed, Escape or B stops.
         if (Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false)) {
             if (!g_text.empty()) in->send = g_text;
+            else g_typing = false;
             g_text.clear();
-            g_typing = false;
         } else if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) {
             g_text.clear();
             g_typing = false;
+            Log("watch chat: typing cancelled");
         }
     }
     g_inputOn = false;

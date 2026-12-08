@@ -360,6 +360,11 @@ void Draw(IDXGISwapChain* swapChain) {
         }
     }
     leaveWas = leaveUp;
+    // Under the room chat (drawn next, on the same list).
+    if (!TrainingGameMenuUp()) {
+        HitboxesDraw(ImGui::GetBackgroundDrawList(), ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
+        FrameMeterDraw(ImGui::GetBackgroundDrawList(), g_fontBold);
+    }
     {
         static bool watchPanel = false;
         static float watchAlpha = 0;
@@ -371,7 +376,7 @@ void Draw(IDXGISwapChain* swapChain) {
         if (!watchingNow) watchPanel = false;
         // Training while waiting in a room: the room chat as in a set's fight.
         const bool roomTraining = (phase == NetView::Phase::Idle || phase == NetView::Phase::Ended) && g_roomTraining == RoomTraining::In &&
-                                  InTrainingScene();
+                                  InTrainingScene() && !HubOpen();
         g_trainingChat = roomTraining;
         bool playerChat = false, chatDrawn = false;
         if ((watchingNow && g_watchTable >= 0) || playing || roomTraining) {
@@ -432,10 +437,6 @@ void Draw(IDXGISwapChain* swapChain) {
     }
     const bool hint = !visible && !preview && !HubOpen() && (phase == NetView::Phase::Idle || phase == NetView::Phase::Ended) && OnMenuScreen();
     if (hint) DrawMenuHint();
-    if (!TrainingGameMenuUp()) {
-        HitboxesDraw(ImGui::GetBackgroundDrawList(), ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
-        FrameMeterDraw(ImGui::GetBackgroundDrawList(), g_fontBold);
-    }
     DrawPreviews();
     DrawNotices(session && (phase == NetView::Phase::Running || phase == NetView::Phase::PostMatch), view);
     DrawTexturePreview();

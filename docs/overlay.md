@@ -56,7 +56,10 @@ vote: their own input is neutral while they type and while Back is held
 Typing ends when the box goes off screen between games. Training while
 waiting in a room has the same chat. There Back still reaches the game, for
 Training's own shortcuts, and the XInput hook keeps Y from the game while
-Back is down, so Back + Y doesn't punch.
+Back is down, so Back + Y doesn't punch. In every chat box, Enter sends the
+line and keeps typing; Enter with nothing typed, Escape or B stops. The chat
+draws after the hitboxes and the frame meter, on the same list, so it is
+over them.
 
 While the screens take the input, the game gets none of it. After they let
 go, the game still gets nothing until every button and key is up: the press
@@ -258,7 +261,7 @@ download's progress, then Restart now or why it failed.
 
 The hub's left column holds four tiles of one height: Play Offline, Quick
 Training, the Battle Log and Discord. Quick Training starts the same
-Training: My character's pick and stage against Ryu. The hub stays up with a
+Training: My character's pick against Ryu on The Grid. The hub stays up with a
 loading modal through the preload and the stage load, then goes to black
 like the launches below. When Training's menu goes to the game's main menu
 (`MainMenuState`), the hub opens over it from black, as at launch.
@@ -304,8 +307,9 @@ the suggestion for the ping to the opponent at the table). Back at the menus
 after the set, the room screen comes back, also when the room is gone. A
 table watch plays the set from its first game, with the room chat under the
 watch panel. Training while waiting goes straight into Training with My
-character's pick and stage against Ryu, no select screen, until the table
-calls; then the main menu, where the room screen comes back with the
+character's pick against Ryu on The Grid, no select screen, behind the
+hub's loading modal over the room screen until Training's scene starts
+(the room screen takes no input meanwhile), until the table calls; then the main menu, where the room screen comes back with the
 your-turn card. A watched match's jump, load and play keep the input from
 the room screen until the battle takes it.
 

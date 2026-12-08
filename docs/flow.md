@@ -126,7 +126,9 @@ battle is set up: mode 2, the timer at -2 (none), P2 under the CPU's control.
 So the pending setup is picks only: the characters, costumes, colors,
 skills and the stage go in, and the mode, rules, controllers and wins stay
 as Training set them. The hub's Quick Training tile and a room's Training
-while waiting use it with My character's pick and stage against Ryu.
+while waiting use it with My character's pick against Ryu on The Grid
+(`TRN`). My character's stage isn't used, because a busy stage loads for
+long.
 
 ## The battle's setup
 

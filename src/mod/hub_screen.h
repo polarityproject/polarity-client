@@ -88,6 +88,8 @@ void HubShowRoomsProblem();
 // saying so, with no buttons, and the hub takes no input. An empty title
 // takes it away.
 void HubSetLoading(const std::string& kicker, const std::string& title, const std::string& text);
+// The loading modal over another screen (the room screen): true while it is up.
+bool HubDrawLoadingOver(const HubFonts& fonts);
 // The update modal: the found update, its download, then Restart.
 void HubOpenUpdateModal();
 bool HubUpdateModalOpen();

@@ -4,8 +4,6 @@
 
 #include <shellapi.h>
 
-#include <random>
-
 namespace sfv::mod::overlay {
 
 void UseServer(const std::string& chosen) {
@@ -343,13 +341,9 @@ bool StartQuickTraining(const char* why) {
     if (o.hasPick && o.pick.character) setup.players[0] = o.pick;
     else setup.players[0].character = PackCode("RYU");
     setup.players[1].character = PackCode("RYU");
-    if (o.stageCode == "random") {
-        const int stage = FlowRandomStage(std::random_device{}(), true, o.randomOff);
-        setup.stage = stage < 0 ? kKeepStage : static_cast<uint16_t>(stage);
-    } else {
-        const int stage = o.stageCode.empty() ? -1 : FlowStageIndex(o.stageCode);
-        setup.stage = stage < 0 ? kKeepStage : static_cast<uint16_t>(stage);
-    }
+    // Always The Grid, not My Character's stage: a busy stage loads for long.
+    const int stage = FlowStageIndex(kTrainingStage);
+    setup.stage = stage < 0 ? kKeepStage : static_cast<uint16_t>(stage);
     FlowStartTraining(setup, why);
     return true;
 }
@@ -364,7 +358,13 @@ void StartRoomTraining(const RoomsView& rooms) {
     g_roomTraining = RoomTraining::Asked;
     g_roomTrainingAt = ImGui::GetTime();
     Log("overlay: Training while waiting at a table");
-    if (!StartQuickTraining("room")) g_roomTraining = RoomTraining::Off;
+    if (!StartQuickTraining("room")) {
+        g_roomTraining = RoomTraining::Off;
+        return;
+    }
+    // The hub's launch: the loading modal over the room screen until Training's scene.
+    g_trainingLaunch = StartHubLaunch();
+    HubSetLoading(TR(Str::hub_training_load_room_kicker), TR(Str::hub_training_load_title), "");
 }
 
 void StepRoomTraining() {
@@ -841,7 +841,8 @@ void DrawHubScreens(bool takeInput) {
             h.played = h.session ? nv.played : 0;
             RoomSetTableHandoff(h);
         }
-        if (!g_myCharacterOpen) RoomDrawScreen(fonts, rooms, takeInput, &in);
+        const bool loading = g_trainingLaunch.active && HubDrawLoadingOver(fonts);
+        if (!g_myCharacterOpen) RoomDrawScreen(fonts, rooms, takeInput && !loading, &in);
         if (in.cancelHandoff) {
             RoomsCancelHandoff();
             Log("overlay: the connecting modal's Cancel");

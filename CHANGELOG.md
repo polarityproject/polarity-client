@@ -17,13 +17,13 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
 
 ### Added
 
-- A Quick Training tile on the hub starts Training with My Character's
-  character, costume, color, skills and stage, against Ryu. Going to the
-  main menu from Training brings you back to the hub.
+- A Quick Training tile on the hub starts Training on The Grid with My
+  Character's character, costume, color and skills, against Ryu. Going to
+  the main menu from Training brings you back to the hub.
 - Room chat during a match and on the post-match vote: tap Back to show it,
   Back + Y to type. While you type or hold Back, your fighter gets no
   input. Your opponent keeps playing. Training while waiting in a room has
-  the same chat.
+  the same chat. The chat draws over hitboxes and the frame meter.
 - The your-turn card has Costume and Color rows under Character. They load
   from My Character and save back to it.
 - Wired-only rooms: the create form's Connection row offers Wired only when
@@ -35,8 +35,10 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
 ### Changed
 
 - The room chat stays usable while the your-turn card is up.
-- Training while waiting in a room starts straight away with My
-  Character's loadout, with no character select.
+- After you send a chat line, the chat box stays open for the next one.
+  B or Escape closes it.
+- Training while waiting in a room starts straight away on The Grid with My
+  Character's loadout, with no character select, behind a loading screen.
 - Hitboxes and the frame meter hide while Training is paused.
 - The hub's left column has four tiles of one height, Play Offline
   included.

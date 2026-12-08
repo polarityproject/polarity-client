@@ -179,7 +179,7 @@ hub.tile.log_text	Your online matches, to watch again.
 hub.tile.my	MY CHARACTER
 hub.tile.my_text	The character, loadout and stage you play in Custom Rooms.
 hub.tile.training	QUICK TRAINING
-hub.tile.training_text	Training with My Character's loadout and stage, against Ryu.
+hub.tile.training_text	Enter training mode quickly.
 hub.tile.discord	DISCORD
 hub.tile.discord_info	Polarity's Discord server
 hub.tile.discord_text	News, help and players to play with.
@@ -190,6 +190,7 @@ hub.discord.open	Open
 hub.loading.title	Loading your character
 hub.loading.text	Getting %s ready for your matches.
 hub.training_load.title	Loading Training
+hub.training_load.room_kicker	TRAINING
 hub.prompt.settings	Polarity settings
 hub.problem.kicker	CUSTOM ROOMS
 hub.problem.connecting	Connecting...
@@ -909,7 +910,7 @@ watch.vs	vs
 watch.previous	Previous game
 watch.current	Current game
 watch.next	Next game
-watch.chat_hint	Enter sends, Escape cancels
+watch.chat_hint	Enter sends, B or Escape closes
 
 # Labels for picks without a name in the game data: costumes, colors, stage settings and costume variants (overlay_choices.cpp, select_stages.cpp, flow_tables.cpp). Logs keep the English variant names.
 choices.costume_n	Costume %d

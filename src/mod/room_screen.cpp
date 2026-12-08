@@ -138,7 +138,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
 
     if (g.typing && takeInput) ui::g_textEntry = true;
     bool send = false;
-    // Typing into the chat: the characters typed, Enter sends, Escape or B stops.
+    // Typing into the chat: the characters typed, Enter sends and keeps typing
+    // (Enter with nothing typed stops), Escape or B stops.
     auto typeChat = [&] {
         for (ImWchar c : ImGui::GetIO().InputQueueCharacters) {
             if (c < 32 || c == 127) continue;
@@ -153,7 +154,11 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             g.textChangedAt = ImGui::GetTime();
         }
         if (Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false)) send = true;
-        if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) g.typing = false;
+        if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) {
+            g.typing = false;
+            g.text.clear();
+            Log("room: chat typing cancelled");
+        }
     };
     if (g.cardTable >= 0 && g.typing) {
         typeChat();
@@ -360,8 +365,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     }
     if (send) {
         if (!g.text.empty()) in->chat = g.text;
+        else g.typing = false;
         g.text.clear();
-        g.typing = false;
     }
     RoomsSetTyping(g.typing && !g.text.empty() && ImGui::GetTime() - g.textChangedAt < kTypingSeconds);
 

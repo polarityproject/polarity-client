@@ -616,6 +616,18 @@ void HubSetLoading(const std::string& kicker, const std::string& title, const st
     g_loading = {kicker, title, text};
 }
 
+bool HubDrawLoadingOver(const HubFonts& f) {
+    Loading l;
+    {
+        std::lock_guard lock(g_loadingMutex);
+        l = g_loading;
+    }
+    if (l.title.empty() || !f.strong || !f.body) return false;
+    BeginScreen();
+    DrawLoadingModal(ImGui::GetForegroundDrawList(), f, l);
+    return true;
+}
+
 void HubShowRoomsProblem() {
     g_problemOpen = true;
     g_problemChoice = 0;
