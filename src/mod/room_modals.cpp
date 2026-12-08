@@ -3,6 +3,7 @@
 #include "mod/room_internal.h"
 
 #include "core/text.h"
+#include "mod/config.h"
 #include "mod/log.h"
 #include "mod/ui_sound.h"
 
@@ -36,9 +37,11 @@ std::string LeaveText(const RoomsView& v) {
 void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const PromptList& prompts, const std::string& hint, ImU32 hintCol, int* clicked) {
     const keeper::TableState& s = v.tableViews[t].s;
     ImFont* bold = f.bold ? f.bold : f.strong;
-    const float x0 = 380, w = 840, h = 672, y0 = 114, x1 = x0 + w;
+    // Over the tables, so the chat beside it stays lit and usable.
+    const float x0 = 44, w = 832, h = 748, y0 = 76, x1 = x0 + w;
     ModalSpec m;
     m.x0 = x0, m.y0 = y0, m.w = w, m.h = h;
+    m.litX0 = kChatX0, m.litY0 = kChatTop, m.litX1 = kChatX1, m.litY1 = kChatBottom;
     m.kicker = TRF(Str::room_card_kicker, t + 1);
     Rules rules;
     if (ParseRules(v.tableViews[t].rules, &rules)) m.aside = RoomsRulesText(rules), m.asideCol = kGold;
@@ -104,30 +107,48 @@ void Card(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const Pro
          left > 0 ? TRF(Str::room_card_ready_in, static_cast<int>(left + 0.99)) : std::string(TR(Str::room_card_out_of_time)), 0.5f);
     d->AddRectFilled(g_v.P(x0 + 28, ty + 40), g_v.P(x1 - 28, ty + 44), Rgba(255, 255, 255, 31));
     d->AddRectFilled(g_v.P(x0 + 28, ty + 40), g_v.P(x0 + 28 + (w - 56) * static_cast<float>(left / total), ty + 44), kGold);
-    const char* const kRows[] = {TR(Str::room_card_row_character), TR(Str::room_card_row_vskill), TR(Str::room_card_row_vtrigger), TR(Str::room_card_row_delay)};
+    const char* const kRows[] = {TR(Str::room_card_row_character), TR(Str::select_row_costume), TR(Str::select_row_color),
+                                 TR(Str::room_card_row_vskill), TR(Str::room_card_row_vtrigger), TR(Str::room_card_row_delay)};
+    constexpr float kRowPitch = 50, kRowH = 44;
     const float rx0 = x0 + 160, rx1 = x1 - 160, vx = rx1 - 150;
     for (int r = 0; r < kCardRows; r++) {
-        const float ry = ty + 62 + r * 56;
+        const float ry = ty + 62 + r * kRowPitch;
         const bool on = r == g.cardRow, usable = CardRowUsable(r);
-        Control(d, rx0, ry, rx1, ry + 50, on);
+        Control(d, rx0, ry, rx1, ry + kRowH, on);
         const ImU32 col = on ? look::kInk : usable ? kCream
                                                    : Rgba(244, 241, 232, 110);
-        Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(rx0 + 22, ry + 12), col, kRows[r]);
+        Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(rx0 + 22, ry + 9), col, kRows[r]);
         std::string value = r == kCardChara        ? CharaName(g_cardPick.chara)
                             : r == kCardDelay      ? TRF(g.cardDelay == 1 ? Str::common_frame : Str::common_frames, g.cardDelay)
                             : !g_cardPick.editable ? std::string(TR(Str::common_random))
+                            : r == kCardCostume    ? g_cardPick.costume
+                            : r == kCardColor      ? g_cardPick.color
                                                    : SkillLabel(g_cardPick.chara, r == kCardVTrigger, r == kCardVTrigger ? g.cardVt : g.cardVs);
-        Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(vx, ry + 12), col, Ellipsize(bold, 19, value, 230), 0.5f);
-        if (on && usable && r != kCardChara) {
-            d->AddTriangleFilled(g_v.P(vx - 128, ry + 19), g_v.P(vx - 128, ry + 31), g_v.P(vx - 138, ry + 25), look::kInk);
-            d->AddTriangleFilled(g_v.P(vx + 128, ry + 19), g_v.P(vx + 138, ry + 25), g_v.P(vx + 128, ry + 31), look::kInk);
+        // The Color row's swatches follow its name, the two centred together, as on the select screen.
+        const bool swatches = r == kCardColor && g_cardPick.editable && g_cardPick.swatch1;
+        value = Ellipsize(bold, 19, value, swatches ? 184.0f : 230.0f);
+        const float tw = TextW(on ? bold : f.strong, 19, value), sw = swatches ? 46.0f : 0.0f;
+        const float tx = vx - (tw + sw) / 2;
+        Text(d, on ? bold : f.strong, g_v.L(19), g_v.P(tx, ry + 9), col, value);
+        if (swatches) {
+            const float sx = tx + tw + 10;
+            for (int k = 0; k < 2; k++) {
+                const float kx = sx + 21.0f * static_cast<float>(k);
+                const ImVec2 a = g_v.P(kx, ry + 13), b = g_v.P(kx + 17, ry + 30);
+                d->AddRectFilled(a, b, FromArgb(k ? g_cardPick.swatch2 : g_cardPick.swatch1));
+                d->AddRect(a, b, Rgba(0, 0, 0));
+            }
         }
-        if (usable && Clicked() && MouseIn(g_v.P(rx0, ry), g_v.P(rx1, ry + 50))) {
+        if (on && usable && r != kCardChara) {
+            d->AddTriangleFilled(g_v.P(vx - 128, ry + 16), g_v.P(vx - 128, ry + 28), g_v.P(vx - 138, ry + 22), look::kInk);
+            d->AddTriangleFilled(g_v.P(vx + 128, ry + 16), g_v.P(vx + 138, ry + 22), g_v.P(vx + 128, ry + 28), look::kInk);
+        }
+        if (usable && Clicked() && MouseIn(g_v.P(rx0, ry), g_v.P(rx1, ry + kRowH))) {
             g.cardMouseRow = r;
-            g.cardMouseDir = on ? (MouseIn(g_v.P(rx0, ry), g_v.P(vx, ry + 50)) ? -1 : 1) : 0;
+            g.cardMouseDir = on ? (MouseIn(g_v.P(rx0, ry), g_v.P(vx, ry + kRowH)) ? -1 : 1) : 0;
         }
     }
-    Text(d, f.body, g_v.L(17), g_v.P(x0 + w / 2, ty + 62 + kCardRows * 56 + 6), kSoft, TR(Str::room_card_time_out), 0.5f);
+    Text(d, f.body, g_v.L(17), g_v.P(x0 + w / 2, ty + 62 + kCardRows * kRowPitch + 6), kSoft, TR(Str::room_card_time_out), 0.5f);
 }
 
 std::string CharaName(const std::string& code) {
@@ -275,10 +296,17 @@ void HandoffModal(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, c
 
 namespace {
 
-const Str kRuleRows[] = {Str::rules_row_first_to, Str::rules_row_rounds, Str::rules_row_timer, Str::rules_row_rotation, Str::rules_row_stays};
+const Str kRuleRows[] = {Str::rules_row_mode, Str::rules_row_first_to, Str::rules_row_rounds, Str::rules_row_timer, Str::rules_row_rotation, Str::rules_row_stays};
+constexpr int kRuleRowCount = 6;
+
+// Row 0 is the table's mode, shown with online Training on ([debug]); the set
+// rows follow (none for a Training table).
+int FirstRuleRow() { return ConfigOnlineTraining() ? 0 : 1; }
 
 std::string RuleValue(const Rules& r, int row) {
-    switch (row) {
+    if (row == 0) return TR(r.training ? Str::rules_value_training : Str::rules_value_versus);
+    if (r.training) return "-";
+    switch (row - 1) {
         case 0: return TRF(r.firstTo == 1 ? Str::rules_value_game : Str::rules_value_games, r.firstTo);
         case 1: return r.bestOf == 1 ? std::string(TR(Str::rules_value_one_round)) : TRF(Str::rules_value_best_of, r.bestOf);
         case 2: return TRF(Str::rules_value_seconds, r.timer);
@@ -294,6 +322,12 @@ std::string RuleValue(const Rules& r, int row) {
 }
 
 void StepRule(Rules* r, int row, int dir) {
+    if (row == 0) {
+        r->training = !r->training;
+        return;
+    }
+    if (r->training) return;
+    row--;
     auto cycle = [&](int value, std::initializer_list<int> values) {
         std::vector<int> list(values);
         auto at = std::find(list.begin(), list.end(), value);
@@ -337,8 +371,10 @@ void RoomStepTableRules(TableRulesEditor& e) {
     e.table = std::clamp(e.table, 0, tables - 1);
     if (Pressed({ImGuiKey_GamepadL1}, false)) e.table = (e.table + tables - 1) % tables;
     if (Pressed({ImGuiKey_GamepadR1}, false)) e.table = (e.table + 1) % tables;
-    if (Up()) e.row = std::max(0, e.row - 1);
-    if (Down()) e.row = std::min(4, e.row + 1);
+    const int first = FirstRuleRow();
+    e.row = std::clamp(e.row, first, kRuleRowCount - 1);
+    if (Up()) e.row = std::max(first, e.row - 1);
+    if (Down()) e.row = std::min(kRuleRowCount - 1, e.row + 1);
     if (Left()) StepRule(&e.rules[e.table], e.row, -1);
     if (Right()) StepRule(&e.rules[e.table], e.row, 1);
 }
@@ -348,7 +384,8 @@ void RoomDrawTableRules(const HubFonts& f, const TableRulesEditor& e, const char
     if (e.rules.empty()) return;
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     ImFont* bold = f.bold ? f.bold : f.strong;
-    const float x0 = 350, w = 900, h = 470, y0 = 187, x1 = x0 + w;
+    const int first = FirstRuleRow();
+    const float x0 = 350, w = 900, h = 528 - first * 58.0f, y0 = 158, x1 = x0 + w;
     const int at = std::clamp(e.table, 0, static_cast<int>(e.rules.size()) - 1);
     const Rules& r = e.rules[at];
     ModalSpec m;
@@ -376,9 +413,9 @@ void RoomDrawTableRules(const HubFonts& f, const TableRulesEditor& e, const char
     }
     Glyph(d, "button_rb", g_v.P(tx, y0 + 66), g_v.P(tx + 30, y0 + 96), IM_COL32_WHITE, false);
     if (Clicked() && MouseIn(g_v.P(tx - 4, y0 + 62), g_v.P(tx + 34, y0 + 100))) ui::ClickPad(ImGuiKey_GamepadR1);
-    for (int row = 0; row < 5; row++) {
-        const float y = y0 + 120 + row * 58.0f;
-        const bool on = row == e.row;
+    for (int row = first; row < kRuleRowCount; row++) {
+        const float y = y0 + 120 + (row - first) * 58.0f;
+        const bool on = row == std::max(e.row, first);
         Control(d, x0 + 28, y, x1 - 28, y + 50, on);
         ImFont* rowFont = on ? bold : (f.strong ? f.strong : f.body);
         Text(d, rowFont, g_v.L(21), g_v.P(x0 + 50, y + 11), on ? look::kInk : kCream, TR(kRuleRows[row]));

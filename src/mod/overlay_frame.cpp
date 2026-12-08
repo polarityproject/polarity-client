@@ -13,6 +13,33 @@ void DrawMenuHint() {
     FightUiDrawMenuNote(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold});
 }
 
+HubLaunch StartHubLaunch() { return {true, FlowBattleSceneSwitches(), ImGui::GetTime(), -1}; }
+
+bool StepHubLaunch(HubLaunch& launch, const char* what) {
+    const double now = ImGui::GetTime();
+    if (launch.blackFrom < 0 && FlowBattleSceneSwitches() != launch.switchesAt) launch.blackFrom = now;
+    const double black = launch.blackFrom < 0 ? 0 : std::min(1.0, (now - launch.blackFrom) / kLaunchToBlack);
+    if (black > 0) {
+        ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), ImGui::GetIO().DisplaySize, IM_COL32(0, 0, 0, static_cast<int>(black * 255)));
+    }
+    const bool done = launch.blackFrom >= 0 && now - launch.blackFrom >= kLaunchToBlack + kLaunchBlackHeld;
+    if (!done && now - launch.since <= kLaunchGiveUp) return false;
+    if (!done) Log("%s: no battle scene %.0f s after the launch: closing", what, kLaunchGiveUp);
+    launch = {};
+    return true;
+}
+
+// The characters and the stage load on the main menu, so the hub stays up
+// with its loading modal until Training's scene starts.
+bool LaunchQuickTraining(const char* why) {
+    if (g_trainingLaunch.active || !StartQuickTraining(why)) return false;
+    RoomsClose();
+    g_trainingLaunch = StartHubLaunch();
+    HubShow();
+    HubSetLoading(TR(Str::hub_tile_training), TR(Str::hub_training_load_title), "");
+    return true;
+}
+
 void DrawPreviews() {
     std::string words;
     {
@@ -32,7 +59,8 @@ void DrawPreviews() {
         else if (w == "you2") p.you = 1;
         else if (w == "toasts") g_sampleToasts = true;
         else if (w == "relay") p.relayed = true;
-        else if (w == "set") p.set = true;
+        else if (w == "set") p.set = true, p.setOver = false;
+        else if (w == "setover") p.set = p.setOver = true;
         else if (w == "vote") p.set = false, p.sidesPhase = NetView::Phase::PostMatch;
         else if (w == "p2p") p.relayed = false;
         else if (w == "hold") p.hold = true;
@@ -254,7 +282,7 @@ void Draw(IDXGISwapChain* swapChain) {
         hubBooted = true;
         HubShow(true);
     }
-    if (HubOpen() && !atMenus && !g_logLaunch.active && !g_benchLaunch.active) {
+    if (HubOpen() && !atMenus && !g_logLaunch.active && !g_trainingLaunch.active && !g_benchLaunch.active) {
         HubHide();
         RoomsScreenHide();
         BattleLogHide();
@@ -276,6 +304,10 @@ void Draw(IDXGISwapChain* swapChain) {
         BattleLogShow();
         BattleLogRefresh();
     }
+    if (g_quickTrainingAsk.exchange(false)) {
+        if (atMenus) LaunchQuickTraining("command");
+        else Log("overlay: Quick Training starts from the menus");
+    }
     StepRoomTraining();
     for (keeper::TableTicket ticket; RoomsTakeTicket(&ticket);) StartTableSession(ticket);
     for (WatchTicket w; RoomsTakeWatch(&w);) StartTableWatch(w);
@@ -291,6 +323,11 @@ void Draw(IDXGISwapChain* swapChain) {
         }
     }
     if (HubOpen()) DrawHubFrame(!g_visible);
+    if (g_trainingLaunch.active && StepHubLaunch(g_trainingLaunch, "overlay: Quick Training")) {
+        HubSetLoading("", "", "");
+        HubHide();
+    }
+    TrainingMenuFrame(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold});
     if (ReplayViewNow().active && !g_benchLaunch.active) BattleLogDrawStripe(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, !g_visible);
     if (g_benchLaunch.active) DrawBenchmarkLaunch(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold});
     if (preview) {
@@ -320,11 +357,16 @@ void Draw(IDXGISwapChain* swapChain) {
         static float watchAlpha = 0;
         const bool watchingNow = session && view.spectator;
         g_spectating = watchingNow;
+        const bool playing = session && !view.spectator && view.setPlay &&
+                             (phase == NetView::Phase::Running || phase == NetView::Phase::PostMatch);
         if (g_watchPanelTap.exchange(false) && watchingNow) watchPanel = !watchPanel;
         if (!watchingNow) watchPanel = false;
-        if (watchingNow && g_watchTable >= 0) {
+        bool playerChat = false, chatDrawn = false;
+        if ((watchingNow && g_watchTable >= 0) || playing) {
             const RoomsView rooms = RoomsSnapshot();
             if (rooms.state == RoomsView::State::Room) {
+                playerChat = playing;
+                chatDrawn = true;
                 WatchChatInput ci;
                 WatchChatDraw(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, rooms, !watchPanel && !g_visible, &ci);
                 if (!ci.send.empty() && !RoomsChat(ci.send)) {
@@ -333,6 +375,8 @@ void Draw(IDXGISwapChain* swapChain) {
                 }
             }
         }
+        g_playerChat = playerChat;
+        if (!chatDrawn) WatchChatAway();
         watchAlpha = std::clamp(watchAlpha + (watchPanel ? 1.0f : -1.0f) * io.DeltaTime / 0.15f, 0.0f, 1.0f);
         if (watchAlpha > 0 && watchingNow) {
             WatchPanelLive wl;
@@ -376,8 +420,10 @@ void Draw(IDXGISwapChain* swapChain) {
     }
     const bool hint = !visible && !preview && !HubOpen() && (phase == NetView::Phase::Idle || phase == NetView::Phase::Ended) && OnMenuScreen();
     if (hint) DrawMenuHint();
-    HitboxesDraw(ImGui::GetBackgroundDrawList(), ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
-    FrameMeterDraw(ImGui::GetBackgroundDrawList(), g_fontBold);
+    if (!TrainingGameMenuUp()) {
+        HitboxesDraw(ImGui::GetBackgroundDrawList(), ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y);
+        FrameMeterDraw(ImGui::GetBackgroundDrawList(), g_fontBold);
+    }
     DrawPreviews();
     DrawNotices(session && (phase == NetView::Phase::Running || phase == NetView::Phase::PostMatch), view);
     DrawTexturePreview();
@@ -388,7 +434,7 @@ void Draw(IDXGISwapChain* swapChain) {
     }
     UiSoundFlush();
     const bool draw = visible || preview || liveAlpha > 0 || session || hint || HubOpen() || !g_toasts.empty() || g_preview.Any() || texture ||
-                      ReplayViewNow().active || HitboxesVisible() || FrameMeterVisible();
+                      ReplayViewNow().active || HitboxesVisible() || FrameMeterVisible() || TrainingMenuOpen();
     if (!draw || (!g_rtv && !CreateTarget(swapChain))) {
         ImGui::EndFrame();
         return;

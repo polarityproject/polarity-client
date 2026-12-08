@@ -86,6 +86,7 @@ void Client::OnEvent(const WeyveEvent& e, const WeyveRoomView& v) {
         }
         case WeyveEvent::Type::RoomJoined:
             svc->SetMemberData(keeper::kVersion, MyVersion());
+            svc->SetMemberData("net", net); // the desk's keeper checks it for a wired-only room
             if (deskJoining || e.text == shared.view.lobby) {
                 deskJoining = false;
                 Set(State::Lobby);
@@ -103,7 +104,6 @@ void Client::OnEvent(const WeyveEvent& e, const WeyveRoomView& v) {
                 Set(State::Room);
                 if (!chara.empty()) svc->SetMemberData("ch", chara);
                 if (!skills.empty()) svc->SetMemberData("vs", skills);
-                svc->SetMemberData("net", net);
                 typing = false;
             }
             break;
@@ -290,10 +290,16 @@ void Client::Mirror(const WeyveRoomView& v) {
             BackToLobby(RoomsView::Notice::OtherVersion, OtherVersionNotice(theirs), true);
             return;
         }
+        if (data(keeper::kWiredOnly) == "1" && net == "f") {
+            Log("rooms: %s is wired only and this game is on Wi-Fi: leaving it", shared.view.room.c_str());
+            BackToLobby(RoomsView::Notice::WiredOnly, TR(Str::rooms_notice_wired_only), true);
+            return;
+        }
     }
     if (shared.view.keeper) {
         if (!keeper::ParseTitle(data(keeper::kTitle), &shared.view.title)) shared.view.title = keeper::RoomTitle{};
         shared.view.isPublic = data(keeper::kPublic) == "1";
+        shared.view.wiredOnly = data(keeper::kWiredOnly) == "1";
         shared.view.tables = std::atoi(data(keeper::kTables).c_str());
         shared.view.owner = static_cast<uint32_t>(std::strtoul(data(keeper::kOwner).c_str(), nullptr, 10));
         shared.view.tableRules.clear();

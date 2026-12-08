@@ -22,7 +22,6 @@ SfvGame::BattleFrameFn g_origBattleFrame = nullptr;
 RecordFrameFn g_origRecordFrame = nullptr;
 std::atomic<IFrameDriver*> g_driver{nullptr};
 
-std::atomic<DWORD> g_frameThread{0};
 int g_strayRecords = 0;
 
 constexpr int kDetachWaitMs = 5000;

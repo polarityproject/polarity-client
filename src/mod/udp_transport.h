@@ -33,5 +33,8 @@ uint32_t ParseIpv4(const std::string& text);
 // How this machine reaches the internet: the adapter of the default route.
 // 1 wired (Ethernet), 2 Wi-Fi, 0 unknown (lobby::Link).
 uint8_t DetectLinkType();
+// Tests: report this link instead (0-2), or detect again (-1). The next
+// rooms connection and session use it (the `link` command).
+void SetLinkOverride(int link);
 
 } // namespace sfv::mod

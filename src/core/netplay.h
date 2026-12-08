@@ -99,6 +99,10 @@ public:
     // input; lowering it drops local inputs until the frames catch up (both
     // GekkoNet). Local policy as well: the inputs sent are the inputs.
     void SetInputDelay(unsigned char delay);
+    // While on, a frame run on a predicted input runs again once the input
+    // arrives, so the game sees every frame once confirmed
+    // (IGame::SetTickConfirmed). Local policy.
+    void SetResimConfirmed(bool on);
     GekkoNetworkStats NetworkStats();
     GekkoRollbackStats RollbackStats();
 
@@ -189,7 +193,8 @@ private:
 
     std::array<PendingFrame, 256> pending_{};
     int lowestPending_ = 0;
-    int unsettled_ = 0; // pending frames that had no save to hash (logged)
+    bool resimConfirmed_ = false; // SetResimConfirmed: the game is told which ticks are confirmed
+    int unsettled_ = 0;           // pending frames that had no save to hash (logged)
     std::vector<uint64_t> settleHashes_;
 
     bool HashOnConfirm() const { return config_.hashOnConfirm && config_.stressCheckDistance == 0; }

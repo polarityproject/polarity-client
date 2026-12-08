@@ -354,6 +354,53 @@ void TestLobbyMessages() {
           back->matchId == 0xFEED && back->stage == 12 && back->stageLocked);
     CHECK(back && back->seats[1].screen == 2 && back->seats[1].row == 4 && back->seats[1].hover == 0x4B454E &&
           back->seats[0].screen == 0);
+    // Online Training: the CRCs of each player's recordings.
+    state.seats[0].recordsCrc = 0xA1B2C3D4;
+    state.seats[0].recordsHave = 0x01020304;
+    sb = lobby::Encode(state);
+    back = lobby::Decode(sb.data(), sb.size());
+    CHECK(back && back->seats[0].recordsCrc == 0xA1B2C3D4 && back->seats[0].recordsHave == 0x01020304 &&
+          back->seats[1].recordsCrc == 0);
+
+    // A full recordings slice fits a Weyvelength datagram.
+    lobby::Message records;
+    records.type = lobby::Type::Records;
+    records.recordsCrc = 0xCAFEF00D;
+    records.part = 2;
+    records.parts = 3;
+    records.recordsOf = 1;
+    records.matchId = 0x1234567890ABCDEFull;
+    for (size_t i = 0; i < lobby::kRecordsPerMessage; i++) records.data.push_back(uint8_t(i * 7));
+    auto rb = lobby::Encode(records);
+    CHECK(rb.size() + 1 <= 1024); // with the mux's channel byte
+    back = lobby::Decode(rb.data(), rb.size());
+    CHECK(back && back->recordsCrc == 0xCAFEF00D && back->part == 2 && back->parts == 3 &&
+          back->recordsOf == 1 && back->matchId == records.matchId && back->data == records.data);
+    // A slice past its set is refused.
+    records.part = 3;
+    rb = lobby::Encode(records);
+    CHECK(!lobby::Decode(rb.data(), rb.size()));
+
+    // A set cut into slices comes back whole, in any order, once.
+    std::vector<uint8_t> set(2000);
+    for (size_t i = 0; i < set.size(); i++) set[i] = uint8_t(i * 13 + 1);
+    CHECK(lobby::RecordsParts(set.size()) == 3 && lobby::RecordsParts(0) == 1);
+    const uint32_t crc = lobby::RecordsCrc(set, 77);
+    CHECK(crc != lobby::RecordsCrc(set, 78));
+    lobby::RecordsAssembly in;
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc, 1, 77, 2)));
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc, 1, 77, 2)));
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc, 1, 77, 0)));
+    CHECK(in.Add(lobby::RecordsSlice(set, crc, 1, 77, 1)));
+    CHECK(in.Whole() && in.Bytes() == set && in.Match() == 77 && in.Crc() == crc);
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc, 1, 77, 1)));
+    // A slice of another match starts over; a spoiled slice fails the CRC.
+    const uint32_t crc78 = lobby::RecordsCrc(set, 78);
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc78, 1, 78, 0)) && !in.Whole());
+    lobby::Message spoiled = lobby::RecordsSlice(set, crc78, 1, 78, 1);
+    spoiled.data[5] ^= 1;
+    CHECK(!in.Add(spoiled));
+    CHECK(!in.Add(lobby::RecordsSlice(set, crc78, 1, 78, 2)) && !in.Whole());
 
     // Spectator inputs: a full batch fits a Weyvelength datagram.
     lobby::Message inputs;

@@ -22,6 +22,7 @@ namespace {
 using namespace ui;
 
 enum class Icon { Pad,
+                  Training,
                   Rooms,
                   Log,
                   Chat,
@@ -41,10 +42,10 @@ struct Frame {
 };
 
 std::atomic<bool> g_open{false};
-// The tiles, in the entries' order: the left column (Play Offline, the
-// Battle Log, Discord), Custom Rooms and My Character.
-constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kDiscord = 4;
-constexpr int kColumn[] = {kPlayOffline, kBattleLog, kDiscord};
+// The tiles, in the entries' order. The left column runs Play Offline, Quick
+// Training, the Battle Log, Discord; then Custom Rooms and My Character.
+constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kQuickTraining = 4, kDiscord = 5;
+constexpr int kColumn[] = {kPlayOffline, kQuickTraining, kBattleLog, kDiscord};
 int g_focus = kCustomRooms;
 int g_column = kPlayOffline;
 double g_openedAt = 0;
@@ -52,7 +53,14 @@ bool g_fromBlack = false;
 float g_blackFade = 0;
 bool g_clickedTile = false;
 
-const Frame kFrames[] = {{60, 118, 470, 345}, {546, 464, 650, 360}, {60, 479, 470, 229}, {1212, 464, 328, 360}, {60, 724, 470, 100}};
+// Under Play Offline, three tiles of one height down to the bottom of My Character (y 824).
+constexpr float kSmallTop = 479, kSmallGap = 16, kSmallH = (824 - kSmallTop - 2 * kSmallGap) / 3;
+const Frame kFrames[] = {{60, 118, 470, 345},
+                         {546, 464, 650, 360},
+                         {60, kSmallTop + kSmallH + kSmallGap, 470, kSmallH},
+                         {1212, 464, 328, 360},
+                         {60, kSmallTop, 470, kSmallH},
+                         {60, kSmallTop + 2 * (kSmallH + kSmallGap), 470, kSmallH}};
 constexpr Frame kPanel{546, 118, 994, 330};
 
 const ImU32 kGold = IM_COL32(233, 196, 106, 255);
@@ -67,6 +75,8 @@ std::vector<Entry> Entries(const HubLive& live) {
         {HubAction::BattleLog, TR(Str::hub_tile_log), Icon::Log, live.logInfo, TR(Str::hub_tile_log_text),
          live.offlineChara, live.offlineStage},
         {HubAction::MyCharacter, TR(Str::hub_tile_my), Icon::None, live.mySubtitle, TR(Str::hub_tile_my_text),
+         live.myChara, live.myStage},
+        {HubAction::QuickTraining, TR(Str::hub_tile_training), Icon::Training, live.mySubtitle, TR(Str::hub_tile_training_text),
          live.myChara, live.myStage},
         {HubAction::Discord, TR(Str::hub_tile_discord), Icon::Chat, TR(Str::hub_tile_discord_info), TR(Str::hub_tile_discord_text),
          live.offlineChara, live.offlineStage},
@@ -102,6 +112,10 @@ void DrawIcon(ImDrawList* d, Icon icon, float cx, float cy, float size, ImU32 co
         d->AddLine(at(6, 12), at(9, 12), col, stroke);
         d->AddCircleFilled(at(15.5f, 11.2f), g_v.L(0.9f * k), col);
         d->AddCircleFilled(at(17.3f, 13), g_v.L(0.9f * k), col);
+    } else if (icon == Icon::Training) {
+        d->AddCircle(at(12, 12), g_v.L(9 * k), col, 0, stroke);
+        d->AddCircle(at(12, 12), g_v.L(5 * k), col, 0, stroke);
+        d->AddCircleFilled(at(12, 12), g_v.L(1.6f * k), col);
     } else if (icon == Icon::Chat) {
         d->AddRect(at(2.5f, 4), at(21.5f, 16), col, g_v.L(3 * k), 0, stroke);
         d->AddTriangleFilled(at(6, 15.5f), at(11, 15.5f), at(6, 20.5f), col);
@@ -206,7 +220,7 @@ constexpr float kBarSweep = 2;
 int DrawHubModal(ImDrawList* d, const HubFonts& f, const HubModal& h) {
     ImFont* bold = f.bold ? f.bold : f.strong;
     const float wrap = 544;
-    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), h.text.c_str()).y / g_v.s;
+    const float textH = h.text.empty() ? 0 : f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), h.text.c_str()).y / g_v.s;
     const int buttons = (h.primary ? 1 : 0) + (h.close ? 1 : 0);
     ModalSpec m;
     m.w = 600;
@@ -456,6 +470,7 @@ const char* ActionName(HubAction action) {
         case HubAction::UpdateRetry: return "update retry";
         case HubAction::BattleLog: return "battle log";
         case HubAction::MyCharacter: return "my character";
+        case HubAction::QuickTraining: return "quick training";
         case HubAction::Discord: return "discord";
     }
     return "?";

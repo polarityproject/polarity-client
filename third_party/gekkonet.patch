@@ -1,8 +1,20 @@
 diff --git a/GekkoLib/include/gekkonet.h b/GekkoLib/include/gekkonet.h
-index 132d3cf..434aab9 100644
+index 132d3cf..4dda69f 100644
 --- a/GekkoLib/include/gekkonet.h
 +++ b/GekkoLib/include/gekkonet.h
-@@ -248,6 +248,11 @@ GEKKONET_API GekkoSessionEvent** gekko_session_events(GekkoSession* session, int
+@@ -236,6 +236,11 @@ GEKKONET_API void gekko_set_runahead(GekkoSession* session, unsigned char runahe
+ // a window of 0 stops predicting but still corrects earlier mispredictions.
+ GEKKONET_API void gekko_set_input_prediction_window(GekkoSession* session, unsigned char window);
+ 
++// while on, a frame simulated on a predicted input is simulated again once the
++// input arrives, even when the prediction was right. a game can then keep work
++// that a saved state cannot hold to frames whose inputs are confirmed.
++GEKKONET_API void gekko_set_resim_confirmed(GekkoSession* session, bool on);
++
+ // hands the input of a local player to the session, once per player per frame.
+ GEKKONET_API void gekko_add_local_input(GekkoSession* session, int player, void* input);
+ 
+@@ -248,6 +253,11 @@ GEKKONET_API GekkoSessionEvent** gekko_session_events(GekkoSession* session, int
  // the amount of frames this session runs ahead of its slowest remote player, input delays included.
  GEKKONET_API float gekko_frames_ahead(GekkoSession* session);
  
@@ -14,36 +26,95 @@ index 132d3cf..434aab9 100644
  // spectator sessions: received frames not played yet. 0 for other sessions.
  GEKKONET_API int gekko_spectator_buffered_frames(GekkoSession* session);
  
+diff --git a/GekkoLib/include/private/input.h b/GekkoLib/include/private/input.h
+index c421132..4d7e131 100644
+--- a/GekkoLib/include/private/input.h
++++ b/GekkoLib/include/private/input.h
+@@ -46,6 +46,8 @@ namespace Gekko {
+ 		
+ 		void SetInputPredictionWindow(u8 input_window);
+ 
++		void SetResimConfirmed(bool on);
++
+ 		Frame GetIncorrectPredictionFrame();
+ 
+ 		std::unique_ptr<GameInput> GetInput(Frame frame, bool prediction = false);
+@@ -61,6 +63,8 @@ namespace Gekko {
+ 	private:
+ 		void ResetPrediction();
+ 
++		void MarkIncorrect(Frame frame);
++
+ 		u32 PreviousFrame(Frame frame);
+ 
+ 		bool HandleInputPrediction(Frame frame);
+@@ -70,6 +74,8 @@ namespace Gekko {
+ 	private:
+ 		bool _running_ahead;
+ 
++		bool _resim_confirmed = false;
++
+ 		u8 _input_delay;
+ 
+ 		u8 _input_prediction_window;
 diff --git a/GekkoLib/include/private/session/game_session.h b/GekkoLib/include/private/session/game_session.h
-index 3718f9c..6383c2e 100644
+index 3718f9c..b693ad6 100644
 --- a/GekkoLib/include/private/session/game_session.h
 +++ b/GekkoLib/include/private/session/game_session.h
-@@ -41,6 +41,8 @@ namespace Gekko {
+@@ -41,6 +41,10 @@ namespace Gekko {
  
          f32 FramesAhead() override;
  
 +        i32 ConfirmedFrame() override { return GetConfirmedFrame(); }
 +
++        void SetResimConfirmed(bool on) override { _sync.SetResimConfirmed(on); }
++
          void NetworkStats(i32 player, GekkoNetworkStats* stats) override;
  
          void RollbackStats(GekkoRollbackStats* stats) override;
 diff --git a/GekkoLib/include/private/session/session.h b/GekkoLib/include/private/session/session.h
-index 9e4575a..dadd4a3 100644
+index 9e4575a..b0c6784 100644
 --- a/GekkoLib/include/private/session/session.h
 +++ b/GekkoLib/include/private/session/session.h
-@@ -17,6 +17,7 @@ struct GekkoSession {
+@@ -17,6 +17,8 @@ struct GekkoSession {
      virtual GekkoGameEvent** UpdateSession(i32* count) = 0;
      virtual GekkoSessionEvent** Events(i32* count) = 0;
      virtual f32 FramesAhead() { return 0.f; }
 +    virtual i32 ConfirmedFrame() { return -1; }
++    virtual void SetResimConfirmed(bool on) {}
      virtual i32 SpectatorBufferedFrames() { return 0; }
      virtual void NetworkStats(i32 player, GekkoNetworkStats* stats) {}
      virtual void RollbackStats(GekkoRollbackStats* stats) { *stats = GekkoRollbackStats(); }
+diff --git a/GekkoLib/include/private/sync.h b/GekkoLib/include/private/sync.h
+index 6f7379b..bdc1789 100644
+--- a/GekkoLib/include/private/sync.h
++++ b/GekkoLib/include/private/sync.h
+@@ -35,6 +35,8 @@ namespace Gekko {
+ 
+ 		void SetInputPredictionWindow(Handle player, u8 input_window);
+ 
++		void SetResimConfirmed(bool on);
++
+ 		Frame GetCurrentFrame() const;
+ 
+ 		void SetCurrentFrame(Frame frame);
 diff --git a/GekkoLib/src/gekkonet.cpp b/GekkoLib/src/gekkonet.cpp
-index 3275b02..487d9ae 100644
+index 3275b02..ee59fdb 100644
 --- a/GekkoLib/src/gekkonet.cpp
 +++ b/GekkoLib/src/gekkonet.cpp
-@@ -106,6 +106,11 @@ float gekko_frames_ahead(GekkoSession* session)
+@@ -86,6 +86,11 @@ void gekko_set_input_prediction_window(GekkoSession* session, unsigned char wind
+     session->SetInputPredictionWindow(window);
+ }
+ 
++void gekko_set_resim_confirmed(GekkoSession* session, bool on)
++{
++    session->SetResimConfirmed(on);
++}
++
+ void gekko_add_local_input(GekkoSession* session, int player, void* input)
+ {
+     session->AddLocalInput(player, input);
+@@ -106,6 +111,11 @@ float gekko_frames_ahead(GekkoSession* session)
      return session->FramesAhead();
  }
  
@@ -55,3 +126,59 @@ index 3275b02..487d9ae 100644
  int gekko_spectator_buffered_frames(GekkoSession* session)
  {
      return session->SpectatorBufferedFrames();
+diff --git a/GekkoLib/src/input.cpp b/GekkoLib/src/input.cpp
+index 746283d..c2816ad 100644
+--- a/GekkoLib/src/input.cpp
++++ b/GekkoLib/src/input.cpp
+@@ -89,6 +89,9 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
+         } else {
+ 
+             // correct prediction
++            if (_resim_confirmed) {
++                MarkIncorrect(frame);
++            }
+             if (_first_predicted_input == _last_predicted_input) {
+                 ResetPrediction();
+             } else {
+@@ -123,6 +126,11 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
+     _inputs[idx]->Init(frame, input, _input_size);
+ 
+     // register the frame as a misprediction so the next rollback corrects it.
++    MarkIncorrect(frame);
++}
++
++void Gekko::InputBuffer::MarkIncorrect(Frame frame)
++{
+     // keep the queue sorted so the front stays the lowest incorrect frame.
+     auto it = std::lower_bound(
+         _incorrent_predicted_inputs.begin(),
+@@ -135,6 +143,11 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
+     }
+ }
+ 
++void Gekko::InputBuffer::SetResimConfirmed(bool on)
++{
++    _resim_confirmed = on;
++}
++
+ void Gekko::InputBuffer::SetDelay(u8 delay)
+ {
+ 	// early return AddLocalInput will handle it
+diff --git a/GekkoLib/src/sync.cpp b/GekkoLib/src/sync.cpp
+index 086ab69..2376367 100644
+--- a/GekkoLib/src/sync.cpp
++++ b/GekkoLib/src/sync.cpp
+@@ -125,6 +125,13 @@ void Gekko::SyncSystem::SetInputPredictionWindow(Handle player, u8 input_window)
+ 	_input_buffers[player].SetInputPredictionWindow(input_window);
+ }
+ 
++void Gekko::SyncSystem::SetResimConfirmed(bool on)
++{
++	for (int i = 0; i < _num_players; i++) {
++		_input_buffers[i].SetResimConfirmed(on);
++	}
++}
++
+ Frame Gekko::SyncSystem::GetCurrentFrame() const
+ {
+ 	return _current_frame;

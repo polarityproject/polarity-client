@@ -74,7 +74,8 @@ enum class HubAction { None,
                        UpdateRetry,
                        BattleLog,
                        MyCharacter,
-                       Discord }; // after its modal: the Discord invite in the browser
+                       QuickTraining, // Training with My Character's pick and stage, no select screen
+                       Discord };     // after its modal: the Discord invite in the browser
 
 // `fromBlack`: at launch, in place of the game's main menu: it fades in
 // from black (the menu never shows), else over whatever is there.

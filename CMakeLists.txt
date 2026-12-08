@@ -20,8 +20,9 @@ include(FetchContent)
 FetchContent_Declare(gekkonet
   GIT_REPOSITORY https://github.com/HeatXD/GekkoNet.git
   GIT_TAG 9da2363d7c5a68cc77f8dfe2da7cf51d3afe3bee # 2026-10-25
-  # The mod's change: gekko_confirmed_frame, so saves that can never be
-  # loaded skip their copy (src/core/netplay.cpp). The wire protocol is unchanged.
+  # The mod's changes: gekko_confirmed_frame, so saves that can never be
+  # loaded skip their copy (src/core/netplay.cpp), and gekko_set_resim_confirmed
+  # (online Training's CPU, docs/online-training.md). The wire protocol is unchanged.
   PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_SOURCE_DIR}/third_party/gekkonet.patch
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/apply-patch.cmake
   SOURCE_SUBDIR GekkoLib)
@@ -169,6 +170,7 @@ add_library(sfvcore STATIC
   src/core/netplay.cpp
   src/core/gekko_bridge.cpp
   src/core/lobby.cpp
+  src/core/lobby_records.cpp
   src/core/match_code.cpp
   src/core/mux.cpp
   src/core/spectate.cpp
@@ -290,6 +292,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/mod_main.cpp
     src/mod/netplay_driver.cpp
     src/mod/netplay_lobby.cpp
+    src/mod/netplay_records.cpp
     src/mod/netplay_course.cpp
     src/mod/netplay_jump.cpp
     src/mod/netplay_match.cpp
@@ -304,6 +307,12 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/rooms_tables.cpp
     src/mod/ui_kit.cpp
     src/mod/ui_sound.cpp
+    src/mod/training_game.cpp
+    src/mod/training_menu.cpp
+    src/mod/training_ai.cpp
+    src/mod/training_dummy.cpp
+    src/mod/training_records.cpp
+    src/mod/training_net.cpp
     src/mod/hub_screen.cpp
     src/mod/battle_log_screen.cpp
     src/mod/battle_log_stripe.cpp

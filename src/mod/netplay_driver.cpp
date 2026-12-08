@@ -147,6 +147,11 @@ NetplayDriver::NetplayDriver(SfvGame& game, std::wstring reportDir, std::string 
 NetplayDriver::~NetplayDriver() { Stop(); }
 
 bool NetplayDriver::Open(const NetplayOptions& o, const MatchTicket& ticket, std::string* error) {
+    if (ticket.rules.training && !ConfigOnlineTraining()) {
+        if (error) *error = TR(Str::net_training_off);
+        Log("netplay: a Training table, and online Training is off ([debug] online_training)");
+        return false;
+    }
     options_ = o;
     options_.predictionWindow = kPredictionWindow;
     ticket_ = ticket;
@@ -228,6 +233,14 @@ bool NetplayDriver::StartJoin(const std::string& code) {
 void NetplayDriver::SetConditions(const NetConditions& c) {
     if (conditioned_) conditioned_->SetConditions(c);
     Log("netplay: simulating %d ms latency, %d ms jitter, %.1f%% loss", c.latencyMs, c.jitterMs, c.loss * 100.0);
+}
+
+void NetplayDriver::SetMash(const NetplayOptions& from) {
+    std::lock_guard lock(mashMutex_);
+    mashNext_ = NetplayOptions{};
+    mashNext_->mashSeed = from.mashSeed;
+    mashNext_->mashFrom = from.mashFrom;
+    mashNext_->inputLoop = from.inputLoop;
 }
 
 void NetplayDriver::SetReady(bool ready) {
@@ -331,10 +344,15 @@ std::string NetplayDriver::Status() {
     return status_;
 }
 
+void NetplayDriver::KeepReplay() {
+    if (!saveReplay_.exchange(true)) Log("netplay: Save Replay: this match goes to the Battle Log when it ends");
+}
+
 NetView NetplayDriver::View() {
     std::lock_guard lock(mutex_);
     NetView v = shared_.live;
     v.phase = state_;
+    v.replaySaved = options_.autosaveReplays || saveReplay_;
     v.host = host_;
     v.spectator = role_ == Role::Spectator;
     v.scripted = options_.autoReady;
@@ -413,7 +431,7 @@ void NetplayDriver::Stop() {
         const ReplayFile rf = WithSummary(session_->Recording(), true);
         const auto rb = session_->RollbackStats();
         const std::string path = SaveReport(rf, "match");
-        SaveToBattleLog(rf);
+        if (options_.autosaveReplays || saveReplay_.exchange(false)) SaveToBattleLog(rf);
         Log("netplay: left at frame %d; recording %s", session_->NextFrame(), path.c_str());
         char summary[160];
         std::snprintf(summary, sizeof(summary), "left at frame %d: %u rollbacks (max %u), %d desync events",
@@ -423,6 +441,7 @@ void NetplayDriver::Stop() {
         session_.reset();
     }
     spectate_.reset();
+    TrainingNetEnd();
     ReportsSetMatchRunning(false);
     InputBlockPause(false);
     InputScriptedPad(0, false);
@@ -760,6 +779,11 @@ void NetChoose(lobby::Choice choice) {
     if (g_driver) g_driver->Choose(choice);
 }
 
+void NetSaveReplay() {
+    std::lock_guard lock(g_driverMutex);
+    if (g_driver) g_driver->KeepReplay();
+}
+
 void NetSetAgainOffered(bool offered) {
     std::lock_guard lock(g_driverMutex);
     if (g_driver) g_driver->SetAgainOffered(offered);
@@ -773,6 +797,17 @@ void NetAgainAnswer(bool ok, const std::string& rules) {
 void NetSkewNextStartForTest() { g_skewStart = true; }
 
 void NetGapNextStartForTest() { g_gapStart = 1; }
+
+void NetSetOnlineTrainingForTest(bool on, TrainingStatus status) {
+    if (on && !ConfigOnlineTraining()) {
+        Log("nettraining: online Training is off ([debug] online_training)");
+        return;
+    }
+    g_onlineTraining = on;
+    g_onlineTrainingStatus = status;
+}
+
+bool NetOnlineTrainingForTest() { return g_onlineTraining; }
 
 void NetSendBadPickForTest(const std::optional<BadPick>& bad) {
     std::lock_guard lock(g_badPickMutex);
@@ -795,6 +830,11 @@ void NetPark() {
 void NetSetConditions(const NetConditions& conditions) {
     std::lock_guard lock(g_driverMutex);
     if (g_driver) g_driver->SetConditions(conditions);
+}
+
+void NetSetMash(const NetplayOptions& from) {
+    std::lock_guard lock(g_driverMutex);
+    if (g_driver) g_driver->SetMash(from);
 }
 
 NetplayOptions& NetOptions() { return g_options; }

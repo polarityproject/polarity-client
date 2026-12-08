@@ -294,6 +294,17 @@ void BattleDiffRegions(const std::string& mode, const std::string& prefix) {
     Log("rdiff: %d hits", hits);
 }
 
+void BattleLogRegionAt(uintptr_t address) {
+    if (!g_game) return;
+    const auto* p = reinterpret_cast<const uint8_t*>(address);
+    for (const StateRegion& r : g_game->Regions()) {
+        if (p < r.ptr || p >= r.ptr + r.size) continue;
+        Log("regions: %llx is %s+0x%zx (%zu bytes)", static_cast<unsigned long long>(address), r.name.c_str(), static_cast<size_t>(p - r.ptr), r.size);
+        return;
+    }
+    Log("regions: %llx is outside the snapshot", static_cast<unsigned long long>(address));
+}
+
 void BattleLogRegionsOfSize(size_t size) {
     if (!g_game) return;
     if (size == 0) {

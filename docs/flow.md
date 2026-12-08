@@ -113,9 +113,20 @@ the jump: switching to the battle then would start a battle with no setup.
 
 From outside Versus, the scene being left resets the battle flow a few
 frames after the switch (`BattleFlow::Reset`), which drops the loader. The
-mod hooks that reset and makes the Versus loader once more after it. The
+mod hooks that reset and makes the jump's loader once more after it. The
 loader starts once the battle state has run a few frames with it: a loader
 started in the same frame as the switch never completes its stage request.
+
+### Training
+
+`FlowStartTraining` jumps the same way into Training: the scene is
+`TrainingBattleState`, the loader type 0 (what `TrainingBattleSetupState`
+makes, rva 0x4B0A70). The Training loader writes Training's rules as the
+battle is set up: mode 2, the timer at -2 (none), P2 under the CPU's control.
+So the pending setup is picks only: the characters, costumes, colors,
+skills and the stage go in, and the mode, rules, controllers and wins stay
+as Training set them. The hub's Quick Training tile and a room's Training
+while waiting use it with My character's pick and stage against Ryu.
 
 ## The battle's setup
 
@@ -448,6 +459,12 @@ still goes to the game (presentation), the director's words (`+0xF8` to
 to `+0x1113C`), the ticks it has been stopped for a KO or time over, and the
 driven ticks run, which key the copies the round's end makes. The round-over
 undo is filled before a director tick that may end the round.
+
+The round flow is reset inside a new battle's first tick, after that tick's
+inputs went in. A warm-up begins by dropping any Start skip left from the
+last battle. Otherwise a skip still running when the results screen stopped
+the ticks pressed Start into the first neutral tick, and that side's frozen
+start differed from the other's (0.4.5 refused starts, `s8192.0` +0x18).
 
 ## Research tools
 

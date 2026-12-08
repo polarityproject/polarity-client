@@ -74,9 +74,18 @@ constexpr CodeSite kInputUnitLatch{
 constexpr CodeSite kBattleFrame{
     "BattleFrame::Update", 0x4DC6A0, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0xE8, 0x22, 0xFC, 0xFF, 0xFF, 0x48, 0x8B}};
 
+// void SetDisplay(uint32_t set, uint32_t clear): the battle's display mask
+// (display::kMask) becomes (mask | set) & ~clear. When it changes, the game
+// applies it (rva 0x308810): hides or shows the stage's actors and sets a
+// render flag that outlives the battle. The battle's own "show everything"
+// (rva 0x305780, from 0x3DDA4C) runs only while the mask reads hidden.
+constexpr CodeSite kDisplaySet{
+    "Display::Set", 0x308F10, {0x44, 0x8B, 0x0D, 0x29, 0x12, 0x6D, 0x03, 0x41, 0xBA, 0x00, 0x00, 0x00, 0x00, 0xF7, 0xD2, 0x41}};
+
 constexpr const CodeSite* kAllSites[] = {&kRollbackUnitPre, &kManagerBeginFrame, &kManagerStore,
                                          &kManagerRestore, &kUnitGetManager, &kStoreThunk1,
-                                         &kInputUnitRecord, &kInputUnitLatch, &kBattleFrame};
+                                         &kInputUnitRecord, &kInputUnitLatch, &kBattleFrame,
+                                         &kDisplaySet};
 
 namespace inputunit {
 constexpr uint32_t kPadCount = 0xF8;
@@ -116,9 +125,11 @@ namespace display {
 // Battle code clears and sets its bits (rva 0x308F10 from 0x3E0F69 and
 // 0x3E357B, around a KO and cinematics). The fighters' effect code reads it
 // (rva 0x2FBF00: "== 0x1F") to decide whether to add an effect, so the
-// mod keeps it in the snapshot (docs/snapshot.md).
+// mod keeps it in the snapshot (docs/snapshot.md). A load writes it without
+// applying it; SfvGame::ReapplyDisplay applies the change through kDisplaySet.
 constexpr uint32_t kMask = 0x39DA140;
 constexpr uint32_t kMaskSize = 0x4;
+constexpr uint32_t kShowAll = 0x1F;
 } // namespace display
 
 namespace presentation {
@@ -143,6 +154,8 @@ constexpr uint32_t kClockScaleRva = 0x2C4ED34;
 constexpr uint32_t kScheduler = 0x28;
 constexpr uint32_t kStopped = 0x190;
 constexpr uint32_t kStopReleased = 0x194;
+// The stop bit online Training holds the battle with; the others are players' pauses.
+constexpr uint32_t kHoldStop = 0x40000000;
 constexpr uint32_t kUpdates = 0x198;
 constexpr uint32_t kFightUpdates = 0x19C;
 constexpr uint32_t kSlowEvery = 0x1A0;

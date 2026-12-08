@@ -20,6 +20,8 @@ inline SfvGame* g_game = nullptr;
 inline uintptr_t g_imageBase = 0;
 inline bool g_inDriver = false;
 inline bool g_replayingTick = false;
+// The thread running the battle frame, while it runs.
+inline std::atomic<uint32_t> g_frameThread{0};
 inline std::atomic<uint8_t*> g_battleFrame{nullptr};
 
 constexpr uint32_t kMoveFileDataOff = 0x28, kMoveFileSizeOff = 0x30;

@@ -4,6 +4,7 @@
 #include <ws2tcpip.h>
 #include <iphlpapi.h>
 
+#include <atomic>
 #include <vector>
 
 #pragma comment(lib, "ws2_32.lib")
@@ -83,7 +84,16 @@ uint32_t ParseIpv4(const std::string& text) {
     return ntohl(a.s_addr);
 }
 
+namespace {
+
+std::atomic<int> g_linkOverride{-1};
+
+} // namespace
+
+void SetLinkOverride(int link) { g_linkOverride = link; }
+
 uint8_t DetectLinkType() {
+    if (const int forced = g_linkOverride; forced >= 0) return static_cast<uint8_t>(forced);
     // The interface a packet to a public address would leave through.
     sockaddr_in to{};
     to.sin_family = AF_INET;

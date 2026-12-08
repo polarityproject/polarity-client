@@ -22,7 +22,8 @@
 namespace sfv::mod {
 
 namespace battledata {
-constexpr uint32_t kMode = 0x00;   // int, 1 = local Versus (3 when a jump builds the data from defaults)
+constexpr uint32_t kMode = 0x00; // int, 1 = local Versus, 2 = Training (3 when a jump builds the data from defaults)
+constexpr int32_t kTrainingMode = 2;
 constexpr uint32_t kRounds = 0x04; // int
 // int, the match's round count (KWBattleSetting's DefaultBattleSpec.Rounds,
 // copied in at rva 0x7C43F5; 3 in local Versus). Each hit's damage gauge
@@ -99,10 +100,13 @@ bool BattleSetupInstall(const GameImage& image);
 // The battle data block, or nullptr outside the menus/battle that use it.
 uint8_t* BattleData();
 bool BattleSetupRead(MatchSetup* out);
-bool BattleSetupApply(const MatchSetup& setup);
+// `picksOnly`: the players' picks and the stage, leaving the mode, rules,
+// controllers and wins as Training's loader set them (or writing Training's
+// when the data came from defaults).
+bool BattleSetupApply(const MatchSetup& setup, bool picksOnly = false);
 
 // Applied by the hooks the next time a battle is set up, until cleared.
-void BattleSetupSetPending(const MatchSetup& setup);
+void BattleSetupSetPending(const MatchSetup& setup, bool picksOnly = false);
 void BattleSetupClearPending();
 bool BattleSetupHasPending();
 // Research: a SetUniqueParam value (player 0/1, index 0-7; -1 clears) for

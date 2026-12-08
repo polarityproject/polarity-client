@@ -175,7 +175,9 @@ void NetplaySession::HandleGameEvent(GekkoGameEvent* ev) {
             std::memcpy(in.p, adv.inputs, std::min<size_t>(adv.input_len, sizeof(in.p)));
 
             auto t = CostClock::now();
+            if (resimConfirmed_) game_.SetTickConfirmed(config_.stressCheckDistance > 0 || adv.frame <= gekko_confirmed_frame(session_));
             game_.Advance(in, adv.rolling_back);
+            if (resimConfirmed_) game_.SetTickConfirmed(true);
             if (adv.frame >= 0) {
                 auto& flags = recording_.frameFlags;
                 if (flags.size() <= size_t(adv.frame)) flags.resize(size_t(adv.frame) + 1, 0);
@@ -436,6 +438,11 @@ bool NetplaySession::ConfirmedFrame(int frame, FrameInputs* inputs, uint32_t* ch
 
 void NetplaySession::SetPredictionWindow(unsigned char window) {
     if (session_) gekko_set_input_prediction_window(session_, window);
+}
+
+void NetplaySession::SetResimConfirmed(bool on) {
+    resimConfirmed_ = on;
+    if (session_) gekko_set_resim_confirmed(session_, on);
 }
 
 void NetplaySession::SetInputDelay(unsigned char delay) {

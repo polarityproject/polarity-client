@@ -783,7 +783,16 @@ void PromptLine(ImDrawList* d, ImFont* /*body*/, ImFont* bold, const std::string
 float Modal(ImDrawList* d, ImFont* bold, ImFont* body, const ModalSpec& m, int* clicked) {
     UiSoundNoteModal();
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
-    d->AddRectFilled(ImVec2(0, 0), screen, IM_COL32(4, 5, 7, 153));
+    const ImU32 dim = IM_COL32(4, 5, 7, 153);
+    if (m.litX1 > m.litX0 && m.litY1 > m.litY0) {
+        const ImVec2 a = g_v.P(m.litX0, m.litY0), b = g_v.P(m.litX1, m.litY1);
+        d->AddRectFilled(ImVec2(0, 0), ImVec2(screen.x, a.y), dim);
+        d->AddRectFilled(ImVec2(0, b.y), screen, dim);
+        d->AddRectFilled(ImVec2(0, a.y), ImVec2(a.x, b.y), dim);
+        d->AddRectFilled(ImVec2(b.x, a.y), ImVec2(screen.x, b.y), dim);
+    } else {
+        d->AddRectFilled(ImVec2(0, 0), screen, dim);
+    }
     const float x1 = m.x0 + m.w, y1 = m.y0 + m.h;
     Pane(d, m.x0, m.y0, x1, y1, m.glass, m.danger ? kDanger : 0);
     Strip(d, m.x0 + 2, m.y0 + 2, x1 - 2, m.y0 + 44, false);

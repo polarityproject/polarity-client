@@ -42,7 +42,7 @@ The "free play period has ended" check is forced to pass. `freeplay off` lets th
 
 Values are read as UTF-8 from the file itself. Windows' ini functions read a file without a byte order mark in the system's code page, which mangles UTF-8, the encoding Notepad saves. A UTF-16 file (with its BOM) works too. The panel keeps a name outside ASCII as hex (`name_utf8`), since Windows' ini functions write a file without a BOM in the system's code page.
 
-The player's choices in `[netplay]`: the pick with its variant, the stage, the input delay and the player's own frame rate in the HUD; from the panel also the name and spectators. Read from the overlay's file, a missing key keeps the value read before.
+The player's choices in `[netplay]`: the pick with its variant, the stage, the input delay, replay autosave and the player's own frame rate in the HUD; from the panel also the name and spectators. Read from the overlay's file, a missing key keeps the value read before.
 
 - `fixed_delay` is `auto` or 0 to 8 frames. Before it, `delay_setting` had 0 for Auto and 1 to 8; those carry over.
 - The stage is a stage code (`CHN`), `random`, or nothing, which keeps the stage the game has prepared. It is resolved against the stage table when hosting. The stages Random leaves out (`CHN,S25`) are kept once the player has a list.

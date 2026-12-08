@@ -76,6 +76,13 @@ Each member's country comes from the rooms server (its `@cc` key, set from
 the member's address; clients cannot set `@` keys): two letters (ISO 3166
 alpha-2) or nothing. It goes out on the rooms API.
 
+A room can be wired only (the room request's fourth argument, `w`). The
+keeper makes one only for a member whose `net` member data in the desk says
+wired (`w`), writes `wired` = 1 in its data and adds `|w` to its listing.
+Players keep themselves out: the client checks the listing before it joins
+and the room's data once it is in. The rooms API marks it with
+`wired_only`.
+
 ## Names
 
 In a public room, a name the word filter rejects is shown to everyone as

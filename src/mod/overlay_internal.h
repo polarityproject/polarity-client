@@ -38,6 +38,7 @@
 #include "mod/watch_chat.h"
 #include "mod/watch_panel.h"
 #include "mod/settings_screen.h"
+#include "mod/training_menu.h"
 #include "core/match_ticket.h"
 #include "mod/rooms_client.h"
 #include "mod/status.h"
@@ -119,6 +120,14 @@ inline std::atomic<bool> g_chordKey{false};
 inline std::atomic<bool> g_reloadChoices{false};
 
 inline std::atomic<bool> g_spectating{false};
+
+// A player in a room set's fight or its vote: the room chat over it
+// (watch_chat.h), as spectators have it.
+inline std::atomic<bool> g_playerChat{false};
+
+// Back is down on a pad (or its key): with g_playerChat the player's input
+// is neutral meanwhile, so Back + Y never reaches the fight as Y.
+inline std::atomic<bool> g_backDown{false};
 
 inline std::atomic<bool> g_watchPanelTap{false};
 // In a match: how far Start is held towards the leave modal (0..1).
@@ -335,6 +344,7 @@ struct Choices {
     bool shareCountry = true;
     bool streamerMode = false;
     bool wordFilter = true;
+    bool autosaveReplays = true;
 };
 
 inline Choices g_choices;
@@ -403,7 +413,8 @@ struct Preview {
     bool ready[kNumPlayers] = {false, true};
     bool relayed = true;
     bool set = false;
-    bool hold = false; // the Start hold's bar, 60 % filled
+    bool setOver = false; // P1 has won the set (no vote after it)
+    bool hold = false;    // the Start hold's bar, 60 % filled
 
     bool Any() const { return hud || strip || desync || side[0] || side[1] || hold; }
 };
@@ -569,10 +580,20 @@ enum class RoomTraining { Off,
                           In };
 
 inline RoomTraining g_roomTraining = RoomTraining::Off;
+inline std::atomic<bool> g_quickTrainingAsk{false}; // OverlayQuickTraining
 
 inline double g_roomTrainingAt = 0;
 
 bool InTrainingScene();
+
+// Training with My Character's pick and stage against Ryu, no select
+// screens (flow.h FlowStartTraining). False until the game's tables are
+// read. `why`: a literal naming the caller in the log.
+bool StartQuickTraining(const char* why);
+
+// Seconds Training from a room has to start (the characters preload, the
+// stage loads) before the room gives up on it.
+constexpr double kRoomTrainingWait = 30;
 
 void StartRoomTraining(const RoomsView& rooms);
 
@@ -630,6 +651,7 @@ void DrawHubFrame(bool takeInput);
 CardPick TablePick(const NetplayOptions& o, const std::string& favorite);
 
 void SetTableSkills(int vskill, int vtrigger);
+void StepTableLook(int row, int delta);
 
 inline std::string g_nameSeen;
 
@@ -641,15 +663,28 @@ void OpenHubRooms(const NetplayOptions& o);
 
 inline std::atomic<bool> g_reopenLog{false};
 
-struct LogLaunch {
+// A battle launched from the hub (a Battle Log replay, Quick Training): the
+// hub stays up until the battle scene starts, then the screen goes to black.
+struct HubLaunch {
     bool active = false;
     uint64_t switchesAt = 0;
     double since = 0, blackFrom = -1;
 };
 
-inline LogLaunch g_logLaunch;
+inline HubLaunch g_logLaunch;
+inline HubLaunch g_trainingLaunch;
 
 constexpr double kLaunchToBlack = 0.3, kLaunchBlackHeld = 0.6, kLaunchGiveUp = 45;
+
+HubLaunch StartHubLaunch();
+
+// Draws the launch's black; true once it has held, or after kLaunchGiveUp
+// seconds without a battle scene (`what` names the launch in the log). The
+// launch is over then.
+bool StepHubLaunch(HubLaunch& launch, const char* what);
+
+// Quick Training behind the hub's loading modal (StartQuickTraining).
+bool LaunchQuickTraining(const char* why);
 
 std::string StageLabelOf(uint16_t stage);
 

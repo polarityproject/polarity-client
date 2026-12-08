@@ -11,9 +11,9 @@
 // connecting modal (mock-up board 6) until the match loads: the match room,
 // the link with its ping, the characters loading, the match starting; B
 // cancels until the match loads. Start (owner) opens the table rules; Y opens
-// My character. LB (seated or queued) goes to Training to wait: the game's
-// Training select, then Training, until the table calls (the overlay brings
-// the room screen back for the your-turn card).
+// My character. LB (seated or queued) goes to Training to wait: straight in
+// with My character's pick and stage against Ryu, until the table calls (the
+// overlay brings the room screen back for the your-turn card).
 //
 // Players (M6): RB moves the cursor to the player list; A mutes or unmutes a
 // player's chat (this session), X (owner) removes them from the room.
@@ -51,6 +51,8 @@ struct RoomScreenInput {
     int watch = -2;               // X on a table: watch it (M5); -1 stop watching; -2 nothing
     int vskill = 0, vtrigger = 0; // the card: a V-Skill or V-Trigger chosen (from 1); 0 unchanged
     std::string chara;            // the card's Character list: a character chosen (its saved loadout comes with it)
+    int costumeStep = 0;          // the card: the next (1) or previous (-1) owned costume; 0 unchanged
+    int colorStep = 0;            // the card: the next or previous owned color
 };
 
 // The table rules editor: the room owner's (Start in a room) and the room
@@ -74,11 +76,13 @@ void RoomDrawTableRules(const HubFonts& f, const TableRulesEditor& e, const char
 // RoomReset; tables left at the defaults are not sent).
 void RoomQueueTableRules(const std::vector<std::string>& rules);
 
-// What this player plays at the tables, for the your-turn card's V-Skill and
-// V-Trigger rows: the character, its V-Skill and V-Trigger (from 1); not
-// `editable` for Eleven (random each time).
+// What this player plays at the tables, for the your-turn card's rows: the
+// character, its costume's and color's names, the color's two swatches
+// (0xAARRGGBB, 0: none), its V-Skill and V-Trigger (from 1); not `editable`
+// for Eleven (random each time).
 struct CardPick {
-    std::string chara;
+    std::string chara, costume, color;
+    uint32_t swatch1 = 0, swatch2 = 0;
     int vskill = 1, vtrigger = 1;
     bool editable = false;
 };

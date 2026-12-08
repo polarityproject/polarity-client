@@ -44,6 +44,16 @@ include_sync_counters=1
 ; 1 = log region layouts, call stacks and tick summaries
 verbose=0
 
+[debug]
+; Features still in testing, off for players. Read once at start; with both
+; off none of their hooks go in.
+; 1 = online Training: Training tables in custom rooms (the table rules' Mode
+; row) and `nettraining`. Off: a Training table refuses the join.
+online_training=0
+; 1 = the Polarity training menu in place of the game's pause menu (then
+; Polarity settings -> TRAINING -> Training menu chooses, [training] menu).
+training_menu=0
+
 [update]
 ; The project site's update info (updater.h). Empty: the build's default,
 ; https://polaritymod.link/update.json. The mod checks at start and asks before

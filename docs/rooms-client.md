@@ -41,6 +41,15 @@ watch ticket a set. A set being played counts as begun once its match
 itself starts (the jump), not only its session, and keeps the score seen
 last while the session was live.
 
+## Wired-only rooms
+
+The client reports its connection as `net` member data in every room it
+joins: `w` wired, `f` Wi-Fi, `u` unknown (`DetectLinkType`, the adapter of
+the default route, read when the connection opens). Only a wired player can
+make a wired-only room. A player on Wi-Fi does not join one from the list,
+and one who joins by code leaves as soon as the room's data says wired
+only. An unknown connection joins.
+
 ## Listings
 
 The server takes one listing a second from a connection, so the client asks
@@ -134,7 +143,8 @@ set the client reports to the keeper:
 - **The next set:** when nobody else waits, the set's end is a vote for the
   next one, and player 1 asks.
 - **A forfeit** when a player left the set. Both players tell the keeper,
-  which takes the first.
+  which takes the first. At a Training table it only stands the player who
+  left: the other keeps the seat, and nobody wins.
 - **The result** when the set is over. An unfinished set reports 0 - 0, and
   the keeper calls the table again. After this side's own leave the session's
   score is gone, so the score seen last while it was live goes.

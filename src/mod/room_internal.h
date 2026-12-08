@@ -34,7 +34,9 @@ constexpr int kPlayersInView = 8;
 constexpr double kCardMarginSeconds = 1.5;
 constexpr int kKeeperCallSeconds = 21;
 constexpr int kMaxCardDelay = 10;
-constexpr int kCardChara = 0, kCardVSkill = 1, kCardVTrigger = 2, kCardDelay = 3, kCardRows = 4;
+// The chat panel (design units): the your-turn card leaves it lit and usable.
+constexpr float kChatX0 = 892, kChatTop = 538, kChatX1 = 1552, kChatBottom = 832;
+constexpr int kCardChara = 0, kCardCostume = 1, kCardColor = 2, kCardVSkill = 3, kCardVTrigger = 4, kCardDelay = 5, kCardRows = 6;
 
 enum class Modal { None,
                    Leaving,

@@ -15,11 +15,15 @@ list (`overlay.cpp`).
 
 | Where | Default | Toggle |
 | --- | --- | --- |
-| Training | on | Polarity settings → TRAINING → Hitboxes |
+| Training | on | the training menu's Gauges page ([training-menu.md](training-menu.md)), or Polarity settings → TRAINING → Hitboxes with that menu off |
 | Battle Log replays | off | View ("Show/Hide hitboxes" on the stripe); remembered |
 | Online matches and spectating | never | |
 
 The choices are kept in `polarity.ini` as `[hitboxes] training=1 replays=0`.
+
+While a player's pause stops the battle in Training (the game's pause menu
+or one of its screens is up), the boxes are hidden (`SfvGame::PausedByPlayer`,
+the battle frame's stop flags; online Training's hold bit apart).
 
 ## Where the boxes come from
 
@@ -63,7 +67,13 @@ jumps and takeover rewinds show the right boxes for the frame loaded.
   looks once per battle.
 - **Aspect:** the game draws a 16:9 view with bars around it in a window of
   another shape (tested at 4:3 and 21:9). Lines are 2 px at 1080p.
-- **Mapping:** battle units × 100 = Unreal units, on the Y = 0 plane.
+- **Mapping:** battle units × 100 = Unreal units, from the stage's origin.
+  Stages put the fight off the world's origin: CHN at x = 30, TRN at 0. The
+  origin comes from the fighters' pawns (`KBP_BattlePawn_C`), reached from
+  the two controllers: Controller.Pawn +0x308, Actor.RootComponent +0x168,
+  SceneComponent.RelativeLocation +0x128. A pawn follows its fighter a frame
+  late while it moves, so the display takes the first frame where both stand
+  on the floor as far apart as the fighters, and keeps it for the battle.
 - **Projection:** perspective from the POV, into the 16:9 rectangle the game
   draws centred in the back buffer, in back-buffer pixels. The render
   resolution scale and the window size don't matter.

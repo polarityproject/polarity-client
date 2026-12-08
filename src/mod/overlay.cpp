@@ -148,12 +148,14 @@ void FeedPads(ImGuiIO& io) {
         backWithOther = false;
     }
     if (back && (buttons & static_cast<uint16_t>(~XINPUT_GAMEPAD_BACK))) backWithOther = true;
-    if (back && yNow && !yWas && g_spectating && !g_visible) WatchChatStartTyping();
-    if (!back && backWas && !backWithOther && !chordInPress && g_spectating && !g_visible && GetTickCount64() - backDownAt < kTapMs) {
+    const bool fightChat = g_spectating || g_playerChat;
+    if (back && yNow && !yWas && fightChat && !g_visible) WatchChatStartTyping();
+    if (!back && backWas && !backWithOther && !chordInPress && fightChat && !g_visible && GetTickCount64() - backDownAt < kTapMs) {
         WatchChatToggle();
     }
     backWas = back;
     yWas = yNow;
+    g_backDown = back;
     if (!start && !(buttons & XINPUT_GAMEPAD_BACK)) chordInPress = false;
     startWas = start;
     if (chordInPress) buttons &= static_cast<uint16_t>(~kChord);
@@ -376,6 +378,8 @@ void OverlayShowLastBenchmarkResult() {
     OpenBenchmarkModal(true);
 }
 
+void OverlayQuickTraining() { g_quickTrainingAsk = true; }
+
 void OverlaySetVisible(bool visible) {
     if (g_visible.exchange(visible) != visible) Log("overlay %s", visible ? "shown" : "hidden");
 }
@@ -401,7 +405,7 @@ bool OverlayVisible() {
 namespace {
 
 bool ScreensTakeInput() {
-    return g_visible || g_voting || g_watchHold || g_selectLive || SelectPreviewOpen() || HubOpen();
+    return g_visible || g_voting || g_watchHold || g_selectLive || SelectPreviewOpen() || HubOpen() || TrainingMenuOpen() || (g_playerChat && WatchChatTyping());
 }
 
 bool AnyInputDown() {
@@ -422,6 +426,8 @@ std::atomic<bool> g_releaseHold{false};
 std::atomic<ULONGLONG> g_releaseHoldFrom{0};
 
 } // namespace
+
+bool OverlayHoldsNeutral() { return g_playerChat && g_backDown; }
 
 bool OverlayTakesInput() {
     if (ScreensTakeInput()) {

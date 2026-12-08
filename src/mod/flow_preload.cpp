@@ -475,17 +475,22 @@ const uint8_t* OptionSettings() {
 
 } // namespace
 
-int FlowVoiceLanguageFor(const std::string& code) {
-    if (const int forced = g_voiceOverride; forced >= 0) return forced;
-    const uint8_t* options = OptionSettings();
-    if (!options || !IsReadable(options + kOptionVoiceMode, kOptionCharaVoices + kArrayBytes - kOptionVoiceMode)) return -1;
-    const int mode = options[kOptionVoiceMode];
+int FlowCharaUniqueId(const std::string& code) {
+    if (!g_base) return -1;
     uint8_t* singleton = reinterpret_cast<uint8_t* (*)()>(g_base + kKiwiSingleton)();
     void* versions = singleton ? *reinterpret_cast<void**>(singleton + kSingletonVersions) : nullptr;
     const FStringArg codeArg(WideOf(code));
     const uint8_t* info = versions ? reinterpret_cast<uint8_t* (*)(void*, const void*)>(g_base + kCharaVersionInfo)(versions, codeArg.Get()) : nullptr;
     constexpr uint32_t kInfoUniqueIdOff = 0x14;
-    const int id = info ? *reinterpret_cast<const int32_t*>(info + kInfoUniqueIdOff) : -1;
+    return info ? *reinterpret_cast<const int32_t*>(info + kInfoUniqueIdOff) : -1;
+}
+
+int FlowVoiceLanguageFor(const std::string& code) {
+    if (const int forced = g_voiceOverride; forced >= 0) return forced;
+    const uint8_t* options = OptionSettings();
+    if (!options || !IsReadable(options + kOptionVoiceMode, kOptionCharaVoices + kArrayBytes - kOptionVoiceMode)) return -1;
+    const int mode = options[kOptionVoiceMode];
+    const int id = FlowCharaUniqueId(code);
     const auto* langs = *reinterpret_cast<const uint8_t* const*>(options + kOptionCharaVoices);
     const int count = *reinterpret_cast<const int32_t*>(options + kOptionCharaVoices + kArrayNumOff);
     if (langs && id >= 0 && id < count && IsReadable(langs + id, 1)) return langs[id];

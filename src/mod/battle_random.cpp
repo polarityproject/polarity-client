@@ -2,6 +2,7 @@
 
 #include "mod/battle_internal.h"
 
+#include "mod/config.h"
 #include "mod/crash_report.h"
 
 #include <array>
@@ -9,6 +10,8 @@
 #include <set>
 #include <utility>
 #include <intrin.h>
+
+#include <MinHook.h>
 
 namespace sfv::mod {
 
@@ -79,7 +82,10 @@ uint32_t Mix(uint64_t x) {
     return static_cast<uint32_t>(x ^ (x >> 31));
 }
 
-constexpr int kTickCountsKept = 64;
+// Distinct draw keys counted per tick; rand()'s call sites (online Training's
+// CPU) need the larger number.
+constexpr int kTickCountsKept = 256, kTickCountsVersus = 64;
+int g_tickCountLimit = kTickCountsVersus;
 
 struct TickCount {
     uintptr_t key;
@@ -93,7 +99,7 @@ uint32_t NextInTick(uintptr_t key) {
     for (int i = 0; i < g_tickCountUsed; i++) {
         if (g_tickCounts[i].key == key) return g_tickCounts[i].count++;
     }
-    if (g_tickCountUsed == static_cast<int>(std::size(g_tickCounts))) return kSharedCount;
+    if (g_tickCountUsed == g_tickCountLimit) return kSharedCount;
     g_tickCounts[g_tickCountUsed++] = {key, 1};
     return 0;
 }
@@ -173,7 +179,21 @@ uint32_t DrawDetour(uint8_t* stream) {
 }
 
 using SrandFn = void(__cdecl*)(unsigned int);
+using RandFn = int(__cdecl*)();
 SrandFn g_srand = nullptr;
+RandFn g_origRand = nullptr;
+constexpr int kRandMax = 0x7FFF;
+
+// In a driven tick each rand() call site gets its own number, so a replayed
+// tick that skips some callers (lean resim) hands the others the same numbers
+// as the first run. The CPU's choices come from here.
+int __cdecl RandDetour() {
+    HookGuard guard;
+    if (!g_inDriver || GetCurrentThreadId() != g_frameThread) return g_origRand();
+    const auto site = reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const uint64_t key = static_cast<uint64_t>(site - g_imageBase) << 16 | NextInTick(site);
+    return static_cast<int>(Mix(g_drawSeed ^ (static_cast<uint64_t>(FlowDrivenTicks()) << 32) ^ Mix(key) ^ kRandSalt) & kRandMax);
+}
 
 } // namespace
 
@@ -193,9 +213,19 @@ bool battle::InstallRandomHooks(const GameImage& image) {
     }
     if (picksHooked) g_globalRandom = image.At<uint32_t*>(kGlobalRandomState);
     else Log("battle driver: move variant picks stay random per game");
-    if (HMODULE crt = GetModuleHandleW(L"msvcr120.dll")) g_srand = reinterpret_cast<SrandFn>(GetProcAddress(crt, "srand"));
+    void* rand = nullptr;
+    if (HMODULE crt = GetModuleHandleW(L"msvcr120.dll")) {
+        g_srand = reinterpret_cast<SrandFn>(GetProcAddress(crt, "srand"));
+        rand = reinterpret_cast<void*>(GetProcAddress(crt, "rand"));
+    }
     if (!g_srand) Log("battle driver: the game's srand not found; its rand() stays per game");
-    return ok && picksHooked && g_srand;
+    // Online Training's CPU only ([debug] online_training): versus keeps the game's rand().
+    if (!ConfigOnlineTraining()) return ok && picksHooked && g_srand;
+    const bool randHooked = rand && MH_CreateHook(rand, reinterpret_cast<void*>(&RandDetour), reinterpret_cast<void**>(&g_origRand)) == MH_OK &&
+                            MH_EnableHook(rand) == MH_OK;
+    if (randHooked) g_tickCountLimit = kTickCountsKept;
+    else Log("battle driver: the game's rand() not hooked; the CPU's choices stay per game");
+    return ok && picksHooked && g_srand && randHooked;
 }
 
 void BattleSetMatchDrawSeed(uint64_t seed) {

@@ -74,6 +74,9 @@ void GameSetFrameIds(bool on);
 // kLeanResimTasks). Off: every tick is a whole BattleFrame::Update.
 void GameSetLeanResim(bool on);
 bool GameLeanResimOn();
+// Test (`redisplay 0|1`, default on): loads apply a change of the battle's
+// display mask (SfvGame::ReapplyDisplay). Off: a load only writes it.
+void GameSetReapplyDisplay(bool on);
 // Test (`warmupextra <n>`): n more neutral ticks once the objects exist (as
 // the camera wait runs them), to see what they do to a session.
 void GameSetWarmupExtra(int ticks);
@@ -161,15 +164,7 @@ public:
     // its jump had found the loader's stage request empty, so no stage was
     // loaded before the switch and the battle loaded it in its own setup
     // (fixed in flow_jump.cpp, 2026-11-05; `emptystage` reproduces it).
-    void BeginWarmup() {
-        warmupTicks_ = 0;
-        objectsAt_ = -1;
-        cameraWait_ = 0;
-        settleCount_ = 0;
-        settleSame_ = 0;
-        settleCalls_ = 0;
-        settleLogs_ = 0;
-    }
+    void BeginWarmup();
 
     bool WarmupStep();
 
@@ -197,6 +192,9 @@ public:
     uint8_t* InputUnit() const { return inputUnit_; }
 
     uint8_t* BattleFrameObject() const { return battleFrame_; }
+
+    // A player's pause stops the battle (Start in Training): the game's pause menu is up.
+    bool PausedByPlayer() const;
 
     bool includeSyncCounters = true;
 
@@ -306,6 +304,7 @@ public:
 
     PackedInput ReadLocalInput(int player) override;
     void Advance(const FrameInputs& inputs, bool rollingBack) override;
+    void SetTickConfirmed(bool confirmed) override;
     void OnStateLoaded(int frame) override;
     bool OutcomeDecided() override;
     uint8_t FrameFlags() override;
@@ -317,6 +316,10 @@ private:
     bool IsEffectRegion(const StateRegion& r) const;
     void RunPostRestoreCallbacks(const game::FrameId& gameId, const game::FrameId& oldId);
     void LatchInputs(); // InputUnit::LatchFrame, after a tick or a load
+    // After a load: applies the change from the display mask the stage last
+    // showed to the loaded one, as the game would have (game::kDisplaySet).
+    void ReapplyDisplay();
+    uint32_t& DisplayMask() const;
     // One battle tick: a whole BattleFrame::Update, or for a replayed tick its parts (GameSetLeanResim).
     void RunBattleTick(bool replayed);
 
@@ -341,6 +344,11 @@ private:
     int64_t ownLoadTicks_ = 0;
     int loadsTimed_ = 0;
     int restoresLogged_ = 0;
+    // The display mask after the last tick or load: what the stage shows. A
+    // load writes the mask without applying it.
+    uint32_t displayShown_ = game::display::kShowAll;
+    bool displayKnown_ = false;
+    int displayLogs_ = 0;
 
     GameImage image_;
     uint8_t* unit_ = nullptr;

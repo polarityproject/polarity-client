@@ -178,15 +178,20 @@ void Client::Asks(const WeyveRoomView& v) {
             pendingSeq = r.seq;
             pendingUntil = NowMs() + kAnswerWaitMs;
             SetNotice(RoomsView::Notice::None, "");
-            Log("rooms: asking the keeper for a room (#%u: %s, %d tables, %s)", r.seq, keeper::FormatTitle(s.title).c_str(), s.tables,
-                s.isPublic ? "public" : "private");
+            Log("rooms: asking the keeper for a room (#%u: %s, %d tables, %s%s)", r.seq, keeper::FormatTitle(s.title).c_str(), s.tables,
+                s.isPublic ? "public" : "private", s.wiredOnly ? ", wired only" : "");
             Set(State::Creating);
         }
     }
     if (shared.joinAsk) {
         const std::string code = *shared.joinAsk;
         shared.joinAsk.reset();
-        if ((shared.view.state == State::Lobby || shared.view.state == State::Browsing || shared.view.state == State::Room) && code != shared.view.room) {
+        const auto found = std::find_if(shared.view.publicRooms.begin(), shared.view.publicRooms.end(),
+                                        [&](const keeper::ListedRoom& r) { return r.code == code; });
+        if (found != shared.view.publicRooms.end() && found->wiredOnly && net == "f") {
+            SetNotice(RoomsView::Notice::WiredOnly, TR(Str::rooms_notice_wired_only));
+            Log("rooms: %s is wired only and this game is on Wi-Fi: not joining", code.c_str());
+        } else if ((shared.view.state == State::Lobby || shared.view.state == State::Browsing || shared.view.state == State::Room) && code != shared.view.room) {
             SetNotice(RoomsView::Notice::None, "");
             target = code;
             deskJoining = false; // a desk join still out is given up for this one
@@ -309,6 +314,7 @@ std::string RoomsPlaceText(const RoomPlace& p, bool shortForm) {
 std::string RoomsPlace(const RoomsView& v, uint32_t id) { return RoomsPlaceText(RoomsPlaceOf(v, id)); }
 
 std::string RoomsRulesText(const Rules& r) {
+    if (r.training) return TR(Str::rules_desc_training);
     const std::string dot = TR(Str::common_list_separator);
     std::string out = TRF(Str::rules_desc_first_to, r.firstTo) + dot;
     switch (r.rotation) {

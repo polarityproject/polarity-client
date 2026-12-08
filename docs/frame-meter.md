@@ -11,11 +11,15 @@ hitbox display is in `src/mod/battle_actors.h`.
 
 | Where | Default | Toggle |
 | --- | --- | --- |
-| Training | on | Polarity settings → TRAINING → Frame meter |
+| Training | on | the training menu's Gauges page ([training-menu.md](training-menu.md)), or Polarity settings → TRAINING → Frame meter with that menu off |
 | Battle Log replays | off | Start ("Show/Hide frame meter" on the stripe); remembered |
 | Online matches and spectating | never | |
 
 The choices are kept in `polarity.ini` as `[framemeter] training=1 replays=0`.
+
+While a player's pause stops the battle in Training (the game's pause menu
+or one of its screens is up), the meter is hidden (`SfvGame::PausedByPlayer`,
+the battle frame's stop flags; online Training's hold bit apart).
 
 ## What it draws
 

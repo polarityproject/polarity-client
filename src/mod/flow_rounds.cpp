@@ -678,6 +678,12 @@ uint32_t FlowPresentationStart(uint32_t p1, uint32_t p2) {
     return kGameStart;
 }
 
+void FlowForgetPresentationStart() {
+    if (g_roundFlow.startTicks > 0) Log("flow: a Start skip from the last battle dropped (%d ticks left)", g_roundFlow.startTicks);
+    g_roundFlow.startPressed = 0;
+    g_roundFlow.startTicks = 0;
+}
+
 bool FlowMatchDecided() { return MatchOver(g_roundFlow.lastCode) || g_roundFlow.lastCode == kResults; }
 
 void FlowSetHoldResults(bool hold) {

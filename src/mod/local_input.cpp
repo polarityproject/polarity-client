@@ -172,7 +172,7 @@ uint64_t InputUpdateDetour(void* self, float deltaSeconds) {
     if (!pads) return result;
     const PackedInput local = PadWord(pads, 0, inputmgr::kBattleValueOff);
     LogMapped(pads, local);
-    g_mappedInput = OverlayTakesInput() ? 0 : local;
+    g_mappedInput = OverlayTakesInput() || OverlayHoldsNeutral() ? 0 : local;
     g_gameKeys = PadWord(pads, 0, inputmgr::kKeysDownOff) | PadWord(pads, 1, inputmgr::kKeysDownOff);
     if (g_isolatePads || OverlayTakesInput()) ClearPads(pads);
     return result;

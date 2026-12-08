@@ -124,7 +124,14 @@ void Table(ImDrawList* d, const HubFonts& f, const RoomsView& v, float y, int in
     const std::string queue = TRF(Str::room_table_in_queue, tv ? static_cast<int>(tv->queue.size()) : 0);
     ImFont* infoFont = f.bold ? f.bold : f.strong;
     const float queueW = TextW(infoFont, 19, queue);
-    const float tableW = TextW(f.display, 21, TRF(Str::room_table_title, index + 1));
+    float tableW = TextW(f.display, 21, TRF(Str::room_table_title, index + 1));
+    if (tv && rules.training) {
+        const std::string mark = TR(Str::room_table_training_mark);
+        const float mx = 64 + tableW + 14, mw = TextW(infoFont, 15, mark) + 18;
+        d->AddRectFilled(g_v.P(mx, y + 10), g_v.P(mx + mw, y + 32), lit ? look::kInk : Dim(kGold, dim));
+        Text(d, infoFont, g_v.L(15), g_v.P(mx + 9, y + 12), lit ? look::kGold : look::kInk, mark);
+        tableW += 14 + mw;
+    }
     Text(d, infoFont, g_v.L(19), g_v.P(852, y + 9), lit ? look::kInk : Dim(kCream, dim), queue, 1);
     Text(d, infoFont, g_v.L(19), g_v.P(852 - queueW - 18, y + 9), lit ? look::kInkSoft : Dim(kGold, dim),
          Ellipsize(infoFont, 19, line, 852 - queueW - 18 - (64 + tableW + 24)), 1);
@@ -224,7 +231,7 @@ ImVec2 RowArtShift(const std::string& code) {
     return ImVec2(0, 0);
 }
 
-constexpr float kRowsTop = 112, kRowH = 50, kPlayersBottom = 526, kChatTop = 538;
+constexpr float kRowsTop = 112, kRowH = 50, kPlayersBottom = 526;
 constexpr float kPlaceX = 1215;
 
 } // namespace
@@ -299,7 +306,7 @@ void Players(ImDrawList* d, const HubFonts& f, const RoomsView& v) {
 }
 
 void Chat(ImDrawList* d, const HubFonts& f, const RoomsView& v, bool* clickedBox, bool* clickedSend) {
-    Panel(d, 892, kChatTop, 1552, 832);
+    Panel(d, kChatX0, kChatTop, kChatX1, kChatBottom);
     Strip(d, 894, kChatTop + 2, 1550, kChatTop + 30, false);
     Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(910, kChatTop + 6), kGold, TR(Str::room_chat_title));
     // Who else has text in their box: one line over the box, the messages

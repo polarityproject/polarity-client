@@ -217,6 +217,7 @@ void RoomsOpen(const std::string& server, const std::string& name, uint16_t also
     const uint8_t link = DetectLinkType();
     c->net = link == 1 ? "w" : link == 2 ? "f"
                                          : "u";
+    c->shared.view.myLink = link;
     c->svc = WeyveService::Start(server, name, alsoPort);
     Log("rooms: opening the hub's connection to %s as %s", server.c_str(), name.c_str());
     Client* raw = c.get();

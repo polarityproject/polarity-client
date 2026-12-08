@@ -87,6 +87,8 @@ struct RoomsView {
     std::string room;
     keeper::RoomTitle title; // its title (keeper_protocol.h); none when the data holds no valid one
     bool isPublic = true;
+    bool wiredOnly = false; // players on Wi-Fi stay out (keeper::kWiredOnly)
+    int myLink = 0;         // this player's connection, as the rooms see it: 0 unknown, 1 wired, 2 Wi-Fi
     bool wordFilter = true; // the player's Word filter setting: masked names and starred chat (public rooms)
     int tables = 0;
     std::vector<std::string> tableRules; // t0.. (FormatRules), one per table
@@ -111,7 +113,8 @@ struct RoomsView {
                         NoAnswer,
                         Unavailable,
                         ServerLost,
-                        Refused };
+                        Refused,
+                        WiredOnly };
     Notice noticeKind = Notice::None;
     std::string notice;
     // The table this player watches (RoomsWatch), -1 none.

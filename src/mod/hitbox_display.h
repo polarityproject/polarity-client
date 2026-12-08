@@ -8,8 +8,9 @@
 // its 15808-byte snapshot region R (the move file's box: tick ranges, state
 // conditions and hits already spent applied). Placed from the actor's
 // position and side, in battle units (x right from the stage centre, y up
-// from the floor; 1 unit = 100 UE units on the Y = 0 plane), then projected
-// through the drawn camera's POV. docs/hitbox-display.md has the research.
+// from the floor; 1 unit = 100 UE units), moved by the stage's origin (learned
+// from the fighters' pawns), then projected through the drawn camera's POV.
+// docs/hitbox-display.md has the research.
 
 #include <cstdint>
 #include <vector>

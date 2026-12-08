@@ -47,6 +47,8 @@ IFrameDriver* BattleCurrentFrameDriver();
 // Research (`regions <size>`): logs the snapshot regions of that size with
 // their addresses and owners; size 0: every owner with the sizes it holds.
 void BattleLogRegionsOfSize(size_t size);
+// Research (`regions at <hex address>`): the region holding an address.
+void BattleLogRegionAt(uintptr_t address);
 // Research (`rfind f <float>` | `i <int>` | `bac <KWBAC name>`): where the
 // snapshot regions hold that float, int32, or a pointer into that move file.
 void BattleFindInRegions(const std::string& kind, const std::string& a, const std::string& b);

@@ -4,6 +4,8 @@
 
 #include <shellapi.h>
 
+#include <random>
+
 namespace sfv::mod::overlay {
 
 void UseServer(const std::string& chosen) {
@@ -157,6 +159,23 @@ std::vector<SettingsRow> SettingsRows() {
         r.lines = {TR(Str::settings_server_line), TR(Str::settings_server_others)};
     }
     {
+        SettingsRow& r = row("autosave", TR(Str::settings_section_online), TR(Str::settings_autosave_label));
+        r.arrows = true;
+        r.value = TR(g_choices.autosaveReplays ? Str::common_on : Str::common_off);
+        r.kicker = TR(Str::settings_section_online);
+        r.title = TR(Str::settings_autosave_label);
+        r.lines = {TR(Str::settings_autosave_line), TR(Str::settings_autosave_off)};
+    }
+    if (ConfigTrainingMenu()) {
+        SettingsRow& r = row("trainingmenu", TR(Str::settings_section_training), TR(Str::settings_training_menu_label));
+        r.arrows = true;
+        r.value = TR(TrainingMenuEnabled() ? Str::settings_training_menu_polarity : Str::settings_training_menu_game);
+        r.kicker = TR(Str::settings_section_training);
+        r.title = TR(Str::settings_training_menu_label);
+        r.lines = {TR(Str::settings_training_menu_line)};
+        if (TrainingMenuEnabled()) r.lines.push_back(TR(Str::settings_training_menu_moved));
+    }
+    if (!TrainingMenuEnabled()) {
         SettingsRow& r = row("hitboxes", TR(Str::settings_section_training), TR(Str::settings_hitboxes_label));
         r.arrows = true;
         r.value = TR(HitboxesInTraining() ? Str::common_shown : Str::common_hidden);
@@ -164,7 +183,7 @@ std::vector<SettingsRow> SettingsRows() {
         r.title = TR(Str::settings_hitboxes_label);
         r.lines = {TR(Str::settings_hitboxes_line)};
     }
-    {
+    if (!TrainingMenuEnabled()) {
         SettingsRow& r = row("framemeter", TR(Str::settings_section_training), TR(Str::settings_meter_label));
         r.arrows = true;
         r.value = TR(FrameMeterInTraining() ? Str::common_shown : Str::common_hidden);
@@ -252,6 +271,7 @@ void ApplySetting(const SettingsInput& in) {
     else if (in.row == "bench" && in.confirm) OpenBenchmarkModal(false);
     else if (in.row == "benchlast" && in.confirm) OpenBenchmarkModal(true);
     else if (in.row == "checkstart" && in.delta) ConfigSaveMainIni(L"update", L"check", ConfigReadMainIni(L"update", L"check", 1) ? 0 : 1);
+    else if (in.row == "trainingmenu" && in.delta) TrainingMenuSetEnabled(!TrainingMenuEnabled());
     else if (in.row == "hitboxes" && in.delta) HitboxesSetInTraining(!HitboxesInTraining());
     else if (in.row == "framemeter" && in.delta) FrameMeterSetInTraining(!FrameMeterInTraining());
     else if (in.row == "name" && in.typed) {
@@ -279,6 +299,9 @@ void ApplySetting(const SettingsInput& in) {
     } else if (in.row == "streamer" && in.delta) {
         g_choices.streamerMode = !g_choices.streamerMode;
         RoomsScreenSetStreamerMode(g_choices.streamerMode);
+        SaveChoices();
+    } else if (in.row == "autosave" && in.delta) {
+        g_choices.autosaveReplays = !g_choices.autosaveReplays;
         SaveChoices();
     } else if (in.row == "reports" && in.delta) {
         g_choices.uploadReports = !g_choices.uploadReports;
@@ -309,6 +332,28 @@ void ApplySetting(const SettingsInput& in) {
 
 bool InTrainingScene() { return FlowCurrentScene().find("Training") != std::string::npos; }
 
+bool StartQuickTraining(const char* why) {
+    InitChoices();
+    if (!g_tables.loaded || !g_choices.initialised) {
+        Log("overlay: Training (%s) waits for the game's tables", why);
+        return false;
+    }
+    const NetplayOptions o = ChosenOptions();
+    MatchSetup setup;
+    if (o.hasPick && o.pick.character) setup.players[0] = o.pick;
+    else setup.players[0].character = PackCode("RYU");
+    setup.players[1].character = PackCode("RYU");
+    if (o.stageCode == "random") {
+        const int stage = FlowRandomStage(std::random_device{}(), true, o.randomOff);
+        setup.stage = stage < 0 ? kKeepStage : static_cast<uint16_t>(stage);
+    } else {
+        const int stage = o.stageCode.empty() ? -1 : FlowStageIndex(o.stageCode);
+        setup.stage = stage < 0 ? kKeepStage : static_cast<uint16_t>(stage);
+    }
+    FlowStartTraining(setup, why);
+    return true;
+}
+
 void StartRoomTraining(const RoomsView& rooms) {
     const NetView nv = NetViewNow();
     if (g_roomTraining != RoomTraining::Off || (nv.phase != NetView::Phase::Idle && nv.phase != NetView::Phase::Ended)) return;
@@ -319,7 +364,7 @@ void StartRoomTraining(const RoomsView& rooms) {
     g_roomTraining = RoomTraining::Asked;
     g_roomTrainingAt = ImGui::GetTime();
     Log("overlay: Training while waiting at a table");
-    FlowChangeScene("TrainingBattleSetupState");
+    if (!StartQuickTraining("room")) g_roomTraining = RoomTraining::Off;
 }
 
 void StepRoomTraining() {
@@ -327,7 +372,7 @@ void StepRoomTraining() {
     const bool training = InTrainingScene();
     if (g_roomTraining == RoomTraining::Asked) {
         if (training) g_roomTraining = RoomTraining::In;
-        else if (ImGui::GetTime() - g_roomTrainingAt > 10) {
+        else if (ImGui::GetTime() - g_roomTrainingAt > kRoomTrainingWait) {
             Log("overlay: Training did not start");
             g_roomTraining = RoomTraining::Off;
         }
@@ -408,6 +453,25 @@ void DrawHubFrame(bool takeInput) {
     }
 }
 
+namespace {
+
+// The card's Costume and Color rows: the names of `code`'s costume and color.
+void SetLookLabels(CardPick& p, const std::string& code, int costume, int color) {
+    const auto it = std::find(g_tables.charas.begin(), g_tables.charas.end(), code);
+    if (it == g_tables.charas.end()) return;
+    const int chara = static_cast<int>(it - g_tables.charas.begin());
+    const int slot = CostumeSlot(chara, costume);
+    if (chara < static_cast<int>(g_tables.costumeNames.size()) && slot >= 0 && slot < static_cast<int>(g_tables.costumeNames[chara].size())) {
+        p.costume = g_tables.costumeNames[chara][slot];
+    }
+    p.color = ColorLabel(color);
+    const auto swatch = SwatchOf(chara, slot, color);
+    p.swatch1 = swatch.first;
+    p.swatch2 = swatch.second;
+}
+
+} // namespace
+
 CardPick TablePick(const NetplayOptions& o, const std::string& favorite) {
     CardPick p;
     if (o.hasPick) {
@@ -416,6 +480,7 @@ CardPick TablePick(const NetplayOptions& o, const std::string& favorite) {
         p.vskill = o.pick.vskill + 1;
         p.vtrigger = o.pick.vtrigger + 1;
         p.editable = !eleven;
+        if (!eleven) SetLookLabels(p, p.chara, o.pick.costume, o.pick.color);
         return p;
     }
     p.chara = favorite;
@@ -425,6 +490,7 @@ CardPick TablePick(const NetplayOptions& o, const std::string& favorite) {
         if (f.code != favorite) continue;
         p.vskill = std::clamp(f.vskill + 1, 1, 2);
         p.vtrigger = std::clamp(f.vtrigger + 1, 1, 2);
+        SetLookLabels(p, favorite, f.costume, f.color);
     }
     return p;
 }
@@ -493,6 +559,18 @@ void SetTableSkills(int vskill, int vtrigger) {
     if (vtrigger > 0) c.vtrigger = vtrigger;
     CommitTablePick();
     Log("overlay: the card's pick: %s V-Skill %d V-Trigger %d", g_tables.charas[c.chara].c_str(), c.vskill, c.vtrigger);
+}
+
+// The card's Costume (row 0 of StepRow) or Color (row 1) row stepped; saved
+// as My Character's pick and the character's loadout.
+void StepTableLook(int row, int delta) {
+    InitChoices();
+    if (!g_choices.initialised) return;
+    Choices& c = g_choices;
+    if (!TableChoices(c) || IsEleven(c.chara)) return;
+    StepRow(c, row, delta);
+    CommitTablePick();
+    Log("overlay: the card's pick: %s costume %d color %d", g_tables.charas[c.chara].c_str(), c.costume, c.color);
 }
 
 void OpenHubRooms(const NetplayOptions& o) {
@@ -681,28 +759,16 @@ void DrawHubScreens(bool takeInput) {
         if (in.back) BattleLogHide();
         if (!in.watch.empty() && !g_logLaunch.active) {
             Log("battle log: watching %s", in.watch.c_str());
-            g_logLaunch = {true, FlowBattleSceneSwitches(), ImGui::GetTime(), -1};
+            g_logLaunch = StartHubLaunch();
             ReplayRequestView(in.watch, in.watchTitle, [] { g_reopenLog = true; });
             if (!BattleCurrentFrameDriver()) {
                 g_logLaunch = {};
                 AddToast(TR(Str::hub_toast_bad_replay), kRed, 4);
             }
         }
-        if (g_logLaunch.active) {
-            const double now = ImGui::GetTime();
-            if (g_logLaunch.blackFrom < 0 && FlowBattleSceneSwitches() != g_logLaunch.switchesAt) g_logLaunch.blackFrom = now;
-            const double black = g_logLaunch.blackFrom < 0 ? 0 : std::min(1.0, (now - g_logLaunch.blackFrom) / kLaunchToBlack);
-            if (black > 0) {
-                ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), ImGui::GetIO().DisplaySize,
-                                                              IM_COL32(0, 0, 0, static_cast<int>(black * 255)));
-            }
-            const bool done = g_logLaunch.blackFrom >= 0 && now - g_logLaunch.blackFrom >= kLaunchToBlack + kLaunchBlackHeld;
-            if (done || now - g_logLaunch.since > kLaunchGiveUp) {
-                if (!done) Log("battle log: no battle scene %.0f s after Watch: closing", kLaunchGiveUp);
-                g_logLaunch = {};
-                BattleLogHide();
-                HubHide();
-            }
+        if (g_logLaunch.active && StepHubLaunch(g_logLaunch, "battle log")) {
+            BattleLogHide();
+            HubHide();
         }
         return;
     }
@@ -784,6 +850,8 @@ void DrawHubScreens(bool takeInput) {
         if (in.delay >= 0) g_tableDelay = in.delay;
         if (in.vskill > 0 || in.vtrigger > 0) SetTableSkills(in.vskill, in.vtrigger);
         if (!in.chara.empty()) SetTableCharacter(in.chara);
+        if (in.costumeStep) StepTableLook(0, in.costumeStep);
+        if (in.colorStep) StepTableLook(1, in.colorStep);
         if (in.myCharacter && !g_myCharacterOpen) OpenMyCharacter();
         if (in.training) StartRoomTraining(rooms);
         if (in.watch != -2) {
@@ -854,6 +922,7 @@ void DrawHubScreens(bool takeInput) {
         case HubAction::MyCharacter:
             if (g_tables.loaded) OpenMyCharacter();
             break;
+        case HubAction::QuickTraining: LaunchQuickTraining("quick training"); break;
         case HubAction::Discord:
             // The site redirects it to the current invite (polarity-web _redirects).
             ShellExecuteW(nullptr, L"open", L"https://polaritymod.link/discord", nullptr, nullptr, SW_SHOWNORMAL);

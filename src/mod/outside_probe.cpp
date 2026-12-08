@@ -21,7 +21,7 @@ namespace {
 
 constexpr uintptr_t kLowestAddress = 0x10000;
 constexpr size_t kPage = 4096;
-constexpr int kWordsShown = 400, kObjectsShown = 80;
+constexpr int kWordsShown = 1500, kObjectsShown = 80;
 constexpr int kWordsPerBlueprint = 40, kWordsPerObject = 4;
 
 struct Copy {
@@ -39,16 +39,33 @@ void Capture(const std::vector<Copy>& objects, std::vector<uint8_t>& buffer) {
     }
 }
 
+// Thread stacks: allocations with a guard page in them.
+std::vector<const void*> StackAllocations() {
+    std::vector<const void*> stacks;
+    uintptr_t addr = kLowestAddress;
+    MEMORY_BASIC_INFORMATION mbi;
+    while (VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof(mbi))) {
+        const uintptr_t end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        if (mbi.State == MEM_COMMIT && (mbi.Protect & PAGE_GUARD)) stacks.push_back(mbi.AllocationBase);
+        if (end <= addr) break;
+        addr = end;
+    }
+    std::sort(stacks.begin(), stacks.end());
+    return stacks;
+}
+
 std::vector<uintptr_t> WritablePages() {
     std::vector<uintptr_t> pages;
     ULONG_PTR stackLow = 0, stackHigh = 0;
     GetCurrentThreadStackLimits(&stackLow, &stackHigh);
+    const std::vector<const void*> stacks = StackAllocations();
     uintptr_t addr = kLowestAddress;
     MEMORY_BASIC_INFORMATION mbi;
     while (VirtualQuery(reinterpret_cast<void*>(addr), &mbi, sizeof(mbi))) {
         const auto base = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
         const uintptr_t end = base + mbi.RegionSize;
-        if (mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE) {
+        const bool stack = std::binary_search(stacks.begin(), stacks.end(), static_cast<const void*>(mbi.AllocationBase));
+        if (!stack && mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE) {
             for (uintptr_t p = base; p < end; p += kPage) {
                 if (p >= stackLow && p < stackHigh) continue;
                 pages.push_back(p);

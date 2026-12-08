@@ -746,7 +746,8 @@ void FrameMeterFrame(SfvGame& game) {
         g_tickAt = GetTickCount64();
         return;
     }
-    if (GetTickCount64() - game.LastTickMs() <= kPausedMs) g_tickAt = GetTickCount64();
+    if (game.PausedByPlayer()) g_tickAt = 0;
+    else if (GetTickCount64() - game.LastTickMs() <= kPausedMs) g_tickAt = GetTickCount64();
 }
 
 bool FrameMeterVisible() {

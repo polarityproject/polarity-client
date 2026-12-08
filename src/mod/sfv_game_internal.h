@@ -8,6 +8,8 @@
 #include "mod/camera_rollback.h"
 #include "mod/frame_meter.h"
 #include "mod/sim_version.h"
+#include "mod/training_ai.h"
+#include "mod/training_net.h"
 #include "mod/flow.h"
 #include "mod/hitch.h"
 #include "mod/lifecycle.h"

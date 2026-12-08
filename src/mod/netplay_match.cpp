@@ -18,6 +18,15 @@ bool NetplayDriver::FrameWhileRunning(SfvGame& game) {
         return true;
     }
 
+    {
+        std::lock_guard lock(mashMutex_);
+        if (mashNext_ && role_ == Role::Player) {
+            options_.mashSeed = mashNext_->mashSeed;
+            options_.mashFrom = mashNext_->mashFrom;
+            options_.inputLoop = std::move(mashNext_->inputLoop);
+        }
+        mashNext_.reset();
+    }
     if (!options_.inputLoop.empty() && s == State::Running) PlayInputLoop(session_->NextFrame());
     else if (options_.mashSeed && s == State::Running) Mash(session_->NextFrame());
     UpdatePredictionWindow();
@@ -35,6 +44,14 @@ bool NetplayDriver::FrameWhileRunning(SfvGame& game) {
     LogPace(ahead, wait);
     if (!wait && !FlowResultsHeld()) session_->Update();
     sessionSyncing_ = session_->Phase() == NetplayPhase::Syncing;
+    if (s == State::Running && TrainingNetTakeCharacterSelect()) {
+        Log("netplay: character select from Training");
+        std::lock_guard lock(mutex_);
+        if (next_ == Next::None) {
+            next_ = Next::Lobby;
+            trainingSelect_ = true;
+        }
+    }
 
     if (s == State::Running && FlowMatchDecided()) {
         uint32_t now[2] = {};
@@ -258,6 +275,12 @@ void NetplayDriver::UpdatePredictionWindow() {
     const bool transition = options_.lockstepTransitions && !inFight && (sawFight_ || FlowRoundCallRunning());
     const bool fight = (!options_.lockstepPresentation || inFight) && !transition;
     const uint8_t window = fight ? options_.predictionWindow : 0;
+    if (const bool training = TrainingNetActive(); training != resimConfirmed_) {
+        session_->SetResimConfirmed(training);
+        Log("netplay: frames run on predictions %s from frame %d", training ? "run again once confirmed" : "stand when right",
+            session_->NextFrame());
+        resimConfirmed_ = training;
+    }
     const int frame = session_->NextFrame();
     if (FlowRoundCallRunning()) {
         if (roundCallFrame_ < 0) roundCallFrame_ = frame;
@@ -388,7 +411,8 @@ void NetplayDriver::FinishMatch(SfvGame& game, bool keepSetup) {
         const auto rf = WithSummary(session_->Recording(), false);
         const auto rb = session_->RollbackStats();
         const std::string path = SaveReport(rf, "match");
-        SaveToBattleLog(rf);
+        if (options_.autosaveReplays || saveReplay_.exchange(false)) SaveToBattleLog(rf);
+        else Log("netplay: this match is not in the Battle Log (autosave off, not saved)");
         char summary[160];
         std::snprintf(summary, sizeof(summary), "%d frames, %u rollbacks (max %u), %d desync events",
                       session_->NextFrame(), rb.total_count, rb.max_frames, session_->DesyncCount());
@@ -407,6 +431,7 @@ void NetplayDriver::FinishMatch(SfvGame& game, bool keepSetup) {
         spectate_.reset();
     }
     watchingMatch_ = 0;
+    TrainingNetEnd();
     BattleSetFrameDriver(nullptr);
     matchLive_ = false;
     ReportsSetMatchRunning(false);

@@ -1,6 +1,7 @@
 // SfvGame: a driven tick, the inputs, warm-up and loading a snapshot.
 
 #include "mod/sfv_game_internal.h"
+#include "mod/training_dummy.h"
 
 namespace sfv::mod {
 
@@ -168,20 +169,28 @@ std::string SfvGame::BuildId() const {
 
 bool SfvGame::BeginMatch(const MatchSetup& setup) {
     (void)setup;
+    displayShown_ = DisplayMask();
+    displayKnown_ = true;
+    displayLogs_ = 0;
+    if (displayShown_ != game::display::kShowAll) Log("display: a match starts with the display mask at 0x%X", displayShown_);
     RefreshRegions();
     return CanRunTicks() && !regions_.empty();
 }
 
 PackedInput SfvGame::ReadLocalInput(int player) {
-    if (inputOverride) return inputOverride(player);
-    if (localInput && !bothPadsLocal) return localInput(localPadSlot);
+    if (inputOverride) return TrainingNetLocalInput(inputOverride(player));
+    if (localInput && !bothPadsLocal) return TrainingNetLocalInput(localInput(localPadSlot));
     return sampled_[bothPadsLocal ? std::clamp(player, 0, 3) : localPadSlot];
 }
 
-void SfvGame::Advance(const FrameInputs& inputs, bool rollingBack) {
+void SfvGame::SetTickConfirmed(bool confirmed) { TrainingAiSetTickConfirmed(confirmed); }
+
+void SfvGame::Advance(const FrameInputs& given, bool rollingBack) {
     if (!CanRunTicks()) return;
     hitch::AddTick(rollingBack);
     BattleSetReplayingTick(rollingBack);
+    FrameInputs inputs = given;
+    TrainingNetTick(&inputs);
     const PackedInput start = FlowPresentationStart(inputs.p[0], inputs.p[1]);
     inject_[0] = (inputs.p[0] & ~kStart) | start;
     inject_[1] = (inputs.p[1] & ~kStart) | start;
@@ -193,6 +202,8 @@ void SfvGame::Advance(const FrameInputs& inputs, bool rollingBack) {
     RunBattleTick(rollingBack);
     CameraTickEnd();
     injecting_ = false;
+    displayShown_ = DisplayMask();
+    displayKnown_ = true;
     FlowRunRoundDirector();
     LatchInputs();
     if (probeTicks_ > 0 && !rollingBack) {
@@ -209,12 +220,18 @@ void SfvGame::Advance(const FrameInputs& inputs, bool rollingBack) {
 namespace {
 
 std::atomic<bool> g_leanResim{true};
+std::atomic<bool> g_reapplyDisplay{true};
 std::atomic<int> g_warmupSleepMs{0};
 std::atomic<int> g_warmupExtra{0};
 
 } // namespace
 
 void GameSetLeanResim(bool on) { g_leanResim = on; }
+
+void GameSetReapplyDisplay(bool on) {
+    g_reapplyDisplay = on;
+    Log("display: loads %s the display mask", on ? "apply" : "leave unapplied");
+}
 
 void GameSetWarmupSleep(int ms) { g_warmupSleepMs = std::max(0, ms); }
 
@@ -227,7 +244,7 @@ bool GameLeanResimOn() { return g_leanResim; }
 void SfvGame::RunBattleTick(bool replayed) {
     namespace bf = game::battleframe;
     uint8_t* frame = battleFrame_;
-    if (!replayed || !g_leanResim) {
+    if (!replayed || !g_leanResim || TrainingNetRecording()) {
         *reinterpret_cast<int32_t*>(frame + bf::kExtraTicks) = 0;
         runFrame_(frame);
         return;
@@ -261,6 +278,7 @@ void SfvGame::RunBattleTick(bool replayed) {
         float& clock = *reinterpret_cast<float*>(frame + bf::kFrameClock);
         clock = add + clock;
     }
+    if (TrainingNetActive()) TrainingDummyRunCheck();
     u32(bf::kUpdates)++;
     *reinterpret_cast<uint64_t*>(frame + bf::kExtraTicks) = 0;
 }
@@ -278,6 +296,18 @@ bool SfvGame::MatchWins(uint32_t& left, uint32_t& right) const {
         return true;
     }
     return false;
+}
+
+void SfvGame::BeginWarmup() {
+    warmupTicks_ = 0;
+    objectsAt_ = -1;
+    cameraWait_ = 0;
+    settleCount_ = 0;
+    settleSame_ = 0;
+    settleCalls_ = 0;
+    settleLogs_ = 0;
+    // The round flow is reset inside the first tick, after its inputs went in.
+    FlowForgetPresentationStart();
 }
 
 bool SfvGame::WarmupStep() {
@@ -316,9 +346,44 @@ void SfvGame::LatchInputs() {
     image_.At<LatchFn>(game::kInputUnitLatch.rva)(inputUnit_);
 }
 
+bool SfvGame::PausedByPlayer() const {
+    namespace bf = game::battleframe;
+    if (!battleFrame_ || !IsReadable(battleFrame_ + bf::kStopped, 2 * sizeof(uint32_t))) return false;
+    const uint32_t stopped = *reinterpret_cast<const uint32_t*>(battleFrame_ + bf::kStopped) & ~bf::kHoldStop;
+    return stopped != 0 && *reinterpret_cast<const uint32_t*>(battleFrame_ + bf::kStopReleased) == 0;
+}
+
+uint32_t& SfvGame::DisplayMask() const { return *image_.At<uint32_t*>(game::display::kMask); }
+
+void SfvGame::ReapplyDisplay() {
+    uint32_t& mask = DisplayMask();
+    const uint32_t loaded = mask, shown = displayShown_;
+    if (!displayKnown_ || loaded == shown || !g_reapplyDisplay) {
+        if (displayKnown_ && loaded != shown && displayLogs_ < 8) {
+            displayLogs_++;
+            Log("display: a load moved the display mask from 0x%X to 0x%X; not applied (redisplay 0)", shown, loaded);
+        }
+        displayShown_ = loaded;
+        displayKnown_ = true;
+        return;
+    }
+    // From the shown value, this sets and clears exactly the bits that differ,
+    // so the game's setter ends at the loaded value and applies the change.
+    mask = shown;
+    using SetFn = void (*)(uint32_t set, uint32_t clear);
+    image_.At<SetFn>(game::kDisplaySet.rva)(loaded & ~shown, shown & ~loaded);
+    displayShown_ = mask;
+    if (displayLogs_ < 8) {
+        displayLogs_++;
+        Log("display: a load moved the display mask from 0x%X to 0x%X; applied%s", shown, loaded,
+            mask == loaded ? "" : " (the game's setter ended elsewhere)");
+    }
+}
+
 void SfvGame::OnStateLoaded(int frame) {
     LARGE_INTEGER a, b, c;
     QueryPerformanceCounter(&a);
+    ReapplyDisplay();
     const game::FrameId oldId{frame, 0x5346};
     game::FrameId gameId = oldId;
     if (inputUnit_) {

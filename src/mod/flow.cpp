@@ -134,8 +134,8 @@ void FlowResetDetour(void* flow) {
     HookGuard guard;
     g_origFlowReset(flow);
     if (g_loaderAfterReset.exchange(false)) {
-        reinterpret_cast<void (*)(void*, int)>(g_base + kEnsureLoader)(flow, kVersusLoaderType);
-        Log("flow: the old scene reset the battle flow; Versus battle loader made again");
+        reinterpret_cast<void (*)(void*, int)>(g_base + kEnsureLoader)(flow, g_jumpLoaderType.load());
+        Log("flow: the old scene reset the battle flow; battle loader (type %d) made again", g_jumpLoaderType.load());
     }
 }
 

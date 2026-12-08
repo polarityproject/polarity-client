@@ -245,6 +245,9 @@ struct ModalSpec {
     std::string hint;
     ImU32 hintCol = look::kSoft;
     PromptList prompts;
+    // A part of the screen the dim behind leaves out (design units; none
+    // when empty): what stays usable beside the modal.
+    float litX0 = 0, litY0 = 0, litX1 = 0, litY1 = 0;
 };
 
 float Modal(ImDrawList* d, ImFont* bold, ImFont* body, const ModalSpec& m, int* clicked);

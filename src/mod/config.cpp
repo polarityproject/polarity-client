@@ -153,6 +153,7 @@ void ReadNetplayChoices(const std::wstring& path, NetplayOptions& n, bool onlyPr
     if (has(L"share_country")) n.shareCountry = ReadInt(path, L"netplay", L"share_country", 1) != 0;
     if (has(L"streamer_mode")) n.streamerMode = ReadInt(path, L"netplay", L"streamer_mode", 0) != 0;
     if (has(L"word_filter")) n.wordFilter = ReadInt(path, L"netplay", L"word_filter", 1) != 0;
+    if (has(L"autosave_replays")) n.autosaveReplays = ReadInt(path, L"netplay", L"autosave_replays", 1) != 0;
 }
 
 void Write(const std::wstring& path, const wchar_t* key, const std::string& value) {
@@ -200,6 +201,7 @@ void ConfigSaveNetplayChoices(const std::wstring& path, const NetplayOptions& n,
     Write(path, L"share_country", n.shareCountry ? "1" : "0");
     Write(path, L"streamer_mode", n.streamerMode ? "1" : "0");
     Write(path, L"word_filter", n.wordFilter ? "1" : "0");
+    Write(path, L"autosave_replays", n.autosaveReplays ? "1" : "0");
     Write(path, L"server", n.savedServer);
     std::string recent;
     for (const std::string& s : n.recentServers) recent += (recent.empty() ? "" : ";") + s;
@@ -236,9 +238,14 @@ std::map<std::string, PlayerSetup> ConfigReadLoadouts(const std::wstring& path) 
 
 namespace {
 std::wstring g_mainIni;
-}
+bool g_onlineTraining = false, g_trainingMenu = false;
+} // namespace
 
 std::wstring ConfigMainIniPath() { return g_mainIni; }
+
+bool ConfigOnlineTraining() { return g_onlineTraining; }
+
+bool ConfigTrainingMenu() { return g_trainingMenu; }
 
 int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback) {
     return g_mainIni.empty() ? fallback : static_cast<int>(GetPrivateProfileIntW(section, key, fallback, g_mainIni.c_str()));
@@ -264,6 +271,8 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
     c.forceEnable = ReadInt(path, L"probe", L"force_enable", 0) != 0;
     c.includeSyncCounters = ReadInt(path, L"probe", L"include_sync_counters", 1) != 0;
     c.verbose = ReadInt(path, L"probe", L"verbose", 0) != 0;
+    g_onlineTraining = ReadInt(path, L"debug", L"online_training", 0) != 0;
+    g_trainingMenu = ReadInt(path, L"debug", L"training_menu", 0) != 0;
 
     c.localPlayer = ReadInt(path, L"netplay", L"local_player", 0);
     c.inputDelay = ReadInt(path, L"netplay", L"input_delay", 2);

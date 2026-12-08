@@ -245,6 +245,7 @@ void DrawSides(const NetView& v, const bool (&show)[kNumPlayers]) {
         }
         if (o.mine) {
             o.delay = g_choices.delay;
+            if (!v.spectator) o.replay = v.replaySaved ? 2 : 1;
             const int fixed = NetOptions().delaySetting, suggested = v.SuggestedDelay();
             if (v.spectator) {
             } else if (fixed >= 0) o.suggestion = TRF(Str::hud_vote_delay_settings, fixed);
@@ -262,10 +263,11 @@ void DrawSides(const NetView& v, const bool (&show)[kNumPlayers]) {
         }
     }
     VoteInput in;
-    FightUiDrawVote(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, sides, armed, !g_previewing, &in);
+    FightUiDrawVote(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, sides, armed, !g_previewing && !WatchChatTyping(), &in);
     if (in.choose == 0) Act([] { NetChoose(lobby::Choice::Rematch); });
     else if (in.choose == 1) Act([] { NetChoose(lobby::Choice::CharacterSelect); });
     else if (in.choose == 2) Act([] { NetLeave(); });
+    if (in.saveReplay) Act([] { NetSaveReplay(); });
     if (in.delayStep) g_choices.delay = std::clamp(g_choices.delay + in.delayStep, 0, kMaxDelayFrames);
     if (v.you >= 0 && v.you < kNumPlayers && sides[v.you].choosing) SyncChoices(v);
 }
@@ -304,7 +306,7 @@ NetView PreviewView(NetView::Phase phase) {
         s.ready = p.ready[i];
         s.preloaded = true;
         s.choice = p.choice[i];
-        s.wins = static_cast<uint16_t>(i == 0 ? 2 : 1);
+        s.wins = static_cast<uint16_t>(i == 0 ? (p.setOver ? v.firstTo : 2) : 1);
         s.inputDelay = static_cast<uint8_t>(i == p.you ? g_choices.delay : 1);
         s.fps = 60;
         s.link = i == 0 ? lobby::Link::Wired : lobby::Link::WiFi;

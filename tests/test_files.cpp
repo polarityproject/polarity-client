@@ -431,8 +431,14 @@ void TestRulesFormat() {
                             "r1 ft2 bo3 t99 ws3 rr", "r1 ft2 bo3 t99 ws3 stage1", "r1 ftx bo3 t99 ws3"}) {
         CHECK(!ParseRules(bad, &back, &error));
     }
-    CHECK(!ParseRules("r2 ft2 bo3 t99 ws3", &back, &error) && error.find("version 2") != std::string::npos);
+    CHECK(!ParseRules("r3 ft2 bo3 t99 ws3", &back, &error) && error.find("version 3") != std::string::npos);
     CHECK(FormatRules(Rules{}).size() < 512);
+    // A Training table is version 2 and nothing else; Versus tables stay version 1.
+    r = Rules{};
+    r.training = true;
+    CHECK(FormatRules(r) == "r2 tr" && ParseRules("r2 tr", &back, &error) && back.training && back == r);
+    for (const char* bad : {"r2", "r2 tr tr", "r2 tr ft2", "r1 tr", "r1 ft2 bo3 t99 ws3 tr"}) CHECK(!ParseRules(bad, &back, &error));
+    CHECK(ParseRules("r1 ft2 bo3 t99 ws3", &back, &error) && !back.training);
 }
 
 void TestRandomStage() {

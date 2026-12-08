@@ -49,7 +49,11 @@ the leave modal (F1 does at once), with a short bar under "Hold for menu..."
 filling meanwhile; a tap of Start stays the match's. A new press of Start
 closes the modal.
 Watching, a tap of Start alone (within 450 ms) opens the watch panel, a tap
-of Back alone shows the room chat, and Back + Y starts typing into it.
+of Back alone shows the room chat, and Back + Y starts typing into it. The
+two players of a room's set have the same chat in the fight and on the
+vote: their own input is neutral while they type and while Back is held
+(so Back + Y never reaches the fight as Y), and the vote waits meanwhile.
+Typing ends when the box goes off screen between games.
 
 While the screens take the input, the game gets none of it. After they let
 go, the game still gets nothing until every button and key is up: the press
@@ -179,8 +183,11 @@ at the menus.
 The leave modal (`fight_ui.cpp`) opens on Stay. The post-match pane grows up
 from the bottom: the other player's flag and name, the score (the set's, or
 this session's wins), Rematch, Character select and Leave, then the delay
-row, which left and right change while it has the focus. Its footer shows
-the vote's timer or the other player's delay. Notices in a fight stack up
+row, which left and right change while it has the focus. With autosave off
+(Polarity settings), a player's pane ends with Save Replay, which keeps this
+match in the Battle Log when it ends; after a set's last game it is the
+pane's only button. Pressed, or with autosave on, it reads Replay Saved.
+Its footer shows the vote's timer or the other player's delay. Notices in a fight stack up
 from 92 design units above the bottom, the newest lowest; out of a fight the
 newest slides down into the top slot and pushes the others. Over the game's
 own menus, which are bright and busy, a notice gets a darker backing under
@@ -219,7 +226,8 @@ and their names ("The Grid Alternative").
 The preview (`overlay preview ...`) draws the player bars, the corner line,
 the desync banner and either side's window after a match, as the rematch
 vote or as character select over the results, on a relayed or a peer to
-peer link, for a table's set (no vote) or a session.
+peer link, for a table's set (no vote; `setover`: after its last game) or
+a session.
 
 ## The hub and the rooms
 
@@ -245,6 +253,12 @@ connecting the modal waits, and Custom Rooms opens by itself once the server
 answers. The update modal shows the release's first paragraph of notes, the
 download's progress, then Restart now or why it failed.
 
+The hub's Quick Training tile, in the left column under Play Offline and
+above the Battle Log and Discord (the three of one height), starts the same
+Training: My character's pick and stage against Ryu. The hub stays up with a
+loading modal through the preload and the stage load, then goes to black
+like the launches below.
+
 On the rooms screen, a room code uses 32 characters: A to Z and 2 to 9,
 without I, O, 0 and 1. In streamer mode a typed code shows as dots, and a
 friend's code stays hidden too. Typing on a keyboard goes straight into the
@@ -252,6 +266,11 @@ code field, every key as itself, since a code has the letters of the game's
 keys. A public room's row shows the owner's flag from the rooms server's
 lookup, or the two letters in a plate when the game has no flag for the
 country. The flag textures are 128 x 64 with the flag in the middle 96 x 64.
+A wired-only room's row has a wired mark beside its player count, and its
+panel says so. On Wi-Fi the bar says the room is wired only instead of
+offering to join it. The create form's Connection row offers Wired only
+when the player's own connection is wired.
+
 A character's face is a crop of its select-grid icon in a frame leaning at
 the icon's own angle, so it is neither sheared nor stretched.
 
@@ -279,8 +298,9 @@ once, and the delay chosen on the your-turn card (the setting, or with Auto
 the suggestion for the ping to the opponent at the table). Back at the menus
 after the set, the room screen comes back, also when the room is gone. A
 table watch plays the set from its first game, with the room chat under the
-watch panel. Training while waiting runs the game's own Training until the
-table calls; then the main menu, where the room screen comes back with the
+watch panel. Training while waiting goes straight into Training with My
+character's pick and stage against Ryu, no select screen, until the table
+calls; then the main menu, where the room screen comes back with the
 your-turn card. A watched match's jump, load and play keep the input from
 the room screen until the battle takes it.
 
@@ -291,10 +311,11 @@ and Previous game, Current game and Next game, the focused one gold. It
 opens on the current game. LB, X and RB go straight to a button. Previous
 and Next show only where there is a game that way; the panel shows no
 results and no list of games, so nothing about the set is spoiled. The
-room chat while watching (`watch_chat.cpp`) sits between the V-gauges at
-the bottom, clear of the round timer and the health bars: a tap of Back or
-Tab shows and hides it, and Back + Y or T starts typing (T is a letter the
-game doesn't take as a button), with every key itself while typing. It
+room chat over a set (`watch_chat.cpp`, for spectators and the two
+players) sits between the V-gauges at the bottom, clear of the round timer
+and the health bars: a tap of Back or Tab shows and hides it, and Back + Y
+or T starts typing (Tab and T only when the game's keyboard keys leave them
+free), with every key itself while typing. It
 shows the last lines that fit, newest at the bottom, without muted members'
 lines: each name in bold, its message indented by the name on the first
 line and wrapping under it. With nothing said yet there is no box.
@@ -336,8 +357,12 @@ does.
 
 The your-turn card comes up with each call of this player's table, and a
 call of the same two again is a new card. Ready stands as the keeper has
-it. The card has the V-Skill, V-Trigger and input delay for the match; the
-opponent's choices show gold for a moment when they change. Its timer is
+it. The card has the character, costume, color (with its two swatches),
+V-Skill, V-Trigger and input delay for the match; the opponent's choices
+show gold for a moment when they change. Costume and color changes save back
+to My character. The card sits over the tables, so the chat beside it stays
+lit: Back + Y, Enter or a click on the box types into it, ready or not; a
+new card takes the input back from the chat, and a call again keeps it. Its timer is
 the keeper's call less 1.5 s for the trip to the keeper, counted from when
 the call first showed here, even while this game was still coming back from
 a battle. The last five seconds tick until this player is ready. A player
@@ -421,11 +446,11 @@ won them. The replay viewer's stripe is `battle_log_stripe.cpp`
 
 ## Launches
 
-Watching a replay from the Battle Log and running the benchmark both keep
-their screen up, taking no input, while the recording is read and its
-characters and stage load and the jump switches to the battle scene. Then
-the screen goes to black, held while the game's own screen goes black, and
-closes. Gone at once, the main menu showed for the seconds of the preload.
+Watching a replay from the Battle Log, running the benchmark and Quick
+Training keep their screen up, taking no input, while the recording is read
+(for a replay), the characters and stage load and the jump switches to the
+battle scene. Then the screen goes to black, held while the game's own
+screen goes black, and closes. Gone at once, the main menu showed for the seconds of the preload.
 
 ## Screenshots
 

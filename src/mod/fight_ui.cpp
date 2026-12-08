@@ -19,7 +19,7 @@ using namespace ui;
 namespace {
 
 constexpr int kLeaveButton = 0, kStayButton = 1;
-constexpr int kVoteButtons = 3, kDelayRow = kVoteButtons;
+constexpr int kVoteButtons = 3, kDelayRow = kVoteButtons, kReplayRow = kDelayRow + 1;
 int g_leaveChoice = kStayButton;
 int g_voteFocus = 0;
 
@@ -97,6 +97,7 @@ void FightUiDrawVote(const HubFonts& f, const VoteSide (&sides)[2], bool armed, 
         for (const std::string& line : s.lines) h += WrappedH(f.body, 15, kInner, line) + 6;
         const bool buttons = s.mine && s.choosing;
         if (buttons) h += 4 + 3 * 48 + 2 * 8 + 10 + 50 + (s.suggestion.empty() ? 0 : 26);
+        if (s.replay) h += (buttons ? 10 : 4) + 48;
         h += 18 + 46;
         const float x0 = s.slot == 0 ? 48 : 1600 - 48 - kW, x1 = x0 + kW, y0 = kBottom - h;
         Pane(d, x0, y0, x1, kBottom, Glass::Fight);
@@ -148,19 +149,40 @@ void FightUiDrawVote(const HubFonts& f, const VoteSide (&sides)[2], bool armed, 
             }
             y += 50;
             if (!s.suggestion.empty()) Text(d, f.body, g_v.L(15), g_v.P(x0 + 22, y + 6), look::kMuted, s.suggestion);
+            y += s.suggestion.empty() ? 0 : 26;
+            const int lastRow = s.replay == 1 ? kReplayRow : kDelayRow;
+            if (g_voteFocus > lastRow) g_voteFocus = lastRow;
             if (takeInput) {
                 if (Up()) g_voteFocus = std::max(0, g_voteFocus - 1);
-                if (Down()) g_voteFocus = std::min(kDelayRow, g_voteFocus + 1);
+                if (Down()) g_voteFocus = std::min(lastRow, g_voteFocus + 1);
                 if (g_voteFocus == kDelayRow) {
                     if (Left()) in->delayStep = -1;
                     if (Right()) in->delayStep = 1;
                 }
+                if (Confirm() && g_voteFocus == kReplayRow) in->saveReplay = true;
                 if (Confirm() && g_voteFocus < kDelayRow) pressed = g_voteFocus;
                 if (pressed >= 0) {
                     g_voteFocus = pressed;
                     if (armed) in->choose = pressed;
                 }
             }
+        }
+        // Save Replay shows after the set's last game too, where it is the
+        // pane's only button.
+        if (s.replay) {
+            y += buttons ? 10 : 4;
+            if (s.replay == 1) {
+                const bool on = !buttons || g_voteFocus == kReplayRow;
+                if (Button(d, bold, x0 + 22, y, x1 - 22, y + 48, TR(Str::fight_vote_save_replay), on) && takeInput) {
+                    if (buttons) g_voteFocus = kReplayRow;
+                    in->saveReplay = true;
+                }
+                if (takeInput && !buttons && Confirm()) in->saveReplay = true;
+            } else {
+                Control(d, x0 + 22, y, x1 - 22, y + 48, false);
+                Text(d, bold, g_v.L(18), g_v.P((x0 + x1) / 2, y + 12), look::kMuted, TR(Str::fight_vote_replay_saved), 0.5f);
+            }
+            y += 48;
         }
         Strip(d, x0 + 2, kBottom - 48, x1 - 2, kBottom - 2, false);
         std::string hint = s.hint;

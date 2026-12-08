@@ -35,6 +35,11 @@
 #include "mod/rooms_client.h"
 #include "mod/rooms_screen.h"
 #include "mod/weyve_service.h"
+#include "mod/training_ai.h"
+#include "mod/training_dummy.h"
+#include "mod/training_records.h"
+#include "mod/training_game.h"
+#include "mod/training_menu.h"
 #include "mod/ui_sound.h"
 
 #include <windows.h>
@@ -161,6 +166,13 @@ DWORD WINAPI ModMain(LPVOID self) {
     HudStepInstall(image);
     HudMarksInstall(image);
     KabActorsInstall(image);
+    // Still in testing ([debug]): with both off none of their hooks go in.
+    if ((ConfigOnlineTraining() || ConfigTrainingMenu()) && TrainingGameInstall(image, &game)) TrainingMenuInstall();
+    if (ConfigOnlineTraining()) {
+        TrainingAiInstall(image);
+        TrainingDummyInstall(image);
+        TrainingRecordsInstall(image);
+    }
     CameraSetRollback(config.netplay.cameraRollback);
     if (config.netplay.skipLoadCallbacks) GameSetSkippedLoadCallbacks(GameDefaultSkippedLoadCallbacks());
     GameSetLeanResim(config.netplay.leanResim);

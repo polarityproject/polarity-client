@@ -43,6 +43,8 @@ void OverlayShutdown();
 void OverlaySetVisible(bool visible);
 // Tests (`overlay benchresult`): Polarity settings open on the last benchmark result.
 void OverlayShowLastBenchmarkResult();
+// Tests (`overlay training`): the hub's Quick Training, from the menus.
+void OverlayQuickTraining();
 // The next frame as shown (the overlay drawn) to a PNG at `path` (relative to
 // the game's Win64 folder unless absolute), `scale` 1 full size, 2 half, ...
 // (the `shot` command; the test agents' screenshots, also where no outside
@@ -77,6 +79,10 @@ bool OverlayVisible();
 // the panel is open, a session's select screen is up (until the battle scene
 // replaces the main menu), or the post-match vote waits for this player.
 bool OverlayTakesInput();
+// The player's own input goes neutral for now, without the hold after
+// OverlayTakesInput: Back is held in a room set's fight (Back + Y types in
+// the chat).
+bool OverlayHoldsNeutral();
 // Research: a texture view drawn in a small window (null: none), with a
 // label; the overlay holds the view's reference until it is replaced.
 void OverlaySetTexture(void* srv, uint32_t width, uint32_t height, const std::string& label);

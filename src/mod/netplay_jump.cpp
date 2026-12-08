@@ -4,6 +4,22 @@
 
 namespace sfv::mod::netplay {
 
+namespace {
+
+constexpr auto kStatusSlot = static_cast<size_t>(TrainingOption::Status);
+
+// Online Training: both games start from the host's saved options (they come
+// with its recordings), or the game's defaults, with the dummy's status asked
+// for (P2 under the other player's control by default), whatever each save
+// holds.
+TrainingOptions OnlineTrainingStart(const TrainingRecordSet& host) {
+    TrainingOptions start = host.haveTraining ? host.training : TrainingDefaults();
+    start[kStatusSlot] = static_cast<int>(g_onlineTrainingStatus.load());
+    return start;
+}
+
+} // namespace
+
 void NetplayDriver::ReleaseResults() {
     if (!holdOverResults_.exchange(false)) return;
     InputIsolatePads(false);
@@ -34,6 +50,7 @@ void NetplayDriver::BeginJump() {
         matchRoundWins_[0] = matchRoundWins_[1] = 0;
     }
     switchNow_ = false;
+    saveReplay_ = false;
     switchesAtJump_ = FlowBattleSceneSwitches();
     ReleaseResults();
     if (nextDelay_ >= 0) options_.inputDelay = static_cast<uint8_t>(nextDelay_.exchange(kDelayUnchanged));
@@ -49,9 +66,10 @@ void NetplayDriver::BeginJump() {
         std::lock_guard lock(mutex_);
         pending.played = static_cast<uint16_t>(shared_.played);
     }
-    BattleSetupSetPending(pending);
+    BattleSetupSetPending(pending, TrainingSession());
     creationsAtJump_ = BattleSetupCreations();
     warmedUp_ = false;
+    trainingPreset_ = false;
     frozenFrames_ = 0;
     selfLoaded_ = false;
     peerLoaded_ = false;
@@ -68,6 +86,7 @@ void NetplayDriver::BeginJump() {
     }
     watchingMatch_ = 0;
     liveMatch_ = matchId_.load();
+    recordsSentFrom_ = Clock::now();
     if (jump_.joinable()) jump_.join();
     matchLive_ = true;
     ReportsSetMatchRunning(true);
@@ -82,7 +101,7 @@ void NetplayDriver::BeginJump() {
 void NetplayDriver::RunJump() {
     FlowSetPendingStage(shared_.setup.stage == kKeepStage ? "" : FlowStageCode(shared_.setup.stage));
     Log("netplay: jumping into the battle (stage %s)", shared_.setup.stage == kKeepStage ? "as prepared" : FlowStageCode(shared_.setup.stage).c_str());
-    FlowJumpToBattle();
+    FlowJumpToBattle(TrainingSession() ? BattleKind::Training : BattleKind::Versus);
     const auto direct = Clock::now() + std::chrono::seconds(kDirectJumpSeconds);
     while (!stop_ && !Stopping() && GetState() == State::Jumping && BattleSetupCreations() == creationsAtJump_ &&
            Clock::now() < direct) {
@@ -102,16 +121,26 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
         warmedUp_ = true;
         objectsReady_ = false;
         game.BeginWarmup();
+        RecordsPrepare();
         SetState(State::Loading);
         InputBlockPause(true);
         Log("netplay: battle created");
     }
     if (!objectsReady_) {
+        if (RecordsWait()) return true;
+        // The fighters take their places from the live options, which each
+        // game read from its own save: both get the same ones first.
+        if (TrainingSession() && !trainingPreset_ && TrainingLiveOptions()) {
+            trainingPreset_ = TrainingSetLive(OnlineTrainingStart(recordSets_[0]));
+            Log("netplay: online training: start options set at warmup tick %d (%s)", game.WarmupTicks(),
+                recordSets_[0].haveTraining ? "the host's" : "the game's defaults");
+        }
         if (game.WarmupStep()) {
             if (game.WarmupTicks() % kWarmupLogEvery == 0) Log("netplay: still no battle objects after %d ticks", game.WarmupTicks());
             return true;
         }
         objectsReady_ = true;
+        if (TrainingSession()) TrainingNetBegin(host_ ? 0 : 1, OnlineTrainingStart(recordSets_[0]), &recordSets_);
         InputIsolatePads(true);
         game.exclusiveTicks = true;
         FlowSetRoundDirectorPerTick(true, options_.roundEndRollback);
@@ -255,6 +284,7 @@ void NetplayDriver::StartSession(SfvGame& game) {
     streamed_ = 0;
     predictionWindow_ = options_.predictionWindow;
     inputDelay_ = nc.inputDelay;
+    resimConfirmed_ = false;
     roundCallFrame_ = -1;
     loweredEarly_ = false;
     sawFight_ = false;

@@ -9,6 +9,7 @@
 #include "mod/ui_kit.h"
 
 #include <imgui.h>
+#include <windows.h>
 #include <imgui_internal.h>
 
 #include <algorithm>
@@ -30,7 +31,7 @@ constexpr float kX0 = 540, kX1 = 1060, kBottom = 858, kTextSize = 17, kLines = 6
 
 std::atomic<bool> g_shown{true};
 std::atomic<bool> g_toggle{false}, g_type{false};
-bool g_typing = false;
+std::atomic<bool> g_typing{false};
 std::string g_text;
 std::mutex g_testMutex;
 std::string g_testText;
@@ -44,6 +45,23 @@ void WatchChatStartTyping() { g_type = true; }
 
 bool WatchChatShown() { return g_shown; }
 
+bool WatchChatTyping() { return g_typing; }
+
+void WatchChatAway() {
+    g_type = false;
+    if (g_typing.exchange(false)) {
+        g_text.clear();
+        Log("watch chat: typing ended (the box went off screen)");
+    }
+}
+
+namespace {
+
+// A key the chat uses, unless the game's keyboard keys use it.
+bool ChatKey(ImGuiKey key, int vk) { return Pressed({key}, false) && !MappedPadKeys(vk); }
+
+} // namespace
+
 void WatchChatTestText(const std::string& text, bool send) {
     std::lock_guard lock(g_testMutex);
     g_testText = text;
@@ -56,13 +74,13 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
     if (!f.body || !f.strong) return;
     BeginScreen();
     g_inputOn = takeInput;
-    const bool toggle = g_toggle.exchange(false) || (takeInput && !g_typing && Pressed({ImGuiKey_Tab}, false));
+    const bool toggle = g_toggle.exchange(false) || (takeInput && !g_typing && ChatKey(ImGuiKey_Tab, VK_TAB));
     if (toggle && takeInput) {
         g_shown = !g_shown;
         if (!g_shown) g_typing = false;
         Log("watch chat: %s", g_shown ? "shown" : "hidden");
     }
-    const bool type = g_type.exchange(false) || (takeInput && !g_typing && Pressed({ImGuiKey_T}, false));
+    const bool type = g_type.exchange(false) || (takeInput && !g_typing && ChatKey(ImGuiKey_T, 'T'));
     if (type && takeInput && !g_typing) {
         g_shown = true;
         g_typing = true;

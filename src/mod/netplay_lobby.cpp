@@ -302,6 +302,9 @@ lobby::Seat NetplayDriver::OwnSeat() {
     seat.inputDelay = nextDelay_ >= 0 ? static_cast<uint8_t>(nextDelay_.load()) : options_.inputDelay;
     seat.fps = static_cast<uint8_t>(std::clamp(OverlayRenderFps() + 0.5f, 0.0f, 255.0f));
     seat.link = link_;
+    const int me = host_ ? 0 : 1;
+    if (records_[me].match == matchId_) seat.recordsCrc = records_[me].crc;
+    if (records_[1 - me].match == matchId_) seat.recordsHave = records_[1 - me].crc;
     return seat;
 }
 
@@ -381,6 +384,7 @@ void NetplayDriver::HostBeat(State s) {
         }
     }
 
+    RecordsBeat(s);
     if (s == State::Lobby) MaybeStartMatch();
     if (s == State::PostMatch) MaybeResolve();
 }
@@ -399,6 +403,7 @@ void NetplayDriver::GuestBeat(State s) {
         ps.seat = OwnSeat();
         Echo(ps, heardTime_, heardTimeAt_);
         Send(ps);
+        RecordsBeat(s);
     } else {
         lobby::Message ack;
         ack.type = lobby::Type::InputsAck;
@@ -545,7 +550,12 @@ void NetplayDriver::OnHostMessage(uint64_t from, const lobby::Message& m, State 
                 seat.screen = m.seat.screen;
                 seat.row = m.seat.row;
                 seat.hover = m.seat.hover;
+                seat.recordsCrc = m.seat.recordsCrc;
+                seat.recordsHave = m.seat.recordsHave;
             }
+            break;
+        case lobby::Type::Records:
+            if (from == peer_) RecordsReceived(m);
             break;
         case lobby::Type::Loaded:
             if (from == peer_ && m.matchId == matchId_) {
@@ -694,6 +704,9 @@ void NetplayDriver::OnGuestMessage(uint64_t from, const lobby::Message& m, State
                 }
                 peerLoaded_ = true;
             }
+            break;
+        case lobby::Type::Records:
+            RecordsReceived(m);
             break;
         case lobby::Type::Matches:
             if (role_ == Role::Spectator) {

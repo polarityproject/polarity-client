@@ -259,6 +259,7 @@ bool SfvGame::RefreshRegions() {
                 flow.push_back({"camera.shake", camera + kCameraShakeAt, kCameraShakeSize});
             }
         }
+        for (const TrainingNetRegion& r : TrainingNetRegions()) flow.push_back({r.name, r.ptr, r.size});
     }
     for (const auto& e : flow) raw.emplace_back(e.ptr, e.size);
     if (raw == rawLayout_) return false;
@@ -395,6 +396,10 @@ void SfvGame::SetStateMap(const StateMap* map) {
         if (r.name == "viewtarget.clock" || r.name == "pawn.clock") {
             r.ignore.resize(1, 0);
             r.ignore[0] |= 1;
+        }
+        if (r.name.rfind("training.ai.", 0) == 0) {
+            r.ignore.assign((r.size / 8 + 8) / 8, 0xFF);
+            continue;
         }
         if (r.name == "camera.shake" || (r.size == kCameraRegionSize && IsBattleCamera(r.ptr - kCameraRegionAt, image_.base))) {
             if (r.name == "camera.shake") {

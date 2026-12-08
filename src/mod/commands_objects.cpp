@@ -292,6 +292,8 @@ void SceneCommand(const std::string&, std::stringstream& ss) {
     FlowChangeScene(name, param);
 }
 
+void LoaderCommand(const std::string&, std::stringstream&) { FlowLogBattleLoader(); }
+
 void NamedCommand(const std::string&, std::stringstream& ss) {
     std::string name;
     ss >> name;
@@ -656,6 +658,7 @@ constexpr Command kCommands[] = {
     {"charas", CharasCommand},
     {"relocate", RelocateCommand},
     {"scene", SceneCommand},
+    {"loader", LoaderCommand},
     {"named", NamedCommand},
     {"ofclass", OfclassCommand},
     {"gfx", GfxCommand},

@@ -269,6 +269,7 @@ void InitChoices() {
     g_choices.shareCountry = o.shareCountry;
     g_choices.streamerMode = o.streamerMode;
     g_choices.wordFilter = o.wordFilter;
+    g_choices.autosaveReplays = o.autosaveReplays;
     if (!g_randomOffSaved) {
         g_randomOff = o.randomOff;
         g_randomOffSaved = o.randomOffSaved;
@@ -309,6 +310,7 @@ NetplayOptions ChosenOptions() {
     o.shareCountry = c.shareCountry;
     o.streamerMode = c.streamerMode;
     o.wordFilter = c.wordFilter;
+    o.autosaveReplays = c.autosaveReplays;
     return o;
 }
 
@@ -351,6 +353,7 @@ void SaveChoices() {
         RoomsScreenSetStreamerMode(o.streamerMode);
         NetOptions().wordFilter = o.wordFilter;
         RoomsSetWordFilter(o.wordFilter);
+        NetOptions().autosaveReplays = o.autosaveReplays;
         NetOptions().inputDelay = o.inputDelay;
         if (!g_panelPath.empty()) ConfigSaveNetplayChoices(g_panelPath, o, o.stageCode);
     });

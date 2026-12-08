@@ -52,20 +52,26 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `canceljump` | calls off the jump under way, as a session going back to the lobby mid-jump does |
 | `netsim <latency ms> <jitter ms> <loss %>` | simulated network conditions on what this side sends |
 | `netstatus` | logs the session's state |
-| `mash <seed> [from frame]`, `mash loop <buttons>:<frames>...` | the local player mashes from a seed, or plays a loop of inputs (buttons as for `pad`) |
+| `mash <seed> [from frame]`, `mash loop <buttons>:<frames>...` | the local player mashes from a seed, or plays a loop of inputs (buttons as for `pad`); a running session takes it up at once |
 | `dumps <every N frames> [max]` | state dumps in match recordings |
 | `recordings full\|compact` | whether saved recordings keep every frame's region hashes or only those around desyncs |
 | `server [host:port [also port]]` | the rooms server for the next session, in this game only; the second port is tried at the same time. None: the default |
 | `transport udp\|weyve` | the next session's transport |
 | `relayonly on\|off` | the next sessions' links go only through TURN |
+| `link wired\|wifi\|unknown\|auto` | the connection the next rooms connection and session report, for tests; `auto` detects it |
 | `presence open\|status\|close` | a second Weyvelength connection beside the session's, with a room of its own, logging what it sees |
-| `rooms open \| close \| status \| create [tables] [public 0\|1] [title] \| join <code> \| leave \| chat <text>` | the hub's presence connection (rooms_client.h), driven by hand; `open` and `create` work from the keeper's desk, as the rooms screen does |
+| `rooms open \| close \| status \| create [tables] [public 0\|1] [title] [wired] \| join <code> \| leave \| chat <text>` | the hub's presence connection (rooms_client.h), driven by hand; `open` and `create` work from the keeper's desk, as the rooms screen does |
 | `rooms table <seat\|stand\|queue\|unqueue\|ready\|decline\|rules\|kick> [args]`, `rooms watch <table \| -1>`, `rooms mute <member id>` | a table request; watching a table (tables count from 0), as X on the room screen; muting a member, as A on their row |
 | `matchchat <text>` | chats into the session's match room |
 | `watchmatch <n \| live>` | a spectator watches the n-th kept match (1: the oldest) or the newest from its start |
-| `watchchat toggle \| type <text> \| say <text>` | the spectators' chat box: shows or hides it, starts typing that text, sends it |
+| `watchchat toggle \| type <text> \| say <text>` | the chat box over a set (spectators and players): shows or hides it, starts typing that text, sends it |
 | `startskew` | this side's next frozen start hashes differently, so the session must end before the match |
 | `startgap` | this side's next frozen start leaves out its last 8 regions until it gathers them again while frozen, as a battle frozen before its objects finished loading does: the starts differ, then agree |
+| `nettraining [on\|off] [dummy\|cpu]` | tests: Direct Match sessions jump into Training as a Training table's do, with P2 under the other player's control (or the game's dummy or CPU) (docs/online-training.md); set it on both games |
+| `nettraining hold\|resume\|restart\|swap\|characters` | online Training: sends the menu's action as the menu owner would (docs/online-training.md) |
+| `nettraining set <slot> <value>` | online Training: sends one option change (slots as in docs/training-menu.md) |
+| `nettraining record <index> <value>` | online Training: sends one record option change (the 24 record options, docs/online-training.md) |
+| `nettraining recordstart <slot> <kind>` | online Training: starts a recording on both games as Start Recording does (kind 1 Playback Recording, 2 wake-up, 3 guard recovery) |
 | `setrounds <n>` | the battle data's round count (+0x08) that setups write, as a game that kept another count would; 0: the match's own |
 | `badpick <field\|off> [message]` | what this side sends carries a pick or stage no game has (core/bad_pick.h): `character`, `costume`, `color`, `vskill`, `vtrigger`, `comment`, `variant`, `stage`, in `state`, `session`, `welcome`, `loaded` or `matches` (all when left out) |
 | `pickcheck` | runs every pick the select screen offers, and every selectable stage, through the check on other PCs' picks (core/pick_check.h), and logs what it refuses |
@@ -75,7 +81,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `voicelang ja\|en\|auto` | every character's voice in the next battles; `auto`: each one's from the Sound options |
 | `vsync [on\|off]` | the swap chain's vsync, then logs its state |
 | `freeplay on\|off\|fail` | the free play check: passed by the mod (`on`), the game's own answer (`off`), or answered "ended" to show its dialog (`fail`) |
-| `overlay show \| hide \| toggle \| preview <words> \| select [stage\|grid\|loadout\|ready] [spectate] \| rooms \| hub \| battlelog` | the overlay and its screens; on the hub the pad's A goes to the tile under the mouse |
+| `overlay show \| hide \| toggle \| preview <words> \| select [stage\|grid\|loadout\|ready] [spectate] \| rooms \| hub \| battlelog \| training` | the overlay and its screens (`training`: the hub's Quick Training); on the hub the pad's A goes to the tile under the mouse |
 | `settings [row] \| settings <row> type [text] \| settings close` | the settings screen: on a row, typing text in it |
 | `wheel <x> <y> <notches>` | the mouse wheel over a spot of the mod's screens next frame (design coordinates, 1600 x 900; up is positive) |
 | `uistart [ms] [buttons]` | buttons (default `start`) on the game's own pad input |
@@ -116,6 +122,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `relocate` | finds the object array again |
 | `packages mark`, `packages new` | remembers the loaded packages; logs those loaded and gone since |
 | `scene <StateClass> [object]` | switches the game's scene state |
+| `loader` | logs the scene, its battle loader, the loader's type and phase |
 | `worldctx` | logs the world context |
 | `gfx [vtable words]` | the live Scaleform players: movie path, step mode, movie object and native player |
 | `datatable <name> [filter\|-] [limit]` | a data table's rows |
@@ -142,6 +149,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `rfind f <float> \| i <int> \| bac <name>` | a value in the snapshot regions |
 | `ptrscan <from region> <hex before> <hex after> <to region>` | pointers from one region into another |
 | `regions <size>` | the snapshot regions of that size with their addresses and owners; 0: every owner with the sizes it holds |
+| `regions at <hex address>` | the snapshot region that holds the address, and where in it |
 | `ftrace <ticks>` | changed snapshot words per tick to `Polarity\research\ftrace.bin` |
 | `watchname <region> <hex offset> <len>` | a write watch on a region by name |
 | `watchregion <region> <hex offset> [bytes]` | the same, armed for the next battle |
@@ -151,6 +159,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `actorlog <ticks>`, `cinelog 2\|1\|0`, `camtrace <from tick> <to tick> [class]` | script runners, cinematics and camera objects per tick |
 | `camrollback 0\|1`, `camlog 0\|1` | camera views follow rollbacks (on by default); logs every view request |
 | `hudstep 0\|1` | replay runs keep the HUD's movies in step (on by default) |
+| `redisplay 0\|1` | a load that changes the battle's display mask (stage hidden for a cinematic) applies the change as the game does (on by default) |
 | `kabreseek 0\|1` | a viewer seek that leaves a move-summoned character (KAB_CMN_C) stuck seeks again from before its part (on by default) |
 | `soundrollback 0\|1` | the game's own rollback of sounds (on by default; 0: replayed ticks play theirs again) |
 | `soundlog <count>`, `bonelog <count> [caller rva]`, `drawlog <count> \| ticks <from> <to>` | the next sound cues, bone updates and draws |
@@ -168,6 +177,9 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `emptystage` | the next jump's stage request is emptied |
 | `startprobe`, `outsidetest [ticks] [all]` | the start probe; the probe of state outside the snapshot |
 | `freeze 1\|0` | holds the battle on its frame |
+| `training menu\|page <n>\|screen <item>\|opts\|set <slot> <value>\|live <slot> <value>\|leave` | in Training: pauses the battle as Start does (the Polarity training menu opens), turns the menu's page, chooses a row that opens the game's menu item (training_game.h), logs the 22 live options, sets one and applies it (`live`: without writing the save), leaves for the main menu (the game writes the save then) |
+| `training ai [qwords]` | the CPU parts (docs/online-training.md) and their think timers; with `qwords`, each part's first words |
+| `training records [load <id> \| option <i> <v> \| entry <id> \| id <codes...>]` | the recorder's 15 slots and the live record options (docs/online-training.md); `load` plays character `id`'s saved recordings, `option` sets saved record option `i`, `entry` logs character `id`'s save entry, `id` logs the characters' unique ids |
 | `framemeter 0\|1`, `fmlog <ticks>` | the frame meter in any battle; each tick's classification |
 | `hitboxes 0\|1`, `boxlog <ticks>` | the box display in any battle; logs the boxes |
 | `battledata [dump]` | the loaded move data against the game's own; `dump` writes their hashes |

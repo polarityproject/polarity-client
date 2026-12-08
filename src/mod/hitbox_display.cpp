@@ -15,10 +15,12 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <mutex>
 #include <string>
 
@@ -32,6 +34,9 @@ constexpr size_t kCameraManager = 0x390, kPov = 0x370, kPovAspect = 0x28, kLocal
 constexpr size_t kBattleCameraRegionSize = 528, kBattleCameraRegionAt = 0x100, kBattleCameraPartVtableAt = 0x18;
 constexpr uint32_t kBattleCameraPartVtable = 0x2C4F4A0;
 constexpr size_t kBattleControllers[] = {0x198, 0x1C0};
+// Controller.Pawn, Actor.RootComponent, SceneComponent.RelativeLocation (their reflected offsets).
+constexpr size_t kControllerPawn = 0x308, kActorRoot = 0x168, kRootLocation = 0x128;
+constexpr float kUnit = 100.0f, kSameSpacing = 0.5f;
 constexpr size_t kBoxX = 0, kBoxY = 4, kBoxW = 12, kBoxH = 16;
 constexpr ULONGLONG kStaleMs = 250;
 constexpr ULONGLONG kPausedMs = 150;
@@ -43,11 +48,17 @@ std::atomic<int> g_log{0};
 
 std::mutex g_mutex;
 std::vector<WorldBox> g_boxes;
+// Where battle x = 0 on the floor is in the world (Unreal units). Stages put
+// the fight off the world's origin: CHN at x = 30, TRN at 0.
+float g_origin[3] = {};
 std::atomic<ULONGLONG> g_collectedAt{0};
 std::atomic<const uint8_t*> g_camera{nullptr};
 std::atomic<uintptr_t> g_cameraVtable{0};
 constexpr int kNoLayout = -1;
 int g_cameraLayout = kNoLayout;
+// Game thread: the battle's two player controllers, and whether the origin is known for this battle.
+const uint8_t* g_controllers[2] = {};
+bool g_originKnown = false;
 
 template <class T>
 T At(const uint8_t* p, size_t offset) {
@@ -68,14 +79,21 @@ const uint8_t* ManagerOf(const uint8_t* controller) {
     return ClassNamed(manager, "CameraManager") ? manager : nullptr;
 }
 
+// The camera manager of the controller with a local player; the battle's two
+// controllers (g_controllers) when the battle camera leads to them.
 const uint8_t* FindCameraManager(SfvGame& game) {
+    g_controllers[0] = g_controllers[1] = nullptr;
     if (!ue4::EnsureObjects(g_base)) return nullptr;
     for (const StateRegion& r : game.Regions()) {
         if (r.size != kBattleCameraRegionSize || !IsReadable(r.ptr - kBattleCameraRegionAt, 0x200)) continue;
         if (At<uintptr_t>(r.ptr - kBattleCameraPartVtableAt, 0) != g_base + kBattleCameraPartVtable) continue;
-        for (size_t at : kBattleControllers) {
-            if (const uint8_t* m = ManagerOf(At<const uint8_t*>(r.ptr - kBattleCameraRegionAt, at))) return m;
+        const uint8_t* manager = nullptr;
+        for (size_t i = 0; i < std::size(kBattleControllers); i++) {
+            const auto* controller = At<const uint8_t*>(r.ptr - kBattleCameraRegionAt, kBattleControllers[i]);
+            if (ClassNamed(controller, "Controller")) g_controllers[i] = controller;
+            if (!manager) manager = ManagerOf(controller);
         }
+        if (manager) return manager;
     }
     const uint8_t* found = nullptr;
     ue4::ForEachObject([&](const void* object) {
@@ -85,6 +103,38 @@ const uint8_t* FindCameraManager(SfvGame& game) {
     return found;
 }
 
+// A controller's pawn's location (its root component's), in Unreal units.
+bool PawnLocation(const uint8_t* controller, float out[3]) {
+    const auto* pawn = controller && IsReadable(controller + kControllerPawn, 8) ? At<const uint8_t*>(controller, kControllerPawn) : nullptr;
+    const auto* root = ClassNamed(pawn, "Pawn") && IsReadable(pawn + kActorRoot, 8) ? At<const uint8_t*>(pawn, kActorRoot) : nullptr;
+    if (!root || !IsReadable(root + kRootLocation, sizeof(float) * 3)) return false;
+    std::memcpy(out, root + kRootLocation, sizeof(float) * 3);
+    return true;
+}
+
+// The origin from the fighters' pawns: their middle less the fighters' middle.
+// A pawn follows its fighter a frame late while it moves, so only a frame where
+// both stand on the floor as far apart as the fighters counts.
+void LearnOrigin(const float fighters[2][2]) {
+    float a[3], b[3];
+    if (fighters[0][1] != 0 || fighters[1][1] != 0) return;
+    const bool pawns = PawnLocation(g_controllers[0], a) && PawnLocation(g_controllers[1], b);
+    if (!pawns || std::fabs(std::fabs(a[0] - b[0]) - std::fabs(fighters[0][0] - fighters[1][0]) * kUnit) > kSameSpacing) {
+        if (g_log > 0) {
+            Log("hitboxes: no origin yet: controllers %s / %s, pawns %s (%.1f %.1f)", g_controllers[0] ? ue4::Describe(g_controllers[0]).c_str() : "none",
+                g_controllers[1] ? ue4::Describe(g_controllers[1]).c_str() : "none", pawns ? "placed" : "missing", pawns ? a[0] : 0, pawns ? b[0] : 0);
+        }
+        return;
+    }
+    const float origin[3] = {(a[0] + b[0] - (fighters[0][0] + fighters[1][0]) * kUnit) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2};
+    {
+        std::lock_guard lock(g_mutex);
+        std::memcpy(g_origin, origin, sizeof(origin));
+    }
+    g_originKnown = true;
+    Log("hitboxes: the battle's origin at %.1f %.1f %.1f", origin[0], origin[1], origin[2]);
+}
+
 bool Wanted() {
     if (g_forced) return true;
     const ReplayView v = ReplayViewNow();
@@ -92,9 +142,11 @@ bool Wanted() {
     return HitboxesInTraining() && FlowCurrentScene() == "TrainingBattleState";
 }
 
-void Collect(SfvGame& game, std::vector<WorldBox>& boxes) {
+// The boxes, and the fighters' positions (`fighters` of them, at most 2).
+void Collect(SfvGame& game, std::vector<WorldBox>& boxes, float positions[2][2], int& fighters) {
     const bool logging = g_log > 0;
     std::string text;
+    fighters = 0;
     const uintptr_t entryVtable = g_base + kEntryVtable;
     for (const StateRegion& r : game.Regions()) {
         if (r.size != kRegionSize || !IsReadable(r.ptr - kPosition, kPosition)) continue;
@@ -108,6 +160,10 @@ void Collect(SfvGame& game, std::vector<WorldBox>& boxes) {
         const size_t xy = fighter ? kFighterXY : kEffectXY;
         if (!pos || !IsReadable(pos + xy, 8)) continue;
         const float px = At<float>(pos, xy), py = At<float>(pos, xy + 4);
+        if (fighter && fighters < 2) {
+            positions[fighters][0] = px;
+            positions[fighters++][1] = py;
+        }
         if (logging) {
             char b[64];
             std::snprintf(b, sizeof(b), " | %s %.2f,%.2f:", fighter ? "F" : "E", px, py);
@@ -179,16 +235,27 @@ void HitboxesSetForced(bool on) {
 void HitboxesCollect(SfvGame& game) {
     if (!g_base) g_base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     if (!Wanted()) return;
-    if (!ReplayViewNow().active && GetTickCount64() - game.LastTickMs() > kPausedMs) return;
+    if (!ReplayViewNow().active && (GetTickCount64() - game.LastTickMs() > kPausedMs || game.PausedByPlayer())) {
+        g_collectedAt = 0;
+        return;
+    }
     if (game.LayoutVersion() != g_cameraLayout) {
         g_cameraLayout = game.LayoutVersion();
         const uint8_t* manager = FindCameraManager(game);
         g_cameraVtable = manager ? At<uintptr_t>(manager, 0) : 0;
         g_camera = manager;
+        g_originKnown = false;
+        {
+            std::lock_guard lock(g_mutex);
+            std::fill(std::begin(g_origin), std::end(g_origin), 0.0f);
+        }
         Log("hitboxes: %s, camera %s", FlowCurrentScene().c_str(), manager ? ue4::Describe(manager).c_str() : "not found");
     }
     std::vector<WorldBox> boxes;
-    Collect(game, boxes);
+    float positions[2][2];
+    int fighters = 0;
+    Collect(game, boxes, positions, fighters);
+    if (!g_originKnown && fighters == 2) LearnOrigin(positions);
     {
         std::lock_guard lock(g_mutex);
         g_boxes = std::move(boxes);
@@ -216,6 +283,11 @@ void HitboxesDraw(ImDrawList* d, float width, float height) {
     float aspect = At<float>(manager, kPov + kPovAspect);
     if (!(aspect > 1.2f && aspect < 2.5f)) aspect = 16.0f / 9.0f;
     const std::vector<WorldBox> boxes = HitboxesSnapshot();
+    float origin[3];
+    {
+        std::lock_guard lock(g_mutex);
+        std::memcpy(origin, g_origin, sizeof(origin));
+    }
     if (boxes.empty() || !(pov[6] > 1 && pov[6] < 170)) return;
     float vx = 0, vy = 0, vw = width, vh = height;
     if (width / height > aspect) {
@@ -232,7 +304,7 @@ void HitboxesDraw(ImDrawList* d, float width, float height) {
     const float scale = vw * 0.5f / std::tan(pov[6] * 0.5f * kRad);
     bool ok = true;
     auto project = [&](float bx, float by) {
-        const float p[3] = {bx * 100.0f - pov[0], -pov[1], by * 100.0f - pov[2]};
+        const float p[3] = {origin[0] + bx * kUnit - pov[0], origin[1] - pov[1], origin[2] + by * kUnit - pov[2]};
         const float depth = p[0] * f[0] + p[1] * f[1] + p[2] * f[2];
         if (depth < 1.0f) {
             ok = false;

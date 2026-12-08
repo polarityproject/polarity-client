@@ -35,10 +35,18 @@ void FlowPumpGameThread();
 std::string FlowPumpStats(); // diagnostics: how often each source ran it
 void FlowRunOnGameThreadAfter(int frames, std::function<void()> task);
 
-// Switches the scene flow straight to the Versus battle scene
-// (ChangeSceneState(VersusBattleState)), skipping stage and character select.
-// The battle uses the battle settings as they are (and a pending match setup).
-void FlowJumpToBattle();
+enum class BattleKind { Versus,
+                        Training };
+// Switches the scene flow straight to the battle scene
+// (ChangeSceneState(VersusBattleState), or TrainingBattleState), skipping
+// stage and character select. The battle uses the battle settings as they
+// are (and a pending match setup).
+void FlowJumpToBattle(BattleKind kind = BattleKind::Versus);
+// Training on `setup`'s picks and stage (kKeepStage: the prepared one),
+// skipping the select screens: the picks go in as P1 sees them (core/look.h)
+// at their final versions, the characters preload, then the jump. Training
+// keeps its own rules and controllers. `why` names the caller in the log.
+void FlowStartTraining(MatchSetup setup, const char* why);
 // Calls off the jump under way, whichever step it waits in (a preload, a
 // scene settling, its stage loading): its battle never comes. A jump that
 // already switched to the battle scene goes on.
@@ -52,6 +60,8 @@ void FlowChangeScene(const std::string& stateClassName, const std::string& param
 // The scene state class the game last switched to ("MainMenuState",
 // "VersusBattleState"); empty before the first switch.
 std::string FlowCurrentScene();
+// The game's scene manager (GameScene_0), which holds the scene state.
+void* FlowSceneManager();
 // How many jumps switched to the battle scene so far: the screen goes black
 // for the battle's loading right after (the menus fade out just before).
 uint64_t FlowBattleSceneSwitches();
@@ -108,6 +118,9 @@ std::string FlowCharaVersionsText();
 // this player's own choice: each side sets its own. The override (testing,
 // -1 off) answers for every character.
 int FlowVoiceLanguageFor(const std::string& code);
+// Game thread: the character's unique id (the game's own numbering, which the
+// save's per-character data uses), -1 when the game does not know the code.
+int FlowCharaUniqueId(const std::string& code);
 void FlowSetVoiceLanguageOverride(int language);
 // Diagnostics: logs every character's versions.
 void FlowLogCharaVersions();
@@ -311,6 +324,8 @@ uint8_t* FlowRoundDirector();
 // on each game's own pad input: the win screens read it there. The
 // presses are counted in the round flow state, so a rollback restores them.
 uint32_t FlowPresentationStart(uint32_t p1, uint32_t p2);
+// A new battle's warm-up: a skip left from the last battle presses nothing.
+void FlowForgetPresentationStart();
 // The match is over (after its last KO, from the round flow state): the win
 // screens that follow take their input from each game's own pads.
 bool FlowMatchDecided();
@@ -323,6 +338,8 @@ bool FlowResultsHeld();
 constexpr size_t kRoundFlowStateSize = 176;
 // A new battle starts in its intro.
 void FlowResetRoundFlow();
+// Research (`loader`): the scene, its battle loader, the loader's type and phase.
+void FlowLogBattleLoader();
 // Diagnostics: logs the world context's pending map change fields.
 void FlowLogWorldContext();
 // The scene state changes seen so far, oldest first.

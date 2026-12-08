@@ -10,6 +10,10 @@
 #include "mod/battle_setup.h"
 #include "mod/camera_rollback.h"
 #include "mod/hud_step.h"
+#include "mod/training_ai.h"
+#include "mod/training_records.h"
+#include "mod/training_game.h"
+#include "mod/training_menu.h"
 #include "mod/kab_actors.h"
 #include "mod/watch.h"
 #include "mod/log.h"
@@ -17,6 +21,8 @@
 #include "mod/netplay_driver.h"
 #include "mod/outside_probe.h"
 #include "mod/replay_driver.h"
+
+#include <cstdlib>
 
 namespace sfv::mod {
 
@@ -50,6 +56,12 @@ void HudstepCommand(const std::string&, std::stringstream& ss) {
     const HudStepMode mode = on == 2 ? HudStepMode::AnnounceOnly : on ? HudStepMode::AnnounceAndCockpit
                                                                       : HudStepMode::Off;
     FlowRunOnGameThread([mode] { HudStepSet(mode); });
+}
+
+void RedisplayCommand(const std::string&, std::stringstream& ss) {
+    int on = 1;
+    ss >> on;
+    FlowRunOnGameThread([on] { GameSetReapplyDisplay(on != 0); });
 }
 
 void KabreseekCommand(const std::string&, std::stringstream& ss) {
@@ -133,6 +145,69 @@ void FreezeCommand(const std::string&, std::stringstream& ss) {
     int on = 1;
     ss >> on;
     BattleSetFreeze(on != 0);
+}
+
+void TrainingCommand(const std::string&, std::stringstream& ss) {
+    std::string what;
+    ss >> what;
+    if (what == "menu") TrainingMenuAsk();
+    else if (what == "page") {
+        int page = 0;
+        ss >> page;
+        TrainingMenuPage(page);
+    } else if (what == "ai") {
+        int qwords = 0;
+        ss >> qwords;
+        FlowRunOnGameThread([qwords] { TrainingAiLog(qwords); });
+    } else if (what == "records") {
+        std::string sub;
+        int a = -1, b = 0;
+        ss >> sub;
+        if (sub == "id") {
+            std::vector<std::string> codes;
+            for (std::string code; ss >> code;) codes.push_back(code);
+            FlowRunOnGameThread([codes] {
+                for (const std::string& code : codes) Log("training records: %s is character %d", code.c_str(), FlowCharaUniqueId(code));
+            });
+            return;
+        }
+        ss >> a >> b;
+        FlowRunOnGameThread([sub, a, b] {
+            if (sub == "load") TrainingRecordsLoadSaved(a);
+            if (sub == "option") TrainingRecordsSetSavedOption(a, b);
+            if (sub == "entry") TrainingRecordsLogEntry(a);
+            TrainingRecordsLog();
+        });
+    } else if (what == "screen") {
+        int item = -1;
+        ss >> item;
+        TrainingMenuScreenForTest(item);
+    } else if (what == "opts") {
+        FlowRunOnGameThread([] {
+            TrainingOptions o{};
+            if (!TrainingReadOptions(&o)) {
+                Log("training: no live options");
+                return;
+            }
+            std::string text;
+            for (int v : o) text += std::to_string(v) + " ";
+            Log("training: options %s", text.c_str());
+        });
+    } else if (what == "leave") {
+        FlowRunOnGameThread([] { Log("training: leave %s", TrainingSendEvent(TrainingEvent::Exit) ? "sent" : "not in Training"); });
+    } else if (what == "set" || what == "live") {
+        int slot = -1, value = 0;
+        ss >> slot >> value;
+        if (slot < 0 || slot >= kTrainingOptionCount) return;
+        const bool keepSave = what == "live";
+        FlowRunOnGameThread([slot, value, keepSave] {
+            TrainingOptions o{};
+            if (!TrainingReadOptions(&o)) return;
+            o[slot] = value;
+            if (keepSave) Log("training: live option %d set to %d%s", slot, value, TrainingSetLive(o) ? "" : " (no live options)");
+            else TrainingWriteOptions(o);
+        });
+    }
 }
 
 void FramemeterCommand(const std::string&, std::stringstream& ss) {
@@ -362,9 +437,15 @@ void RoundinfoCommand(const std::string&, std::stringstream&) {
 }
 
 void RegionsCommand(const std::string&, std::stringstream& ss) {
-    size_t size = 0;
-    ss >> size;
-    BattleLogRegionsOfSize(size);
+    std::string first;
+    ss >> first;
+    if (first == "at") {
+        uintptr_t address = 0;
+        ss >> std::hex >> address;
+        FlowRunOnGameThread([address] { BattleLogRegionAt(address); });
+        return;
+    }
+    BattleLogRegionsOfSize(static_cast<size_t>(std::strtoull(first.c_str(), nullptr, 10)));
 }
 
 void PhasesCommand(const std::string&, std::stringstream&) {
@@ -424,6 +505,7 @@ constexpr Command kCommands[] = {
     {"camlog", CamrollbackCommand},
     {"hudstep", HudstepCommand},
     {"kabreseek", KabreseekCommand},
+    {"redisplay", RedisplayCommand},
     {"camtrace", CamtraceCommand},
     {"cinelog", CinelogCommand},
     {"actorlog", ActorlogCommand},
@@ -435,6 +517,7 @@ constexpr Command kCommands[] = {
     {"winsize", WinsizeCommand},
     {"ftrace", FtraceCommand},
     {"freeze", FreezeCommand},
+    {"training", TrainingCommand},
     {"framemeter", FramemeterCommand},
     {"battledata", BattledataCommand},
     {"fmlog", FmlogCommand},

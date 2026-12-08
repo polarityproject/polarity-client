@@ -106,6 +106,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     const bool canCancel = handoffTable >= 0 && !g_handoff.jumping && g_handoff.played == 0;
     const uint32_t callNumber = callTable >= 0 ? v.tableViews[callTable].s.call : 0;
     if (callTable != g.cardTable || callNumber != g.cardCall) {
+        // A new card takes the input from the chat; a table calling again keeps it.
+        if (callTable >= 0 && callTable != g.cardTable) g.typing = false;
         if (callTable != g.cardTable) g.cardDelay = g_suggestedDelay;
         if (callTable >= 0) UiSoundPlay(UiSound::YourTurn);
         g.cardTick = -1;
@@ -119,7 +121,6 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         g.cardMouseRow = -1;
         g.oppVs = g.oppVt = 0;
         g.oppChangedAt = -10;
-        if (callTable >= 0) g.typing = false;
     }
 
     const TableView* focused = g.table < static_cast<int>(v.tableViews.size()) ? &v.tableViews[g.table] : nullptr;
@@ -137,10 +138,32 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
 
     if (g.typing && takeInput) ui::g_textEntry = true;
     bool send = false;
-    if (g.cardTable >= 0) {
+    // Typing into the chat: the characters typed, Enter sends, Escape or B stops.
+    auto typeChat = [&] {
+        for (ImWchar c : ImGui::GetIO().InputQueueCharacters) {
+            if (c < 32 || c == 127) continue;
+            char utf8[5] = {};
+            ImTextCharToUtf8(utf8, c);
+            if (keeper::Utf8Length(g.text) < keeper::kChatMaxChars) g.text += utf8, g.textChangedAt = ImGui::GetTime();
+        }
+        if (Pressed({ImGuiKey_Backspace}) && !g.text.empty()) {
+            size_t n = g.text.size() - 1;
+            while (n > 0 && (static_cast<unsigned char>(g.text[n]) & 0xC0) == 0x80) n--;
+            g.text.erase(n);
+            g.textChangedAt = ImGui::GetTime();
+        }
+        if (Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false)) send = true;
+        if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) g.typing = false;
+    };
+    if (g.cardTable >= 0 && g.typing) {
+        typeChat();
+    } else if (g.cardTable >= 0) {
+        // Back + Y or Enter: the chat beside the card, ready or not.
+        const bool backY = g_inputOn && ImGui::IsKeyDown(ImGuiKey_GamepadBack) && Pressed({ImGuiKey_GamepadFaceUp}, false);
+        if (!g.charaList && (backY || Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false))) g.typing = true;
         // While the Character list is open, CharaList (drawn with the card)
         // takes the input.
-        if (!g.charaList && !g.cardReady) {
+        else if (!g.charaList && !g.cardReady) {
             if (!CardRowUsable(g.cardRow)) g.cardRow = kCardDelay;
             if (Up()) {
                 for (int r = g.cardRow - 1; r >= 0; r--) {
@@ -164,6 +187,8 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             // Character is a list, not steps: A opens it.
             if (dir && g.cardRow == kCardDelay) {
                 g.cardDelay = std::clamp(g.cardDelay + dir, 0, kMaxCardDelay);
+            } else if (dir && (g.cardRow == kCardCostume || g.cardRow == kCardColor)) {
+                (g.cardRow == kCardCostume ? in->costumeStep : in->colorStep) = dir;
             } else if (dir && g.cardRow != kCardChara) {
                 const bool trigger = g.cardRow == kCardVTrigger;
                 int& value = trigger ? g.cardVt : g.cardVs;
@@ -207,20 +232,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             g.modal = Modal::None;
         } else if (Back()) g.modal = Modal::None;
     } else if (g.typing) {
-        for (ImWchar c : ImGui::GetIO().InputQueueCharacters) {
-            if (c < 32 || c == 127) continue;
-            char utf8[5] = {};
-            ImTextCharToUtf8(utf8, c);
-            if (keeper::Utf8Length(g.text) < keeper::kChatMaxChars) g.text += utf8, g.textChangedAt = ImGui::GetTime();
-        }
-        if (Pressed({ImGuiKey_Backspace}) && !g.text.empty()) {
-            size_t n = g.text.size() - 1;
-            while (n > 0 && (static_cast<unsigned char>(g.text[n]) & 0xC0) == 0x80) n--;
-            g.text.erase(n);
-            g.textChangedAt = ImGui::GetTime();
-        }
-        if (Pressed({ImGuiKey_Enter, ImGuiKey_KeypadEnter}, false)) send = true;
-        if (Pressed({ImGuiKey_Escape, ImGuiKey_GamepadFaceRight}, false)) g.typing = false;
+        typeChat();
     } else {
         static bool backHeld = false, usedY = false;
         const bool back = g_inputOn && ImGui::IsKeyDown(ImGuiKey_GamepadBack);
@@ -342,7 +354,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
     Players(d, f, v);
     bool clickedBox = false, clickedSend = false;
     Chat(d, f, v, &clickedBox, &clickedSend);
-    if (g.modal == Modal::None && g.cardTable < 0) {
+    if (g.modal == Modal::None && !g.charaList && handoffTable < 0) {
         if (clickedBox) g.typing = true;
         if (clickedSend && g.typing) send = true;
     }
@@ -363,7 +375,9 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         if (s.seat[0] == v.self || s.seat[1] == v.self || (s.phase == TablePhase::After && (s.lastWinner == v.self || s.lastLoser == v.self))) myTable = t;
     }
     const keeper::TableState* ms = myTable >= 0 ? &v.tableViews[myTable].s : nullptr;
-    if (g.cardTable >= 0) {
+    if (g.cardTable >= 0 && g.typing) {
+        text = TR(Str::room_bar_typing);
+    } else if (g.cardTable >= 0) {
         prompts = g.cardReady ? std::vector<std::pair<const char*, std::string>>{}
                               : std::vector<std::pair<const char*, std::string>>{{"button_a", TR(g.cardRow == kCardChara ? Str::room_card_change_character : Str::common_prompt_ready)},
                                                                                  {"button_b", TR(Str::room_bar_leave_queue)}};

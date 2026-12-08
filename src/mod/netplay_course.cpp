@@ -2,6 +2,8 @@
 
 #include "core/text.h"
 
+#include <utility>
+
 namespace sfv::mod::netplay {
 
 bool NetplayDriver::AgainOn() const {
@@ -116,6 +118,7 @@ void NetplayDriver::Transitions() {
             }
             SetState(State::Lobby);
             if (host_ && ticket_.after == AfterMatch::Set) SetStageLocked(false);
+            if (std::exchange(trainingSelect_, false) && host_) SetStageLocked(true);
             if (game_.BattleRunning()) {
                 FlowSetHoldResults(true);
                 holdOverResults_ = true;

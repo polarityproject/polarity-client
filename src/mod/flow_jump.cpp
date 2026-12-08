@@ -1,5 +1,7 @@
 #include "mod/flow_internal.h"
 
+#include "core/look.h"
+
 namespace sfv::mod {
 
 using namespace flow;
@@ -64,6 +66,22 @@ std::atomic<int> g_jumpRetries{0};
 
 constexpr int kJumpRetries = 5;
 
+// A battle kind's scenes and loader: the battle scene, the setup scene a
+// jump falls back to (with its init message, if any), the loader type.
+struct KindScenes {
+    const char* battle;
+    const char* setup;
+    const char* setupMessage;
+    int loaderType;
+};
+
+constexpr KindScenes kVersusScenes{"VersusBattleState", "VersusBattleSetupState", "Default__VersusMenuInitMessage", kVersusLoaderType};
+constexpr KindScenes kTrainingScenes{"TrainingBattleState", "TrainingBattleSetupState", nullptr, kTrainingLoaderType};
+
+std::atomic<BattleKind> g_jumpKind{BattleKind::Versus};
+
+const KindScenes& JumpScenes() { return g_jumpKind == BattleKind::Training ? kTrainingScenes : kVersusScenes; }
+
 } // namespace
 
 void FlowCancelBattleJump() {
@@ -85,16 +103,24 @@ void FlowReturnToMainMenu(int delayFrames) {
 
 std::string FlowCurrentScene() { return LastScene(); }
 
+void* FlowSceneManager() {
+    void* manager = g_manager;
+    if (!manager) g_manager = manager = ue4::FindObject("GameScene_0", "GameScene");
+    return manager;
+}
+
 uint64_t FlowBattleSceneSwitches() { return g_battleSwitches; }
 
-void FlowJumpToBattle() {
+void FlowJumpToBattle(BattleKind kind) {
+    g_jumpKind = kind;
+    g_jumpLoaderType = kind == BattleKind::Training ? kTrainingLoaderType : kVersusLoaderType;
     if (!BattleSetupHasPending()) {
         MatchSetup setup;
         setup.players[0].character = PackCode("RYU");
         setup.players[1].character = PackCode("KEN");
         setup.stage = kKeepStage;
         BattleSetupSetPending(setup);
-        Log("flow: jump to battle without a match setup: Ryu against Ken in local Versus");
+        Log("flow: jump to battle without a match setup: Ryu against Ken");
     }
     const int generation = ++g_jumpGeneration;
     g_jumpRequestedAt = g_pumps.load();
@@ -104,12 +130,25 @@ void FlowJumpToBattle() {
         std::thread([] {
             ThreadGuard running;
             for (int i = 0; i < 300 && !ue4::Ready() && !Stopping(); i++) Sleep(100);
-            if (ue4::Ready()) FlowJumpToBattle();
+            if (ue4::Ready()) FlowJumpToBattle(g_jumpKind);
             else Log("flow: no name table; cannot jump");
         }).detach();
         return;
     }
     FlowRunOnGameThread([generation] { JumpOnGameThread(generation, 0); });
+}
+
+void FlowStartTraining(MatchSetup setup, const char* why) {
+    std::vector<PreloadPick> picks;
+    for (PlayerSetup& p : setup.players) {
+        p.version = static_cast<int16_t>(FlowFinalCharaVersion(UnpackCode(p.character)));
+        picks.push_back({UnpackCode(p.character), static_cast<int>(p.costume), p.version});
+    }
+    const MatchSetup shown = ShownSetup(setup, 0, BattleSetupLookRules());
+    BattleSetupSetPending(shown, true);
+    FlowSetPendingStage(setup.stage == kKeepStage ? "" : FlowStageCode(setup.stage));
+    Log("flow: Training (%s): %s", why, BattleSetupDescribe(shown).c_str());
+    FlowPreloadCharacters(std::move(picks), [] { FlowJumpToBattle(BattleKind::Training); }, why);
 }
 
 namespace {
@@ -164,7 +203,24 @@ uint8_t* StageRequest(uint8_t* loader) {
     return holder ? (*reinterpret_cast<GetFn* const*>(holder))[kHolderGetRequestSlot](holder) : nullptr;
 }
 
+// The loader's kind (kVersusLoaderType for Versus): its stage holder's
+// second virtual, as the loader factory (kEnsureLoader) reads it. -1 if none.
+int LoaderType(uint8_t* loader) {
+    auto* holder = loader ? *reinterpret_cast<uint8_t* const*>(loader + kLoaderStageHolderOff) : nullptr;
+    if (!holder || !IsReadable(holder, 8)) return -1;
+    using TypeFn = int (*)(void*);
+    return (*reinterpret_cast<TypeFn* const*>(holder))[1](holder);
+}
+
 } // namespace
+
+void FlowLogBattleLoader() {
+    FlowRunOnGameThread([] {
+        uint8_t* loader = BattleLoader();
+        Log("flow: scene %s, battle loader %p, type %d, phase %d", LastScene().c_str(), static_cast<void*>(loader),
+            LoaderType(loader), loader ? *reinterpret_cast<int32_t*>(loader + kLoaderPhase) : -1);
+    });
+}
 
 void JumpOnGameThread(int generation, int setupFrames) {
     if (generation != g_jumpGeneration) {
@@ -172,7 +228,8 @@ void JumpOnGameThread(int generation, int setupFrames) {
         return;
     }
     {
-        void* stateClass = CachedObject("VersusBattleState", "Class");
+        const KindScenes& kind = JumpScenes();
+        void* stateClass = CachedObject(kind.battle, "Class");
         void* manager = g_manager;
         if (!manager) g_manager = manager = ue4::FindObject("GameScene_0", "GameScene");
         if (!setupFrames) {
@@ -192,25 +249,26 @@ void JumpOnGameThread(int generation, int setupFrames) {
             return;
         }
         const std::string scene = LastScene();
-        const bool inVersus = scene == "VersusBattleState" || scene == "VersusBattleSetupState";
-        uint8_t* loader = setupFrames || inVersus ? BattleLoader() : nullptr;
+        const bool inKind = scene == kind.battle || scene == kind.setup;
+        uint8_t* loader = setupFrames || inKind ? BattleLoader() : nullptr;
         static int loaderSeenAt = -1;
         if (!setupFrames) loaderSeenAt = -1;
         if (setupFrames && loader && loaderSeenAt < 0) loaderSeenAt = setupFrames;
         const bool setupReady = loader && (!setupFrames || setupFrames - loaderSeenAt >= kSetupSettleFrames);
         if (!setupFrames && !loader) {
             if (uint8_t* flow = BattleFlow()) {
-                reinterpret_cast<void (*)(void*, int)>(g_base + kEnsureLoader)(flow, kVersusLoaderType);
+                reinterpret_cast<void (*)(void*, int)>(g_base + kEnsureLoader)(flow, kind.loaderType);
                 loader = BattleLoader();
-                Log("flow: jump to battle: Versus battle loader made here (%p), no setup scene", static_cast<void*>(loader));
+                Log("flow: jump to battle: %s loader made here (%p, type %d), no setup scene", kind.battle, static_cast<void*>(loader),
+                    LoaderType(loader));
             }
         }
         if (!setupFrames && !loader) {
-            void* setupClass = CachedObject("VersusBattleSetupState", "Class");
-            void* message = CachedObject("Default__VersusMenuInitMessage", "VersusMenuInitMessage");
+            void* setupClass = CachedObject(kind.setup, "Class");
+            void* message = kind.setupMessage ? CachedObject(kind.setupMessage, std::string(kind.setupMessage).substr(9)) : nullptr;
             Log("flow: jump to battle: no battle loader here; switching to %s first", ue4::Describe(setupClass).c_str());
-            if (!setupClass || !message) return;
-            RememberScene("VersusBattleSetupState");
+            if (!setupClass || (kind.setupMessage && !message)) return;
+            RememberScene(kind.setup);
             g_origChange(manager, setupClass, message);
             FlowRunOnGameThreadAfter(1, [generation] { JumpOnGameThread(generation, 1); });
             return;
@@ -322,8 +380,9 @@ void WaitForStageThenSwitch(void* manager, void* stateClass, uint8_t* loader, in
     }
     Log("flow: stage %s after %d frames; switching to the battle", loaded ? "loaded" : "NOT loaded", frames);
     const std::string from = LastScene();
-    g_loaderAfterReset = from != "VersusBattleState" && from != "VersusBattleSetupState";
-    RememberScene("VersusBattleState");
+    const KindScenes& kind = JumpScenes();
+    g_loaderAfterReset = from != kind.battle && from != kind.setup;
+    RememberScene(kind.battle);
     g_origChange(manager, stateClass, nullptr);
     g_battleSwitches++;
     StartLoaderWhenReady(0, nullptr, 0);

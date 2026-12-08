@@ -12,6 +12,8 @@ fight.leave.stay	Stay
 fight.vote.rematch	Rematch
 fight.vote.character_select	Character select
 fight.vote.leave	Leave
+fight.vote.save_replay	Save Replay
+fight.vote.replay_saved	Replay Saved
 fight.vote.p1	P1
 fight.vote.p2	P2
 fight.vote.p1_you	P1 · YOU
@@ -107,6 +109,9 @@ settings.delay.tradeoff	Lower feels sharper but rolls back more. You can still c
 settings.server.label	Server
 settings.server.line	Custom Rooms and Direct Match use this server.
 settings.server.others	Other servers appear here once you've used them.
+settings.autosave.label	Auto-save replays
+settings.autosave.line	Saves every online match to the Battle Log.
+settings.autosave.off	When it's off, Save Replay after a match keeps that one.
 settings.hitboxes.label	Hitboxes
 settings.hitboxes.line	Shows hurtboxes, hitboxes, throw and proximity boxes in Training mode.
 settings.meter.label	Frame meter
@@ -173,6 +178,8 @@ hub.tile.log	BATTLE LOG
 hub.tile.log_text	Your online matches, to watch again.
 hub.tile.my	MY CHARACTER
 hub.tile.my_text	The character, loadout and stage you play in Custom Rooms.
+hub.tile.training	QUICK TRAINING
+hub.tile.training_text	Training with My Character's loadout and stage, against Ryu.
 hub.tile.discord	DISCORD
 hub.tile.discord_info	Polarity's Discord server
 hub.tile.discord_text	News, help and players to play with.
@@ -182,6 +189,7 @@ hub.discord.text	This opens Polarity's Discord server in your web browser.
 hub.discord.open	Open
 hub.loading.title	Loading your character
 hub.loading.text	Getting %s ready for your matches.
+hub.training_load.title	Loading Training
 hub.prompt.settings	Polarity settings
 hub.problem.kicker	CUSTOM ROOMS
 hub.problem.connecting	Connecting...
@@ -246,6 +254,7 @@ rooms.notice.cannot_join	Cannot join: %s
 rooms.notice.other_version	That room is on Polarity %s. You have %s.
 rooms.notice.no_answer	The rooms server didn't respond. Try again.
 rooms.notice.unavailable	Custom Rooms are unavailable right now
+rooms.notice.wired_only	That room is for wired connections only. Yours is Wi-Fi.
 rooms.row.full	Full
 rooms.row.open_seat	%d open seat
 rooms.row.open_seats	%d open seats
@@ -258,6 +267,7 @@ rooms.rules.customized	Customized
 rooms.rules.customized_tables	Customized (%s)
 rooms.panel.full	FULL · %d OF %d
 rooms.panel.public	PUBLIC ROOM
+rooms.panel.public_wired	PUBLIC ROOM · WIRED ONLY
 rooms.panel.players_tables	 · %d / %d players · %s
 rooms.panel.tables	TABLES
 rooms.panel.table	TABLE %d
@@ -272,11 +282,14 @@ rooms.create.row_title	Title
 rooms.create.row_chara1	Character 1
 rooms.create.row_chara2	Character 2
 rooms.create.row_visibility	Visibility
+rooms.create.row_connection	Connection
 rooms.create.row_tables	Tables
 rooms.create.row_rules	Table rules
 rooms.create.no_title	No title
 rooms.create.public	Public
 rooms.create.private	Private
+rooms.create.anyone	Anyone
+rooms.create.wired	Wired only
 rooms.create.public_text	Listed for anyone to join. Friends can also use the code.
 rooms.create.private_text	Not listed. Only people with the code can join.
 rooms.create.up_to	Up to %d players. Table rules can change in the room too.
@@ -285,6 +298,9 @@ rooms.code.title	Join with a code
 rooms.code.full_lead	ROOM FULL
 rooms.code.version_lead	OTHER VERSION
 rooms.code.none_lead	NO SUCH ROOM
+rooms.code.wired_lead	WIRED ONLY
+rooms.code.wired_that	That room is wired only
+rooms.code.wired_code	%s is wired only
 rooms.code.full_that	That room has %d players
 rooms.code.full_code	%s has %d players
 rooms.code.version_that	That room is on another version
@@ -329,11 +345,14 @@ rooms.bar.unavailable	Custom Rooms are unavailable right now. Try again later.
 rooms.bar.removed	REMOVED
 rooms.bar.not_joined	NOT JOINED
 rooms.bar.not_made	NOT MADE
+rooms.bar.wired_only	WIRED ONLY
 rooms.bar.no_public	NO PUBLIC ROOMS
 rooms.bar.no_public_text	Create one, or join with a code.
 rooms.bar.title_help	Titles come from the game's Battle Lounge comments.
 rooms.bar.chara1_help	The character you play.
 rooms.bar.chara2_help	The character you want to face.
+rooms.bar.connection_help	Wired only keeps players on Wi-Fi out.
+rooms.bar.connection_not_wired	Wired only needs your own connection to be wired.
 rooms.bar.tables_help	With 8 tables, all 16 players can play at once.
 rooms.bar.rules_help	First to, rounds, timer and rotation, for each table.
 rooms.bar.customize	Customize Tables
@@ -440,11 +459,13 @@ rules.desc.round_robin	round robin
 rules.desc.seconds	%d seconds
 rules.desc.one_round	one round
 rules.desc.best_of	best of %d
+rules.desc.training	Training: no sets, P1 starts with the menu
 rules.row.first_to	First to
 rules.row.rounds	Rounds per game
 rules.row.timer	Round timer
 rules.row.rotation	Rotation
 rules.row.stays	Stays up to
+rules.row.mode	Mode
 rules.value.game	%d game
 rules.value.games	%d games
 rules.value.one_round	One round
@@ -455,6 +476,8 @@ rules.value.loser_stays	Loser stays
 rules.value.round_robin	Round robin
 rules.value.sets_in_row	%d sets in a row
 rules.value.no_limit	No limit
+rules.value.versus	Versus
+rules.value.training	Training
 rules.modal.title	Table rules
 rules.modal.table	Table %d
 rules.modal.owner	OWNER
@@ -503,6 +526,7 @@ room.handoff.vs	vs
 room.table.sit_p1	Sit here as P1
 room.table.sit_p2	Sit here as P2
 room.table.title	TABLE %d
+room.table.training_mark	TRAINING
 room.table.in_queue	%d in queue
 room.table.your_turn	Your turn
 room.table.connecting	Connecting
@@ -834,6 +858,8 @@ net.end.set_won	P%d won the set %d - %d
 net.end.no_battle	could not start the battle (see the log)
 net.end.differ	battles differ: %s
 net.end.differ_start	battles differ: starting state
+net.training_off	Training tables are off in this version
+net.end.records	the Training recordings did not arrive
 net.end.could_not_start	could not start
 net.end.no_server	cannot reach the server %s (a firewall, antivirus or this network may block its port: allow StreetFighterV.exe, or try another network)
 net.end.no_room_answer	no answer from the room
@@ -904,3 +930,106 @@ strip.watching	watching  frame %d  %d in hand
 strip.playing	%s  ping %u ms  ahead %.1f  rollbacks %u (max %u)  delay %d
 strip.desync	%s  DESYNC at %d
 stripe.benchmark_title	Benchmark
+# The training menu (training_menu.cpp) and its Settings row (overlay_hub.cpp).
+training.kicker	TRAINING
+training.page.basic	Basic
+training.page.dummy	Dummy
+training.page.gauges	Gauges
+training.row.restart	Restart Battle
+training.row.version	Version Select
+training.row.chara_select	Character / Stage Select
+training.row.start_position	Start Position
+training.row.side	Side Setting
+training.row.attack_data	Attack Data
+training.row.frame_color	Frame Advantage in Color
+training.row.key_display	Key Display
+training.row.command_list	Command List
+training.row.controller	Controller Setting
+training.row.shortcuts	Shortcut Settings
+training.row.save_status	Save Status
+training.row.replay_status	Replay Saved Status
+training.row.defaults	Restore Defaults
+training.row.main_menu	Go to Main Menu
+training.row.custom_room	Go to Custom Room
+training.row.leave_session	Leave the Session
+training.row.swap	Swap Players
+training.row.characters	Character Select
+training.row.status	Status
+training.row.state	State
+training.row.guard	Guard
+training.row.guard_switch	Switch Guard Direction
+training.row.recovery	Recovery
+training.row.counter	Counter
+training.row.stun	Stun
+training.row.record_wakeup	Record Wake-Up Actions
+training.row.record_guard	Record Guard Recovery Actions
+training.row.set_wakeup	Set Wake-Up Actions
+training.row.set_guard	Set Guard Recovery Actions
+training.row.cpu_level	CPU Difficulty
+training.row.recording	Action Recording Settings
+training.row.playback	Action Playback Settings
+training.row.playback_info	Display Recording Playback Info
+training.row.health_1p	1P Health Gauge
+training.row.critical_1p	1P Critical Gauge
+training.row.vgauge_1p	1P V-Gauge
+training.row.vtimer_1p	1P V-Timer
+training.row.health_2p	2P Health Gauge
+training.row.critical_2p	2P Critical Gauge
+training.row.vgauge_2p	2P V-Gauge
+training.row.vtimer_2p	2P V-Timer
+training.value.left_corner	Left Corner
+training.value.center	Center
+training.value.right_corner	Right Corner
+training.value.left_side	Left Side
+training.value.right_side	Right Side
+training.value.dummy	Dummy
+training.value.cpu	CPU
+training.value.player	Player Controlled
+training.value.playback	Playback Recording
+training.value.stand	Stand
+training.value.crouch	Crouch
+training.value.jump	Jump
+training.value.no_guard	No Guard
+training.value.first_attack	First Attack Only
+training.value.after_first	After First Attack
+training.value.guard_all	Guard All
+training.value.random	Random
+training.value.apply	Apply
+training.value.cancel	Cancel
+training.value.no_recovery	No Recovery
+training.value.normal_recovery	Normal Recovery
+training.value.back_recovery	Back Recovery
+training.value.normal	Normal
+training.value.no_stun	No Stun
+training.value.stun_next	Stuns on Next Attack
+training.value.infinite	Infinite
+training.value.auto	Auto Recover
+training.value.auto_50	Auto Recover (Start at 50%%)
+training.value.auto_25	Auto Recover (Start at 25%%)
+training.value.normal_50	Normal (Start at 50%%)
+training.value.normal_25	Normal (Start at 25%%)
+training.value.max_start	Maximum Start
+training.value.min_start	Minimum Start
+training.value.stocks_2	Start with 2 Stocks
+training.value.stocks_1	Start with 1 Stock
+training.value.level	%d
+training.hint.restart	Applies the settings and restarts the battle.
+training.hint.game_menu	Opens the game's own screen.
+training.hint.save_status	Saves both characters as they are now.
+training.hint.replay_status	Puts both characters back as they were saved.
+training.hint.defaults	Puts this page's settings back to the game's defaults.
+training.hint.swap	The other player takes P1 and this menu.
+training.hint.characters	Both players pick again, then Training starts over.
+training.net.held	The other player is in the training menu.
+training.prompt.page	Page
+training.leave.kicker	LEAVE TRAINING
+training.leave.title_menu	Go to the main menu?
+training.leave.title_room	Go back to the custom room?
+training.leave.title_session	Leave the session?
+training.leave.leave	Leave
+training.leave.stay	Stay
+settings.training_menu.label	Training menu
+settings.training_menu.polarity	Polarity
+settings.training_menu.game	Game
+settings.training_menu.line	Start in Training opens the Polarity menu. Turn it off for the game's own menu.
+settings.training_menu.moved	The frame meter and hitboxes are on the Polarity menu's Gauges page.

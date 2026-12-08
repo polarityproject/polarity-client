@@ -26,6 +26,7 @@
 #include "core/lobby.h"
 #include "core/match_ticket.h"
 #include "core/mux.h"
+#include "mod/training_game.h"
 
 #include <cstdint>
 #include <optional>
@@ -98,6 +99,7 @@ struct NetplayOptions {
     bool hotkeys = false;               // F7 hosts, F8 joins (testing; capture tools bind F8)
     bool allowSpectators = true;        // host: others may watch
     bool uploadReports = true;          // desync reports go to the Polarity server (report_upload.h)
+    bool autosaveReplays = true;        // each match goes to the Battle Log by itself; off, the vote's Save Replay saves one
     bool autoReady = false;             // ready as soon as the lobby is reached (commands, tests)
     bool showOwnFps = false;            // the match HUD also shows this game's frame rate
     bool shareCountry = true;           // others see this player's flag (off: WeyveService::SetHideCountry)
@@ -152,6 +154,9 @@ void NetWatchMatch(uint64_t id);
 void NetTestMatchChat(const std::string& text);
 // After a match: Rematch or CharacterSelect.
 void NetChoose(lobby::Choice choice);
+// After a match, with autosave off: the match just played goes to the Battle
+// Log when it ends (the vote's Save Replay).
+void NetSaveReplay();
 // A table's set (rooms_client): whether the keeper marks the table as one the
 // same two may play on at (TableState::again), and its answer to P1's again
 // request (both players get it: ok with the next set's rules).
@@ -165,10 +170,17 @@ void NetSkewNextStartForTest();
 // Research: this side's next frozen start leaves out its last regions until
 // both sides have loaded; then it gathers them again.
 void NetGapNextStartForTest();
+// Research (docs/online-training.md): sessions jump into Training with the
+// same options on both sides and P2 under the other player's control.
+// The dummy's status there: Player (the other player), Dummy or Cpu.
+void NetSetOnlineTrainingForTest(bool on, TrainingStatus status);
+bool NetOnlineTrainingForTest();
 // Testing: what this side sends from now on carries a pick or stage no game
 // has (core/bad_pick.h); nullopt stops it.
 void NetSendBadPickForTest(const std::optional<BadPick>& bad);
 void NetSetConditions(const NetConditions& conditions);
+// Testing: a running session takes up the mash settings (`mash`) from now on.
+void NetSetMash(const NetplayOptions& from);
 std::string NetStatus();
 
 // Netplay as the overlay shows it: one consistent copy, safe from any thread
@@ -204,9 +216,10 @@ struct NetView {
     // The set is won and nobody else waits for the table (the keeper's again
     // mark): the vote as between games, Rematch the next set (rooms_client).
     bool againVote = false;
-    bool againAsk = false; // P1: both chose to play on; ask the keeper for the next set
-    int forfeitSeat = -1;  // the seat that left the set (a forfeit), -1 none
-    uint8_t firstTo = 0;   // ... games to win it
+    bool againAsk = false;    // P1: both chose to play on; ask the keeper for the next set
+    bool replaySaved = false; // the match just played goes to the Battle Log: autosave on, or Save Replay pressed
+    int forfeitSeat = -1;     // the seat that left the set (a forfeit), -1 none
+    uint8_t firstTo = 0;      // ... games to win it
     int played = 0;
     int spectators = 0;
     unsigned linkPingMs = 0; // round trip of the session's heartbeat

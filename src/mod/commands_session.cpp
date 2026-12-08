@@ -20,9 +20,11 @@
 #include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/netplay_driver.h"
+#include "mod/training_net.h"
 #include "mod/overlay.h"
 #include "mod/replay_driver.h"
 #include "mod/ui_sound.h"
+#include "mod/udp_transport.h"
 #include "mod/watch_chat.h"
 
 namespace sfv::mod {
@@ -170,9 +172,10 @@ void RoomsCommand(const std::string&, std::stringstream& ss) {
     } else if (what == "create") {
         keeper::RoomSettings s;
         int pub = 1;
-        std::string title = "0";
-        ss >> s.tables >> pub >> title;
+        std::string title = "0", wired;
+        ss >> s.tables >> pub >> title >> wired;
         s.isPublic = pub != 0;
+        s.wiredOnly = wired == "wired";
         if (!keeper::ParseTitle(title, &s.title)) {
             Log("rooms: no such title '%s' (5, or 3,RYU,KEN)", title.c_str());
             return;
@@ -504,6 +507,16 @@ void RelayonlyCommand(const std::string&, std::stringstream& ss) {
     WeyveService::SetRelayOnly(what != "off");
 }
 
+void LinkCommand(const std::string&, std::stringstream& ss) {
+    std::string what;
+    ss >> what;
+    const int link = what == "wired" ? 1 : what == "wifi"  ? 2
+                                       : what == "unknown" ? 0
+                                                           : -1;
+    SetLinkOverride(link);
+    Log("link: %s from the next rooms connection and session", link < 0 ? "detected" : what.c_str());
+}
+
 void FreeplayCommand(const std::string&, std::stringstream& ss) {
     std::string what;
     ss >> what;
@@ -526,6 +539,7 @@ void OverlayCommand(const std::string&, std::stringstream& ss) {
         HubShow();
         RoomsScreenShow();
     } else if (what == "hub") RoomsScreenHide();
+    else if (what == "training") OverlayQuickTraining();
     else if (what == "benchresult") {
         OverlayShowLastBenchmarkResult();
     } else if (what == "battlelog") {
@@ -677,8 +691,11 @@ void MashCommand(const std::string&, std::stringstream& ss) {
     } else {
         o.mashSeed = std::strtoull(first.c_str(), nullptr, 10);
         ss >> o.mashFrom;
+        // Stopping lets go of the last mashed buttons.
+        if (!o.mashSeed) InputScriptedPad(0, false);
         Log("netplay: local player mashes with seed %llu", static_cast<unsigned long long>(o.mashSeed));
     }
+    NetSetMash(o);
 }
 
 void DumpsCommand(const std::string&, std::stringstream& ss) {
@@ -766,6 +783,26 @@ void StartgapCommand(const std::string&, std::stringstream&) {
     Log("startgap: the next frozen start leaves out its last regions until it gathers them again");
 }
 
+void NettrainingCommand(const std::string&, std::stringstream& ss) {
+    std::string arg, dummy;
+    ss >> arg >> dummy;
+    if (arg == "hold" || arg == "resume" || arg == "restart" || arg == "swap" || arg == "characters" || arg == "set" || arg == "record" ||
+        arg == "recordstart") {
+        int slot = -1, value = 0;
+        if (arg == "set" || arg == "record" || arg == "recordstart") {
+            slot = std::atoi(dummy.c_str());
+            ss >> value;
+        }
+        TrainingNetSendForTest(arg.c_str(), slot, value);
+        Log("nettraining: %s queued%s", arg.c_str(), TrainingNetOwnsMenu() ? "" : " (this game does not hold the menu: the other game ignores it)");
+        return;
+    }
+    const TrainingStatus status = dummy == "cpu" ? TrainingStatus::Cpu : dummy == "dummy" ? TrainingStatus::Dummy
+                                                                                          : TrainingStatus::Player;
+    if (arg == "on" || arg == "off") NetSetOnlineTrainingForTest(arg == "on", status);
+    Log("nettraining: sessions jump into %s", NetOnlineTrainingForTest() ? "Training (research)" : "Versus");
+}
+
 void PickcheckCommand(const std::string&, std::stringstream&) {
     BattleSetupLogPickCheck();
 }
@@ -823,6 +860,7 @@ constexpr Command kCommands[] = {
     {"countryflag", CountryflagCommand},
     {"wordfilter", WordfilterCommand},
     {"relayonly", RelayonlyCommand},
+    {"link", LinkCommand},
     {"freeplay", FreeplayCommand},
     {"overlay", OverlayCommand},
     {"menu", MenuCommand},
@@ -843,6 +881,7 @@ constexpr Command kCommands[] = {
     {"setstage", SetstageCommand},
     {"startskew", StartskewCommand},
     {"startgap", StartgapCommand},
+    {"nettraining", NettrainingCommand},
     {"pickcheck", PickcheckCommand},
     {"badpick", BadpickCommand},
     {"setrounds", SetroundsCommand},

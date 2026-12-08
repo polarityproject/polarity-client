@@ -365,6 +365,14 @@ void TestKeeperProtocol() {
     CHECK(ParseRoomSettings(back, &s) && s.tables == 8 && !s.isPublic && s.title == (RoomTitle{3, {"Z30", "CNL"}}));
     CHECK(ParseRequest("2:room:4:1:10", &back) && ParseRoomSettings(back, &s) && s.title.id == 10 && s.title.chara[0].empty());
     CHECK(ParseRequest("1:peek", &back) && back.kind == "peek" && back.args.empty());
+    // Wired only: a fourth argument "w"; anything else there is refused.
+    RoomSettings wired{2, true, RoomTitle{10}};
+    wired.wiredOnly = true;
+    CHECK(FormatRequest(RoomRequest(3, wired)) == "3:room:2:1:10:w");
+    CHECK(ParseRequest("3:room:2:1:10:w", &back) && ParseRoomSettings(back, &s) && s.wiredOnly && s.tables == 2);
+    CHECK(ParseRequest("3:room:2:1:10", &back) && ParseRoomSettings(back, &s) && !s.wiredOnly);
+    CHECK(ParseRequest("3:room:2:1:10:x", &back) && !ParseRoomSettings(back, &s));
+    CHECK(ParseRequest("3:room:2:1:10:w:w", &back) && !ParseRoomSettings(back, &s));
     for (const char* bad : {"", "room", "0:room", "-1:room", "x:room", "5:", "99999999999:room"}) CHECK(!ParseRequest(bad, &back));
     // Bad settings, and titles the keeper does not offer or that name the
     // wrong characters: refused.
@@ -451,6 +459,17 @@ void TestKeeperProtocol() {
         CHECK(ParseRoomListing(r.code, l, 16, &parsed) && parsed.version == "0.3.0");
         CHECK(!ParseRoomListing(r.code, l, 17, &parsed));
         CHECK(ParseRoomListing(rooms[0].code, RoomListing(rooms[0], 16), 16, &parsed) && parsed.version.empty());
+        // Wired only: "|w" after the faces.
+        ListedRoom w = r;
+        w.wiredOnly = true;
+        w.faces.assign(6, "ZZZ");
+        const Listing wl = RoomListing(w, 16);
+        CHECK(wl.at(kListingRoom).size() <= kListingValueMax && wl.at(kListingRoom).ends_with("|w"));
+        CHECK(ParseRoomListing(w.code, wl, 16, &parsed) && parsed.wiredOnly);
+        CHECK(ParseRoomListing(r.code, l, 16, &parsed) && !parsed.wiredOnly);
+        Listing tail = l;
+        tail[kListingRoom] += "|x";
+        CHECK(!ParseRoomListing(r.code, tail, 16, &parsed));
         // The version is signed with the rest: another one breaks the signature's message.
         Listing other = l;
         other[kListingKind] = "c16/0.3.1";
@@ -537,7 +556,7 @@ void TestKeeperProtocol() {
         r.players = {{"Laptop", "DE", "RYU"}, {"Player 2", "", "KEN"}, {"Deck", "JP", ""}};
         const std::string one = FormatRoomListJson({r}, totals, 1);
         CHECK(one.find("{\"code\":\"ABC123\",\"title\":\"Beginners Welcome!\",\"title_id\":10,\"title_characters\":[],\"owner\":\"a\\\"b\\\\c\\u000a\xE3\x81\x82"
-                       "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDz\",\"client_version\":null,\"sfvr_version\":null,\"members\":3,\"capacity\":16,\"tables\":2,\"open_seats\":1,"
+                       "\xEF\xBF\xBD\xEF\xBF\xBD\xEF\xBF\xBDz\",\"client_version\":null,\"sfvr_version\":null,\"members\":3,\"capacity\":16,\"tables\":2,\"open_seats\":1,\"wired_only\":false,"
                        "\"rules\":\"r1 ft2 bo3 t99 ws3\",\"faces\":[\"RYU\",\"KEN\"],\"players\":["
                        "{\"name\":\"Laptop\",\"country\":\"DE\",\"face\":\"RYU\"},{\"name\":\"Player 2\",\"country\":null,\"face\":\"KEN\"},"
                        "{\"name\":\"Deck\",\"country\":\"JP\",\"face\":null}],\"table_list\":[]}") != std::string::npos);

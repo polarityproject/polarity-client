@@ -5,10 +5,12 @@
 
 #include "mod/battle_data.h"
 #include "mod/benchmark.h"
+#include "mod/config.h"
 #include "mod/entitlements.h"
 #include "core/display_name.h"
 #include "core/text.h"
 #include "core/match_code.h"
+#include "core/lobby_records.h"
 #include "core/match_ticket.h"
 #include "core/netplay.h"
 #include "core/file_open.h"
@@ -30,6 +32,8 @@
 #include "mod/rooms_client.h"
 #include "mod/sfv_game.h"
 #include "mod/status.h"
+#include "mod/training_net.h"
+#include "mod/training_records.h"
 #include "mod/sfv_offsets.h"
 #include "mod/udp_transport.h"
 #include "mod/weyve_service.h"
@@ -80,6 +84,8 @@ inline std::atomic<bool> g_skewStart{false};
 // does. 1 asked for, 2 left out.
 inline std::atomic<int> g_gapStart{0};
 constexpr size_t kGapRegions = 8;
+inline std::atomic<bool> g_onlineTraining{false};
+inline std::atomic<TrainingStatus> g_onlineTrainingStatus{TrainingStatus::Player};
 inline std::mutex g_badPickMutex;
 inline std::optional<BadPick> g_badPick;
 constexpr auto kBeat = std::chrono::milliseconds(250);
@@ -183,6 +189,7 @@ public:
     bool StartJoin(const std::string& code);
 
     void SetConditions(const NetConditions& c);
+    void SetMash(const NetplayOptions& from);
 
     void SetReady(bool ready);
 
@@ -201,6 +208,7 @@ public:
     void SetStageLocked(bool locked);
 
     void Choose(Choice c);
+    void KeepReplay();
 
     std::string Status();
 
@@ -271,6 +279,12 @@ private:
 
     void MaybeStartMatch();
 
+    // Online Training's recordings (netplay_records.cpp).
+    void RecordsPrepare();
+    void RecordsBeat(State s);
+    void RecordsReceived(const lobby::Message& m);
+    bool RecordsWait();
+
     void StartMatch(bool rematch = false);
 
     void MaybeResolve();
@@ -321,6 +335,9 @@ private:
     void ReleaseResults();
 
     int ViewerSide() const;
+
+    // The session plays online Training: a Training table, or `nettraining on`.
+    bool TrainingSession() const { return ConfigOnlineTraining() && (g_onlineTraining || ticket_.rules.training); }
 
     void BeginJump();
 
@@ -391,6 +408,8 @@ private:
     std::mt19937_64 rng_;
     const Clock::time_point epoch_;
     NetplayOptions options_;
+    std::mutex mashMutex_;
+    std::optional<NetplayOptions> mashNext_;
     bool host_ = false;
     std::atomic<Role> role_{Role::Player};
     std::string name_;
@@ -413,6 +432,7 @@ private:
     uint16_t nonce_ = 0;
     std::atomic<uint64_t> matchId_{0};
     std::atomic<bool> holdOverResults_{false};
+    std::atomic<bool> saveReplay_{false}; // Save Replay pressed for the match just played
     std::atomic<int> nextDelay_{kDelayUnchanged};
     std::atomic<bool> lockedIn_{false};
     uint32_t selectHover_ = 0;
@@ -436,6 +456,7 @@ private:
     int spectators_ = 0;
     uint16_t stageRule_ = lobby::kAnyStage;
     std::atomic<bool> stageLocked_{false};
+    bool trainingSelect_ = false; // the lobby comes from Training's Character Select: the stage stays
     std::atomic<bool> ready_{false};
     std::atomic<Choice> myChoice_{Choice::None};
     std::atomic<Next> next_{Next::None};
@@ -465,6 +486,23 @@ private:
     bool warmedUp_ = false;
     int frozenFrames_ = 0;
     bool objectsReady_ = false;
+    bool trainingPreset_ = false;
+
+    // Each player's recordings for the dummy's character (under mutex_), and
+    // the sets the battle plays once both are here.
+    struct HeldRecords {
+        std::vector<uint8_t> bytes;
+        uint32_t crc = 0;
+        uint64_t match = 0;
+    };
+
+    HeldRecords records_[kNumPlayers];
+    lobby::RecordsAssembly recordsIn_[kNumPlayers];
+    uint16_t recordsNext_[kNumPlayers] = {};
+    Clock::time_point recordsSentFrom_{};
+    Clock::time_point recordsWaitFrom_{};
+    bool recordsReady_ = false;
+    std::array<TrainingRecordSet, kNumPlayers> recordSets_{};
     MatchSetup loadedSetup_;
     static constexpr int kStartProbeFrames = 3;
     MatchTicket ticket_;
@@ -492,6 +530,7 @@ private:
     unsigned rollbacksSeen_ = 0;
     uint8_t predictionWindow_ = 0;
     uint8_t inputDelay_ = 0;
+    bool resimConfirmed_ = false;
 
     struct Pace {
         std::chrono::steady_clock::time_point since{};

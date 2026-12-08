@@ -40,11 +40,15 @@ struct VoteSide {
     int delay = 0;                  // frames (this player's, chosen here; the other's, shown)
     std::string suggestion;         // under the delay: "Suggested delay 1 (ping 38 ms)"
     std::string hint;               // the footer: the vote's timer, or the other's delay
+    // Under the delay: 0 no button, 1 Save Replay, 2 Replay Saved (greyed:
+    // autosave on, or already pressed).
+    int replay = 0;
 };
 
 struct VoteInput {
     int choose = -1;   // 0 Rematch, 1 Character select, 2 Leave
     int delayStep = 0; // -1 or 1
+    bool saveReplay = false;
 };
 
 void FightUiResetVote(); // a new vote: the focus on Rematch

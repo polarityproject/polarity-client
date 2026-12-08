@@ -43,6 +43,7 @@ uint64_t (*g_origCheckPlayers)(uint8_t*, void*, void*, void*) = nullptr;
 uint64_t (*g_origReadSettings)(uint8_t*, void*, void*, void*) = nullptr;
 std::mutex g_mutex;
 bool g_pending = false;
+bool g_pendingPicksOnly = false;
 MatchSetup g_setup;
 int g_uniqueParams[kNumPlayers][kUniqueParamCount] = {{-1, -1, -1, -1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1, -1, -1, -1}};
 int g_specRoundsForTest = 0;
@@ -58,7 +59,9 @@ void Put(uint8_t* p, uint32_t off, T v) { *reinterpret_cast<T*>(p + off) = v; }
 void ApplyPending(const char* when) {
     std::lock_guard lock(g_mutex);
     if (!g_pending) return;
-    if (BattleSetupApply(g_setup)) Log("battle setup applied %s: %s", when, BattleSetupDescribe(g_setup).c_str());
+    if (BattleSetupApply(g_setup, g_pendingPicksOnly)) {
+        Log("battle setup applied %s%s: %s", when, g_pendingPicksOnly ? " (picks and stage only)" : "", BattleSetupDescribe(g_setup).c_str());
+    }
 }
 
 uint64_t CheckPlayersDetour(uint8_t* self, void* a2, void* a3, void* a4) {
@@ -161,7 +164,35 @@ bool BattleSetupRead(MatchSetup* out) {
     return true;
 }
 
-bool BattleSetupApply(const MatchSetup& setup) {
+namespace {
+
+// Local Versus's rules: the mode, the rounds and the timer.
+void WriteVersusRules(uint8_t* data, const MatchSetup& setup) {
+    Put<int32_t>(data, bd::kMode, 1);
+    const int bestOf = std::clamp(setup.roundsToWin * 2 - 1, 1, kMaxBestOf);
+    const int seconds = setup.timerSeconds ? std::clamp<int>(setup.timerSeconds, 1, kMaxTimerSeconds) : kMaxTimerSeconds;
+    Put<int32_t>(data, bd::kRounds, bestOf);
+    Put<int32_t>(data, bd::kTimer, seconds * kFramesPerSecond);
+    Put<int32_t>(data, bd::kSpecRounds, g_specRoundsForTest ? g_specRoundsForTest : bestOf);
+    Put<int32_t>(data, bd::kVersusFlag, 1);
+}
+
+// What Training's loader writes. A jump that keeps the loader of a battle
+// before builds the data from defaults instead (mode 3), and the battle then
+// has no Training units (rva 0x45C7E0 adds TrainingMenuOptionUnit in mode 2).
+void WriteTrainingRules(uint8_t* data) {
+    if (Get<int32_t>(data, bd::kMode) == bd::kTrainingMode) return;
+    Log("battle setup: Training's rules in place of the defaults (mode %d)", Get<int32_t>(data, bd::kMode));
+    Put<int32_t>(data, bd::kMode, bd::kTrainingMode);
+    Put<int32_t>(data, bd::kSpecRounds, 1);
+    Put<int32_t>(data, bd::kVersusFlag, 0);
+    Put<int32_t>(data, bd::kPadId, 0);
+    Put<int32_t>(data, bd::kRecordStride + bd::kPadId, -1);
+}
+
+} // namespace
+
+bool BattleSetupApply(const MatchSetup& setup, bool picksOnly) {
     uint8_t* data = BattleData();
     if (!data) {
         Log("battle setup: no battle data to write to");
@@ -197,18 +228,14 @@ bool BattleSetupApply(const MatchSetup& setup) {
         for (int k = 0; k < kUniqueParamCount; k++) {
             if (g_uniqueParams[p][k] >= 0) Put<int32_t>(r, bd::kUniqueParams + 4 * k, g_uniqueParams[p][k]);
         }
+        if (picksOnly) continue;
         Put<int32_t>(r, bd::kWins, setup.wins[p]);
         Put<int32_t>(r, bd::kWinStreak, setup.streaks[p]);
         Put<int32_t>(r, bd::kCtrlType, 0);
         Put<int32_t>(r, bd::kPadId, p);
     }
-    Put<int32_t>(data, bd::kMode, 1);
-    const int bestOf = std::clamp(setup.roundsToWin * 2 - 1, 1, kMaxBestOf);
-    const int seconds = setup.timerSeconds ? std::clamp<int>(setup.timerSeconds, 1, kMaxTimerSeconds) : kMaxTimerSeconds;
-    Put<int32_t>(data, bd::kRounds, bestOf);
-    Put<int32_t>(data, bd::kTimer, seconds * kFramesPerSecond);
-    Put<int32_t>(data, bd::kSpecRounds, g_specRoundsForTest ? g_specRoundsForTest : bestOf);
-    Put<int32_t>(data, bd::kVersusFlag, 1);
+    if (!picksOnly) WriteVersusRules(data, setup);
+    else WriteTrainingRules(data);
     if (setup.stage != kKeepStage) {
         const int32_t before = Get<int32_t>(data, bd::kStage);
         Put<int32_t>(data, bd::kStage, setup.stage);
@@ -225,6 +252,7 @@ bool BattleSetupApply(const MatchSetup& setup) {
             Log("battle setup: stage name '%s' -> '%s'", before, stageCode.c_str());
         }
     }
+    if (picksOnly) return true;
     if (uint8_t* s = SituationData()) {
         const int32_t before = Get<int32_t>(s, situation::kBattleCount);
         Put<int32_t>(s, situation::kBattleCount, setup.played);
@@ -319,10 +347,11 @@ void BattleSetupSetUniqueParam(int player, int index, int value) {
     if (player >= 0 && player < kNumPlayers && index >= 0 && index < kUniqueParamCount) g_uniqueParams[player][index] = value;
 }
 
-void BattleSetupSetPending(const MatchSetup& setup) {
+void BattleSetupSetPending(const MatchSetup& setup, bool picksOnly) {
     std::lock_guard lock(g_mutex);
     g_setup = setup;
     g_pending = true;
+    g_pendingPicksOnly = picksOnly;
 }
 
 bool BattleSetupHasPending() {
@@ -363,9 +392,12 @@ void BattleSetupLog(const char* when) {
         return;
     }
     const uint8_t* data = BattleData();
-    Log("battle setup %s: %s (rounds %d, timer %d, versions %d/%d)", when, BattleSetupDescribe(s).c_str(),
-        Get<int32_t>(data, bd::kRounds), Get<int32_t>(data, bd::kTimer), Get<int32_t>(data, bd::kCharaVersion),
-        Get<int32_t>(data + bd::kRecordStride, bd::kCharaVersion));
+    const uint8_t* p2 = data + bd::kRecordStride;
+    Log("battle setup %s: %s (mode %d, rounds %d/%d, timer %d, versus %d, control %d/%d, pads %d/%d, versions %d/%d)", when,
+        BattleSetupDescribe(s).c_str(), Get<int32_t>(data, bd::kMode), Get<int32_t>(data, bd::kRounds),
+        Get<int32_t>(data, bd::kSpecRounds), Get<int32_t>(data, bd::kTimer), Get<int32_t>(data, bd::kVersusFlag),
+        Get<int32_t>(data, bd::kCtrlType), Get<int32_t>(p2, bd::kCtrlType), Get<int32_t>(data, bd::kPadId),
+        Get<int32_t>(p2, bd::kPadId), Get<int32_t>(data, bd::kCharaVersion), Get<int32_t>(p2, bd::kCharaVersion));
 }
 
 } // namespace sfv::mod

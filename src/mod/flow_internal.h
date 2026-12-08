@@ -74,6 +74,8 @@ constexpr uint32_t kEnsureLoader = 0x4AA510;
 
 constexpr int kVersusLoaderType = 0xE;
 
+constexpr int kTrainingLoaderType = 0; // TrainingBattleSetupState's (rva 0x4B0A70, 0x4B760E)
+
 constexpr int kSceneSettleFrames = 60;
 
 constexpr int kLoaderWaitFrames = 60 * 20;
@@ -113,6 +115,10 @@ using ChangeSceneStateFn = void (*)(void* self, const void* stateClass, void* pa
 inline ChangeSceneStateFn g_origChange = nullptr;
 
 inline std::atomic<bool> g_loaderAfterReset{false};
+
+// The loader type the jump under way makes (kVersusLoaderType or 0 for
+// Training), for FlowResetDetour's remake.
+inline std::atomic<int> g_jumpLoaderType{kVersusLoaderType};
 
 inline std::atomic<uint64_t> g_sceneTicks{0};
 
