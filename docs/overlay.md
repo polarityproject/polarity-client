@@ -53,7 +53,10 @@ of Back alone shows the room chat, and Back + Y starts typing into it. The
 two players of a room's set have the same chat in the fight and on the
 vote: their own input is neutral while they type and while Back is held
 (so Back + Y never reaches the fight as Y), and the vote waits meanwhile.
-Typing ends when the box goes off screen between games.
+Typing ends when the box goes off screen between games. Training while
+waiting in a room has the same chat. There Back still reaches the game, for
+Training's own shortcuts, and the XInput hook keeps Y from the game while
+Back is down, so Back + Y doesn't punch.
 
 While the screens take the input, the game gets none of it. After they let
 go, the game still gets nothing until every button and key is up: the press
@@ -253,11 +256,13 @@ connecting the modal waits, and Custom Rooms opens by itself once the server
 answers. The update modal shows the release's first paragraph of notes, the
 download's progress, then Restart now or why it failed.
 
-The hub's Quick Training tile, in the left column under Play Offline and
-above the Battle Log and Discord (the three of one height), starts the same
+The hub's left column holds four tiles of one height: Play Offline, Quick
+Training, the Battle Log and Discord. Quick Training starts the same
 Training: My character's pick and stage against Ryu. The hub stays up with a
 loading modal through the preload and the stage load, then goes to black
-like the launches below.
+like the launches below. When Training's menu goes to the game's main menu
+(`MainMenuState`), the hub opens over it from black, as at launch.
+Training's own select screens on the way don't open it.
 
 On the rooms screen, a room code uses 32 characters: A to Z and 2 to 9,
 without I, O, 0 and 1. In streamer mode a typed code shows as dots, and a

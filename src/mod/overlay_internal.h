@@ -129,6 +129,9 @@ inline std::atomic<bool> g_playerChat{false};
 // is neutral meanwhile, so Back + Y never reaches the fight as Y.
 inline std::atomic<bool> g_backDown{false};
 
+// The room chat over Training while waiting in a room (OverlayTrainingChat).
+inline std::atomic<bool> g_trainingChat{false};
+
 inline std::atomic<bool> g_watchPanelTap{false};
 // In a match: how far Start is held towards the leave modal (0..1).
 inline std::atomic<float> g_startHold{0};
@@ -673,6 +676,12 @@ struct HubLaunch {
 
 inline HubLaunch g_logLaunch;
 inline HubLaunch g_trainingLaunch;
+// Quick Training's way back: the hub comes back once the game reaches its
+// main menu, after Training's battle scene (Asked: launched; InBattle: seen).
+enum class TrainingReturn { Off,
+                            Asked,
+                            InBattle };
+inline TrainingReturn g_trainingReturn = TrainingReturn::Off;
 
 constexpr double kLaunchToBlack = 0.3, kLaunchBlackHeld = 0.6, kLaunchGiveUp = 45;
 

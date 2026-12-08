@@ -83,6 +83,9 @@ bool OverlayTakesInput();
 // OverlayTakesInput: Back is held in a room set's fight (Back + Y types in
 // the chat).
 bool OverlayHoldsNeutral();
+// Training while waiting in a room, with the room chat over it: the game reads
+// the pads itself there, so the XInput hook keeps Y from it while Back is down.
+bool OverlayTrainingChat();
 // Research: a texture view drawn in a small window (null: none), with a
 // label; the overlay holds the view's reference until it is replaced.
 void OverlaySetTexture(void* srv, uint32_t width, uint32_t height, const std::string& label);

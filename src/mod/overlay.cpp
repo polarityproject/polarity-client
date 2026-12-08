@@ -429,6 +429,8 @@ std::atomic<ULONGLONG> g_releaseHoldFrom{0};
 
 bool OverlayHoldsNeutral() { return g_playerChat && g_backDown; }
 
+bool OverlayTrainingChat() { return g_trainingChat; }
+
 bool OverlayTakesInput() {
     if (ScreensTakeInput()) {
         g_releaseHold = true;

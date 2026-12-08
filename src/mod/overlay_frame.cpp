@@ -35,6 +35,7 @@ bool LaunchQuickTraining(const char* why) {
     if (g_trainingLaunch.active || !StartQuickTraining(why)) return false;
     RoomsClose();
     g_trainingLaunch = StartHubLaunch();
+    g_trainingReturn = TrainingReturn::Asked;
     HubShow();
     HubSetLoading(TR(Str::hub_tile_training), TR(Str::hub_training_load_title), "");
     return true;
@@ -304,6 +305,13 @@ void Draw(IDXGISwapChain* swapChain) {
         BattleLogShow();
         BattleLogRefresh();
     }
+    if (g_trainingReturn == TrainingReturn::Asked && !atMenus && InTrainingScene()) g_trainingReturn = TrainingReturn::InBattle;
+    // Training's own select screens keep it waiting; the main menu ends it.
+    if (g_trainingReturn == TrainingReturn::InBattle && atMenus && FlowCurrentScene() == "MainMenuState") {
+        Log("overlay: Quick Training left for the main menu: the hub");
+        g_trainingReturn = TrainingReturn::Off;
+        HubShow(true);
+    }
     if (g_quickTrainingAsk.exchange(false)) {
         if (atMenus) LaunchQuickTraining("command");
         else Log("overlay: Quick Training starts from the menus");
@@ -361,11 +369,15 @@ void Draw(IDXGISwapChain* swapChain) {
                              (phase == NetView::Phase::Running || phase == NetView::Phase::PostMatch);
         if (g_watchPanelTap.exchange(false) && watchingNow) watchPanel = !watchPanel;
         if (!watchingNow) watchPanel = false;
+        // Training while waiting in a room: the room chat as in a set's fight.
+        const bool roomTraining = (phase == NetView::Phase::Idle || phase == NetView::Phase::Ended) && g_roomTraining == RoomTraining::In &&
+                                  InTrainingScene();
+        g_trainingChat = roomTraining;
         bool playerChat = false, chatDrawn = false;
-        if ((watchingNow && g_watchTable >= 0) || playing) {
+        if ((watchingNow && g_watchTable >= 0) || playing || roomTraining) {
             const RoomsView rooms = RoomsSnapshot();
             if (rooms.state == RoomsView::State::Room) {
-                playerChat = playing;
+                playerChat = playing || roomTraining;
                 chatDrawn = true;
                 WatchChatInput ci;
                 WatchChatDraw(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, rooms, !watchPanel && !g_visible, &ci);

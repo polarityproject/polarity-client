@@ -229,6 +229,9 @@ DWORD WINAPI GetStateDetour(DWORD user, XINPUT_STATE* state) {
         XINPUT_GAMEPAD pad = state->Gamepad;
         pad.wButtons |= g_realPauseButtons[user];
         OverlayPad(user, pad);
+        // Training while waiting in a room: Back stays the game's (its
+        // shortcuts), and the Y of Back + Y, which opens the room chat, is not.
+        if (OverlayTrainingChat() && (pad.wButtons & XINPUT_GAMEPAD_BACK)) state->Gamepad.wButtons &= ~XINPUT_GAMEPAD_Y;
     }
     if (OverlayTakesInput() && result == ERROR_SUCCESS) state->Gamepad = {};
     XINPUT_GAMEPAD forMatch = state->Gamepad;

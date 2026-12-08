@@ -53,14 +53,18 @@ bool g_fromBlack = false;
 float g_blackFade = 0;
 bool g_clickedTile = false;
 
-// Under Play Offline, three tiles of one height down to the bottom of My Character (y 824).
-constexpr float kSmallTop = 479, kSmallGap = 16, kSmallH = (824 - kSmallTop - 2 * kSmallGap) / 3;
-const Frame kFrames[] = {{60, 118, 470, 345},
+// The left column: four tiles of one height from the panel's top (y 118) to
+// the bottom of My Character (y 824).
+constexpr float kColumnTop = 118, kColumnGap = 16, kColumnH = (824 - kColumnTop - 3 * kColumnGap) / 4;
+
+constexpr float ColumnY(int row) { return kColumnTop + row * (kColumnH + kColumnGap); }
+
+const Frame kFrames[] = {{60, ColumnY(0), 470, kColumnH},
                          {546, 464, 650, 360},
-                         {60, kSmallTop + kSmallH + kSmallGap, 470, kSmallH},
+                         {60, ColumnY(2), 470, kColumnH},
                          {1212, 464, 328, 360},
-                         {60, kSmallTop, 470, kSmallH},
-                         {60, kSmallTop + 2 * (kSmallH + kSmallGap), 470, kSmallH}};
+                         {60, ColumnY(1), 470, kColumnH},
+                         {60, ColumnY(3), 470, kColumnH}};
 constexpr Frame kPanel{546, 118, 994, 330};
 
 const ImU32 kGold = IM_COL32(233, 196, 106, 255);
