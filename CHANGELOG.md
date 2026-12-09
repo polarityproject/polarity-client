@@ -7,7 +7,7 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
-## [0.4.6] - 2026-12-08
+## [0.4.6] - 2026-12-09
 
 Fixes the black screen that could stay after a Raging Demon. Players can
 chat during a match and on the vote, change costume and color on the
