@@ -42,6 +42,8 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
 - Hitboxes and the frame meter hide while Training is paused.
 - The hub's left column has four tiles of one height, Play Offline
   included.
+- Battle Log recordings from 0.4.5 don't open in 0.4.6, because Rose's
+  cards are now dealt differently.
 
 ### Fixed
 
@@ -50,6 +52,8 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
 - Hitboxes were drawn a little to one side on some stages.
 - A Start press that skipped a scene at the end of a battle could carry
   into the next battle.
+- Rose's shuffle never drew one of her four cards, offline or online: her
+  cards came round in a fixed order.
 
 ## [0.4.5] - 2026-12-01
 

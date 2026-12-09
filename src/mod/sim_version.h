@@ -28,10 +28,13 @@
 // part count their adapter version as it). 13 = driven ticks run the battle's
 // jobs in order on the game thread (battle_driver.cpp, serial jobs): a frame
 // whose result hung on which worker thread ran first can come out the other
-// way. 14 = one player's Start skips the presentation online.
+// way. 14 = one player's Start skips the presentation online. 15 = Rose's card
+// pick is seeded from the match seed and the driven tick (battle_random.cpp):
+// the battle frame's +0x1B8 it used before was always 1, so her cards ran in
+// a fixed order.
 
 namespace sfv::mod {
 
-constexpr int kSimVersion = 14;
+constexpr int kSimVersion = 15;
 
 } // namespace sfv::mod

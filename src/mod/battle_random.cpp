@@ -36,10 +36,9 @@ constexpr game::CodeSite kGlobalPicks[] = {
     {"global random weighted pick 5", 0x395D00, {}},
     {"global random pick of 4", 0x395EB0, {0x69, 0x05, 0x86, 0x06, 0x5D, 0x03, 0x0D, 0x66, 0x19, 0x00, 0x05, 0x5F, 0xF3, 0x6E, 0x3C, 0x89}},
 };
-constexpr uint32_t kBattleTicksOff = 0x1B8;
 constexpr uint32_t kRoseSoulLevelOff = 0x444;
 constexpr uint32_t kStreamStateOff = 0x8;
-constexpr uint32_t kPickSeedMultiplier = 0x9E3779B1u;
+constexpr uint64_t kRosePickSalt = 0x524F5345u;
 constexpr uint32_t kFighterTickDraw = 0x37D642;
 constexpr uint64_t kRandSalt = 0x52414E44u;
 constexpr uint32_t kSharedCount = 0xFFFF;
@@ -52,11 +51,25 @@ DrawFn g_origDraw = nullptr;
 thread_local bool t_picking = false;
 thread_local uint32_t t_pickSeed = 0;
 
+std::atomic<uint64_t> g_drawSeed{0};
+std::atomic<bool> g_drawSeedSet{false};
+
+uint32_t Mix(uint64_t x) {
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return static_cast<uint32_t>(x ^ (x >> 31));
+}
+
+// Rose's card pick, seeded only while a frame driver runs the battle
+// (netplay, replays, the benchmark); offline the game's own stream picks.
+// Once this battle's match seed is set, the seed comes from it, the driven
+// tick and the card she holds. Before that (her first card, dealt during the
+// warm-up) it comes from the card alone, which both games agree on.
 uint64_t PickDetour(uint8_t* entity, void* a2, void* a3, void* a4) {
     HookGuard guard;
-    const uint8_t* frame = g_battleFrame;
-    const uint32_t ticks = frame ? *reinterpret_cast<const uint32_t*>(frame + kBattleTicksOff) : 0;
-    t_pickSeed = ticks * kPickSeedMultiplier ^ *reinterpret_cast<const uint32_t*>(entity + kRoseSoulLevelOff);
+    if (!BattleCurrentFrameDriver()) return g_origPick(entity, a2, a3, a4);
+    const uint64_t card = Mix(kRosePickSalt ^ *reinterpret_cast<const uint32_t*>(entity + kRoseSoulLevelOff));
+    t_pickSeed = g_drawSeedSet ? Mix(g_drawSeed ^ (static_cast<uint64_t>(FlowDrivenTicks()) << 32) ^ card) : static_cast<uint32_t>(card);
     t_picking = true;
     const uint64_t result = g_origPick(entity, a2, a3, a4);
     t_picking = false;
@@ -71,16 +84,9 @@ bool InDrawLogTicks() {
     return t >= g_drawLogFrom && t <= g_drawLogTo;
 }
 
-std::atomic<uint64_t> g_drawSeed{0};
 constexpr uint32_t kStreamInOwnerOff = 0xC40;
 constexpr uint32_t kOwnerVtable = 0x2C521F8;
 constexpr uint32_t kOwnerSlotOff = 0xF8;
-
-uint32_t Mix(uint64_t x) {
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return static_cast<uint32_t>(x ^ (x >> 31));
-}
 
 // Distinct draw keys counted per tick; rand()'s call sites (online Training's
 // CPU) need the larger number.
@@ -230,6 +236,11 @@ bool battle::InstallRandomHooks(const GameImage& image) {
 
 void BattleSetMatchDrawSeed(uint64_t seed) {
     g_drawSeed = seed;
+    g_drawSeedSet = true;
+}
+
+void battle::ForgetMatchDrawSeed() {
+    g_drawSeedSet = false;
 }
 
 void BattleSeedTickRandom() {

@@ -72,10 +72,13 @@ keyed by the draw's call site and the count of draws there in the tick. The
 order of all such draws did not work: effects a rollback loses moved the
 camera's numbers.
 
-**Rose's soul level.** Rose's soul level (her entity's +0x444, 2 to 5, which
-she changes during the intro and later) is picked by rva 0x3AD7E0 from such
-a stream. While that picker runs, each draw is seeded from the battle's tick
-count (the battle frame's +0x1B8) and her current level.
+**Rose's cards.** Rose's card (her soul entity's +0x444, 2 to 5) is dealt
+in the warm-up and changed by her shuffle. The picker at rva 0x3AD7E0 takes
+the cards she isn't holding and picks one with draws from her fighter's
+stream. While it runs, each draw is seeded from the match seed, the driven
+tick and the card she holds. Before the match seed is set (the first card,
+in the warm-up) the seed comes from the card alone. Offline, with no frame
+driver, the game's own stream picks.
 
 **The global word.** A second random state is one global word (rva
 0x3966540). Eight functions draw it with inlined copies of the same step:

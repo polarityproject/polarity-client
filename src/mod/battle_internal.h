@@ -29,6 +29,8 @@ constexpr uint32_t kMoveFileDataOff = 0x28, kMoveFileSizeOff = 0x30;
 bool Hook(const GameImage& image, const game::CodeSite& site, void* detour, void** original);
 
 bool InstallRandomHooks(const GameImage& image);
+// A new battle's driver: the last battle's match seed no longer applies.
+void ForgetMatchDrawSeed();
 void InstallPhaseHooks(const GameImage& image);
 void InstallSoundHooks(const GameImage& image);
 void InstallTraceHooks(const GameImage& image);

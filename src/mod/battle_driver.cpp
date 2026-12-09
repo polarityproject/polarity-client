@@ -110,7 +110,10 @@ bool BattleInstallDriver(const GameImage& image, SfvGame* game) {
     return ok;
 }
 
-void BattleSetFrameDriver(IFrameDriver* driver) { g_driver = driver; }
+void BattleSetFrameDriver(IFrameDriver* driver) {
+    ForgetMatchDrawSeed();
+    g_driver = driver;
+}
 
 void BattleSetReplayingTick(bool replaying) {
     g_replayingTick = replaying;
