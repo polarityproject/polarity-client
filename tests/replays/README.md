@@ -21,6 +21,11 @@ In sim-14, Dan, Rose, Oro, Akira and Luke come from a second run with
 a PC that owns them hosting, against the Deck (the Deck and the second PC do not own
 them).
 
+sim-15 (2026-12-09) changed only Rose's card pick. Its 27 other recordings
+are sim-14's, carried over: on the sim-15 build each replayed with 0 frames
+different. Its Rose matches are new, from a PC that owns her hosting
+against the Deck.
+
 Real players' matches from the report bundles may join a corpus too (named
 Player-1 / Player-2 like the rest), when they show something the test
 matches do not; a recording fits only the corpus of the sim version it was
@@ -59,6 +64,9 @@ A FAIL on an unchanged sim version is one of two things:
 - an intended change to what battles compute. Then:
   1. Bump `kSimVersion` and say why in its history line.
   2. Make a new `sim-<n+1>/` from fresh live matches: the two-PC pairs runs, every character, plus the cases above.
+     A change that touches a few characters only may carry the old recordings
+     that still pass with 0 frames different, and record those characters
+     afresh.
   3. Thin the files and write its `quick.txt` and `stress.txt`.
   4. Keep the old folder until no supported build has that sim version.
   5. If the benchmark round failed, cut a new one from a live match on the
