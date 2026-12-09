@@ -46,7 +46,10 @@ sync with the recording from round N" under the round timer
   frames back and replayed);
 - `quick.txt` and `stress.txt` pick the `-Quick` and `-Stress` sets.
   `-StressAll` and `-AllMode '<mode>'` run the whole corpus under stress or
-  with late inputs.
+  with late inputs;
+- every run also plays the benchmark's round (`data/benchmark.sfvr`) under
+  stress 8, as the benchmark does. The benchmark plays its round on any sim
+  version, so this is what keeps it matching.
 
 The files are thinned (`polarity thin <in> <out> 3000`) to keep the corpus
 small. Run it before a release that changes anything a battle touches; a

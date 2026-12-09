@@ -2,6 +2,9 @@
 # version (tests/replays/sim-<n>, src/mod/sim_version.h) replayed straight on
 # the second PC's game, each to PASS or FAIL against its own checksums; one
 # or more also under stress 8 (a load and 8 resimulated frames every frame).
+# The benchmark's built-in round (data/benchmark.sfvr) runs too, under stress 8
+# as Settings plays it. It has no sim version check of its own, so a change
+# that stops it playing as recorded would fail every player's benchmark.
 #
 # A FAIL is a regression, or a change to what battles compute that needs the
 # sim version bumped (and a new corpus: tests/replays/README.md).
@@ -35,6 +38,9 @@ $jobs = @(foreach ($f in $files) { , @($f.Name, '') }) + @(foreach ($n in $stres
 if ($StressAll) { $stressFiles = @($files | ForEach-Object { $_.Name }); $jobs = @(foreach ($n in $stressFiles) { , @($n, 'stress 8') }) }
 # -AllMode '<mode>': every recording in that mode only ('mispredict 7 remote 2': rollbacks on mispredicted inputs).
 if ($AllMode) { $jobs = @(foreach ($f in $files) { , @($f.Name, $AllMode) }) }
+$benchmark = Join-Path $repo 'data\benchmark.sfvr'
+if (-not (Test-Path $benchmark)) { throw "no benchmark round ($benchmark)" }
+$jobs += , @('benchmark-round.sfvr', 'stress 8')
 
 if (-not $Out) { $Out = Join-Path $repo ("build\regression\" + (Get-Date -Format 'yyyy-MM-dd_HH-mm-ss')) }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -46,7 +52,7 @@ function Since([int]$from) { $all = @(Lines); if ($from -ge $all.Count) { return
 $saved = @{}
 $failed = 0
 try {
-  Say "== replay regression, sim $sim ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')): $($files.Count) recordings straight, $($stressFiles.Count) under stress 8"
+  Say "== replay regression, sim $sim ($(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')): $($files.Count) recordings straight, $($stressFiles.Count) under stress 8, the benchmark round"
   try { Remote 'stop' | Out-Null } catch {}
   foreach ($f in 'polarity.ini', 'polarity.panel.ini') { try { $saved[$f] = RemoteGet $f (Join-Path $Out "before-$f") } catch {} }
   foreach ($kv in @(@('control', 'virtual_pads', '1'), @('control', 'always_active', '1'))) {
@@ -56,6 +62,7 @@ try {
   if (-not $NoDeploy) { RemoteDeploy; Say '  this build deployed' }
   # In a folder of their own: the matches folder keeps only its newest recordings.
   foreach ($f in $files) { RemotePut $f.FullName "Polarity\matches\regression\$($f.Name)" | Out-Null }
+  RemotePut $benchmark 'Polarity\matches\regression\benchmark-round.sfvr' | Out-Null
   Say "  $(RemoteStart 1 | Select-Object -Last 1 | Out-String)".Trim()
   foreach ($job in $jobs) {
     $name = $job[0]; $mode = $job[1]

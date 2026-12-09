@@ -45,6 +45,10 @@ The check runs on the second PC (TestPC's agent; `-Agent` for another).
 - Results go to `build\regression\<time>\`.
 - The script exits with 1 on any FAIL.
 
+Every run also plays the benchmark's round, `data/benchmark.sfvr`, under
+stress 8. The benchmark plays that round on any sim version, so a FAIL
+there means every player's benchmark would say the round came out different.
+
 Run it before every release, and after any change near the battle setup,
 the driver's ticks, seeding or input handling.
 
@@ -57,5 +61,9 @@ A FAIL on an unchanged sim version is one of two things:
   2. Make a new `sim-<n+1>/` from fresh live matches: the two-PC pairs runs, every character, plus the cases above.
   3. Thin the files and write its `quick.txt` and `stress.txt`.
   4. Keep the old folder until no supported build has that sim version.
+  5. If the benchmark round failed, cut a new one from a live match on the
+     new sim version (`polarity cut <file> data/benchmark.sfvr <frames>`,
+     [desync-replays.md](../../docs/desync-replays.md)), the same characters
+     and stage as the old round.
 
 Players' recordings from before the bump then show "can't be played on this version" in the Battle Log, as they should.

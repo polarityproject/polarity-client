@@ -171,7 +171,7 @@ server defaults to `127.0.0.1:5555`. Both raise the timer resolution to
 
 `scripts\replay-regression.ps1` replays the reference recordings in
 `tests/replays/sim-<n>/` on the second PC, straight and under rollback
-stress. See [replay-versioning.md](replay-versioning.md) and
+stress, and the benchmark's round under stress 8. See [replay-versioning.md](replay-versioning.md) and
 [tests/replays/README.md](../tests/replays/README.md).
 
 ## Fuzzing
