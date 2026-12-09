@@ -96,6 +96,7 @@ struct RoomsView {
     uint32_t owner = 0;
     std::vector<RoomMember> members; // the keeper left out; oldest first
     std::vector<ChatLine> chat;      // the last kChatKept lines
+    uint64_t chatAdded = 0;          // lines added since the game started (new ones past the kept count)
     // No lobby for this build, but one for another: the server runs another
     // Polarity version ("14" the server's lobby protocol; empty otherwise).
     std::string otherBuild;

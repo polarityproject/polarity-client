@@ -911,6 +911,7 @@ watch.previous	Previous game
 watch.current	Current game
 watch.next	Next game
 watch.chat_hint	Enter sends, B or Escape closes
+watch.chat_prompt	Back+Y to chat
 
 # Labels for picks without a name in the game data: costumes, colors, stage settings and costume variants (overlay_choices.cpp, select_stages.cpp, flow_tables.cpp). Logs keep the English variant names.
 choices.costume_n	Costume %d

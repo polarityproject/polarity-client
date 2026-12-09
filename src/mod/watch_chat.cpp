@@ -37,6 +37,45 @@ std::mutex g_testMutex;
 std::string g_testText;
 bool g_testPending = false, g_testSend = false;
 
+// A set's player has a box of their own: hidden until they show it, start
+// typing or their opponent says something; it fades kPlayerHoldSeconds after
+// the last new line (or the end of their typing).
+constexpr double kPlayerHoldSeconds = 5, kPlayerFadeSeconds = 0.4;
+bool g_wasPlayer = false, g_playerShown = false;
+uint64_t g_seenLines = 0;
+double g_playerLastAt = 0;
+
+float PlayerAlpha(double now) {
+    if (g_typing) return 1;
+    if (!g_playerShown) return 0;
+    const double quiet = now - g_playerLastAt;
+    if (quiet < kPlayerHoldSeconds) return 1;
+    if (quiet < kPlayerHoldSeconds + kPlayerFadeSeconds) return static_cast<float>(1 - (quiet - kPlayerHoldSeconds) / kPlayerFadeSeconds);
+    g_playerShown = false;
+    return 0;
+}
+
+// Lines added since the last frame, for a set's player: a line from their
+// opponent shows the box, and any new line keeps a shown box up.
+void PlayerNewLines(const RoomsView& v, uint32_t opponent, double now) {
+    const size_t added = static_cast<size_t>(std::min<uint64_t>(v.chatAdded - g_seenLines, v.chat.size()));
+    g_seenLines = v.chatAdded;
+    if (!added) return;
+    bool fromOpponent = false;
+    for (size_t i = v.chat.size() - added; i < v.chat.size(); i++) {
+        const ChatLine& line = v.chat[i];
+        if (opponent && line.from == opponent && !RoomMemberMuted(line.from)) fromOpponent = true;
+    }
+    if (fromOpponent && !g_playerShown) Log("watch chat: shown (a line from the opponent)");
+    if (fromOpponent) g_playerShown = true;
+    if (g_playerShown) g_playerLastAt = now;
+}
+
+ImU32 Faded(ImU32 c, float alpha) {
+    const ImU32 a = static_cast<ImU32>(((c >> IM_COL32_A_SHIFT) & 0xFF) * alpha);
+    return (c & ~IM_COL32_A_MASK) | (a << IM_COL32_A_SHIFT);
+}
+
 } // namespace
 
 void WatchChatToggle() { g_toggle = true; }
@@ -55,13 +94,6 @@ void WatchChatAway() {
     }
 }
 
-namespace {
-
-// A key the chat uses, unless the game's keyboard keys use it.
-bool ChatKey(ImGuiKey key, int vk) { return Pressed({key}, false) && !MappedPadKeys(vk); }
-
-} // namespace
-
 void WatchChatTestText(const std::string& text, bool send) {
     std::lock_guard lock(g_testMutex);
     g_testText = text;
@@ -69,20 +101,36 @@ void WatchChatTestText(const std::string& text, bool send) {
     g_testPending = true;
 }
 
-void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchChatInput* in) {
+void WatchChatDraw(const HubFonts& f, const RoomsView& v, const WatchChatPlayer& player, bool takeInput, WatchChatInput* in) {
     *in = WatchChatInput{};
     if (!f.body || !f.strong) return;
     BeginScreen();
-    g_inputOn = takeInput;
-    const bool toggle = g_toggle.exchange(false) || (takeInput && !g_typing && ChatKey(ImGuiKey_Tab, VK_TAB));
-    if (toggle && takeInput) {
-        g_shown = !g_shown;
-        if (!g_shown) g_typing = false;
-        Log("watch chat: %s", g_shown ? "shown" : "hidden");
+    const double now = ImGui::GetTime();
+    if (player.inSet != g_wasPlayer) {
+        g_wasPlayer = player.inSet;
+        g_playerShown = false;
+        g_seenLines = v.chatAdded;
     }
-    const bool type = g_type.exchange(false) || (takeInput && !g_typing && ChatKey(ImGuiKey_T, 'T'));
+    if (player.inSet) PlayerNewLines(v, player.opponent, now);
+    g_inputOn = takeInput;
+    const bool toggle = g_toggle.exchange(false);
+    if (toggle && takeInput) {
+        bool shownNow;
+        if (player.inSet) {
+            g_playerShown = PlayerAlpha(now) <= 0;
+            g_playerLastAt = now;
+            shownNow = g_playerShown;
+        } else {
+            g_shown = !g_shown;
+            shownNow = g_shown;
+        }
+        if (!shownNow) g_typing = false;
+        Log("watch chat: %s", shownNow ? "shown" : "hidden");
+    }
+    const bool type = g_type.exchange(false);
     if (type && takeInput && !g_typing) {
-        g_shown = true;
+        if (player.inSet) g_playerShown = true;
+        else g_shown = true;
         g_typing = true;
         g_text.clear();
         Log("watch chat: typing");
@@ -93,6 +141,7 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
         if (g_testPending && takeInput) {
             g_testPending = false;
             g_shown = true;
+            g_playerShown = true;
             g_typing = true;
             g_text = g_testText;
             if (g_testSend) {
@@ -126,7 +175,9 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
         }
     }
     g_inputOn = false;
-    if (!g_shown) return;
+    if (g_typing) g_playerLastAt = now;
+    const float alpha = player.inSet ? PlayerAlpha(now) : (g_shown ? 1.0f : 0.0f);
+    if (alpha <= 0) return;
 
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     ImFont* bold = f.bold ? f.bold : f.strong;
@@ -159,18 +210,19 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
         used += h + 2;
         shown.push_back({name, all, line.from == 0, h});
     }
-    const float inputH = g_typing ? lineH + 8 : 0;
+    // The bottom row: the line being typed, or how to start one.
+    const float inputH = lineH + 8;
     const float top = kBottom - kPad - inputH - used - kPad;
     if (shown.empty() && !g_typing) return;
-    d->AddRectFilled(g_v.P(kX0, top), g_v.P(kX1, kBottom), IM_COL32(8, 10, 14, 120), g_v.L(6));
+    d->AddRectFilled(g_v.P(kX0, top), g_v.P(kX1, kBottom), Faded(IM_COL32(8, 10, 14, 120), alpha), g_v.L(6));
     float y = kBottom - kPad - inputH;
     for (const Shown& s : shown) {
         y -= s.h + 2;
         if (s.room) {
-            d->AddText(f.body, TextPx(kTextSize), g_v.P(kX0 + kPad, y), kSoft, s.all.c_str(), nullptr, g_v.L(wrap));
+            d->AddText(f.body, TextPx(kTextSize), g_v.P(kX0 + kPad, y), Faded(kSoft, alpha), s.all.c_str(), nullptr, g_v.L(wrap));
         } else {
-            d->AddText(f.body, TextPx(kTextSize), g_v.P(kX0 + kPad, y), kCream, s.all.c_str(), nullptr, g_v.L(wrap));
-            d->AddText(bold, TextPx(kTextSize), g_v.P(kX0 + kPad, y), kGold, s.name.c_str());
+            d->AddText(f.body, TextPx(kTextSize), g_v.P(kX0 + kPad, y), Faded(kCream, alpha), s.all.c_str(), nullptr, g_v.L(wrap));
+            d->AddText(bold, TextPx(kTextSize), g_v.P(kX0 + kPad, y), Faded(kGold, alpha), s.name.c_str());
         }
     }
     if (g_typing) {
@@ -182,6 +234,9 @@ void WatchChatDraw(const HubFonts& f, const RoomsView& v, bool takeInput, WatchC
         const bool caret = static_cast<int>(ImGui::GetTime() * 2) % 2 == 0;
         Text(d, f.body, g_v.L(kTextSize), g_v.P(kX0 + kPad + 2, fy + 1), kCream, shownText + (caret ? "|" : ""));
         if (g_text.empty()) Text(d, f.body, g_v.L(kTextSize), g_v.P(kX0 + kPad + 8, fy + 1), IM_COL32(198, 193, 180, 160), TR(Str::watch_chat_hint));
+    } else {
+        const float fy = kBottom - kPad - lineH - 4;
+        Text(d, f.body, g_v.L(kTextSize), g_v.P(kX0 + kPad, fy + 1), Faded(IM_COL32(198, 193, 180, 160), alpha), TR(Str::watch_chat_prompt));
     }
 }
 

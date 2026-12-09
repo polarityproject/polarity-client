@@ -277,7 +277,11 @@ void LogFocusChange(UINT msg, WPARAM wp, LPARAM lp) {
 LRESULT CALLBACK ActiveWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     HookGuard guard;
     if (msg == WM_ACTIVATE || msg == WM_ACTIVATEAPP) LogFocusChange(msg, wp, lp);
-    if (OverlayWndProc(w, msg, wp, lp)) {
+    // A key let go while one of the mod's screens has the keyboard still
+    // reaches the game: kept, the game would hold that key on after the screen
+    // closes (a dead button, Back held, a menu that keeps moving).
+    const bool keyUp = msg == WM_KEYUP || msg == WM_SYSKEYUP;
+    if (OverlayWndProc(w, msg, wp, lp) && !keyUp) {
         if (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST && GetCapture() == w) {
             ReleaseCapture();
             static bool told = false;

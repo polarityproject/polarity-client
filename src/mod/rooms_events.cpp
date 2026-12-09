@@ -58,6 +58,7 @@ void Client::Line(ChatLine::Kind kind, uint32_t from, const std::string& shownNa
     const std::string name = core::DisplayName(shownName);
     const std::string censored = from && shared.view.isPublic && !words.empty() ? keeper::CensorChat(text, words) : text;
     shared.view.chat.push_back({kind, from, name, text, realName.empty() ? name : core::DisplayName(realName), censored});
+    shared.view.chatAdded++;
     if (shared.view.chat.size() > kChatKept) shared.view.chat.erase(shared.view.chat.begin());
 }
 

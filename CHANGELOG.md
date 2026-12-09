@@ -21,9 +21,12 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
   Character's character, costume, color and skills, against Ryu. Going to
   the main menu from Training brings you back to the hub.
 - Room chat during a match and on the post-match vote: tap Back to show it,
-  Back + Y to type. While you type or hold Back, your fighter gets no
-  input. Your opponent keeps playing. Training while waiting in a room has
-  the same chat. The chat draws over hitboxes and the frame meter.
+  Back + Y to type. On a keyboard, use the keys you set for Back and Y.
+  While you type or hold Back, your fighter gets no input. Your opponent
+  keeps playing. In a match the chat stays hidden until your opponent
+  writes, and fades 5 seconds after the last line. Training while waiting
+  in a room has the same chat. The chat draws over hitboxes and the frame
+  meter.
 - The your-turn card has Costume and Color rows under Character. They load
   from My Character and save back to it.
 - Wired-only rooms: the create form's Connection row offers Wired only when
@@ -54,6 +57,9 @@ can be saved by hand. 0.4.6 plays only 0.4.6.
   into the next battle.
 - Rose's shuffle never drew one of her four cards, offline or online: her
   cards came round in a fixed order.
+- A key let go while a Polarity screen was open stayed held in the game.
+  Buttons could stop working in the next match, and the leave prompt could
+  switch between Leave and Stay on its own.
 
 ## [0.4.5] - 2026-12-01
 

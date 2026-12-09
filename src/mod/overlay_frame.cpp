@@ -384,8 +384,15 @@ void Draw(IDXGISwapChain* swapChain) {
             if (rooms.state == RoomsView::State::Room) {
                 playerChat = playing || roomTraining;
                 chatDrawn = true;
+                WatchChatPlayer cp;
+                cp.inSet = playing;
+                for (const TableView& t : rooms.tableViews) {
+                    if (!playing || !rooms.self) break;
+                    if (t.s.seat[0] == rooms.self) cp.opponent = t.s.seat[1];
+                    if (t.s.seat[1] == rooms.self) cp.opponent = t.s.seat[0];
+                }
                 WatchChatInput ci;
-                WatchChatDraw(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, rooms, !watchPanel && !g_visible, &ci);
+                WatchChatDraw(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, rooms, cp, !watchPanel && !g_visible, &ci);
                 if (!ci.send.empty() && !RoomsChat(ci.send)) {
                     Log("watch chat: a line held back (one a second)");
                     AddToast(TR(Str::hub_toast_slow_down), ImVec4(1, 0.8f, 0.4f, 1), 2);

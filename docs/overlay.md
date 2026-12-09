@@ -61,7 +61,10 @@ line and keeps typing; Enter with nothing typed, Escape or B stops. The chat
 draws after the hitboxes and the frame meter, on the same list, so it is
 over them.
 
-While the screens take the input, the game gets none of it. After they let
+While the screens take the input, the game gets none of it, except the keys
+let go: a key that went down before a screen opened and came up while it
+showed would otherwise stay held in the game after it closes (a dead button
+in the next match, or Back held, which keeps a player's input neutral). After they let
 go, the game still gets nothing until every button and key is up: the press
 that closed them was still held, and the game took it as a new press (a held
 A picked the main menu's Arcade). A key held longer than 3 s (stuck, or a pad
@@ -322,12 +325,16 @@ and Next show only where there is a game that way; the panel shows no
 results and no list of games, so nothing about the set is spoiled. The
 room chat over a set (`watch_chat.cpp`, for spectators and the two
 players) sits between the V-gauges at the bottom, clear of the round timer
-and the health bars: a tap of Back or Tab shows and hides it, and Back + Y
-or T starts typing (Tab and T only when the game's keyboard keys leave them
-free), with every key itself while typing. It
+and the health bars: a tap of Back shows and hides it, and Back + Y starts
+typing (on a keyboard, the keys the game assigns to Back and Y), with every
+key itself while typing. It
 shows the last lines that fit, newest at the bottom, without muted members'
 lines: each name in bold, its message indented by the name on the first
-line and wrapping under it. With nothing said yet there is no box.
+line and wrapping under it. Its bottom row is the line being typed or, when
+nobody types, "Back+Y to chat". With nothing said yet there is no box. For the
+set's two players it starts hidden: it shows for a line from
+their opponent, a tap of Back, or typing, never for other lines, and
+fades out 5 s after the last new line (or the end of their typing).
 
 My character is the select screen for one player, with the current loadout
 card where the other player would be. Confirm saves the pick (the menus'
