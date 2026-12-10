@@ -25,6 +25,7 @@
 #include "mod/local_input.h"
 #include "mod/files.h"
 #include "mod/flow.h"
+#include "mod/input_hints.h"
 #include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/overlay.h"
@@ -67,6 +68,7 @@ using lobby::SessionPhase;
 
 constexpr uint8_t kControlChannel = 1;
 constexpr uint8_t kGekkoChannel = 2;
+constexpr uint8_t kHintsChannel = 3; // input hints (input_hints.h); peers run the same build
 constexpr int kSettleFrames = 90;
 constexpr int kDirectJumpSeconds = 60;
 constexpr int kMenuAfterMatchFrames = 60 * 3;
@@ -372,9 +374,11 @@ private:
     bool sawFight_ = false;
     static constexpr int kEarlyMargin = 2;
 
+    void UpdateResimConfirmed();
     void UpdatePredictionWindow();
 
     void LogPace(float ahead, bool wait);
+    void LogHintsAb();
 
     uint8_t LockstepDelay();
 
@@ -530,7 +534,9 @@ private:
     unsigned rollbacksSeen_ = 0;
     uint8_t predictionWindow_ = 0;
     uint8_t inputDelay_ = 0;
-    bool resimConfirmed_ = false;
+    bool reportConfirmed_ = false; // the game is told which ticks are confirmed (online Training)
+    bool resimConfirmed_ = false;  // frames run on predictions run again once confirmed
+    int trainingNeedFrame_ = -1;   // the last frame run that needed confirmed ticks (online Training)
 
     struct Pace {
         std::chrono::steady_clock::time_point since{};
@@ -540,6 +546,17 @@ private:
         int focused = 0;
         float aheadSum = 0;
     } pace_;
+
+    // Fight frames and the counts at the last "hints: ab" line.
+    bool hintRollback_ = true; // applied to the session (HintsRollback)
+
+    struct HintsAb {
+        int frames = 0;
+        unsigned rollbacks = 0;
+        double replayed = 0;
+        GekkoHintStats peer{};
+        uint64_t sent = 0;
+    } hintsAb_;
 
     std::vector<uint64_t> streamOrder_;
 

@@ -79,5 +79,7 @@ int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback);
 // Online Training (Training tables, `nettraining`) and the Polarity training menu.
 bool ConfigOnlineTraining();
 bool ConfigTrainingMenu();
+// Input hint measuring (input_hints.h).
+bool ConfigInputHints();
 
 } // namespace sfv::mod

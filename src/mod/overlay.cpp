@@ -11,21 +11,9 @@ void LoadKeyboardMap() {
     static ULONGLONG readAt = 0;
     if (readAt && GetTickCount64() - readAt < 2000) return;
     readAt = GetTickCount64();
-    wchar_t local[MAX_PATH] = {};
-    if (!GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) return;
-    const std::wstring path = std::wstring(local) + L"\\StreetFighterV\\Saved\\Config\\WindowsNoEditor\\Input2.ini";
-    static const wchar_t* const kDefaults[kKeyboardSlots] = {L"W", L"S", L"D", L"A", L"B", L"N", L"G", L"H",
-                                                             L"K", L"J", L"Comma", L"M", L"Period", L"Slash", L"Enter", L"Escape"};
     int vk[kKeyboardSlots] = {};
     std::string names;
-    for (int slot = 0; slot < kKeyboardSlots; slot++) {
-        wchar_t value[64] = {};
-        GetPrivateProfileStringW(L"AssignKeyboard", (L"KeyboardKeys_" + std::to_wstring(slot)).c_str(), kDefaults[slot], value, 64, path.c_str());
-        std::string name;
-        for (const wchar_t* c = value; *c; c++) name += static_cast<char>(*c < 128 ? *c : '?');
-        vk[slot] = VirtualKeyOf(name);
-        names += (slot ? " " : "") + name;
-    }
+    InputReadKeyboardAssign(vk, &names);
     static std::string logged;
     if (names != logged) {
         logged = names;

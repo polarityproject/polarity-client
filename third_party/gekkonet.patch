@@ -1,8 +1,23 @@
 diff --git a/GekkoLib/include/gekkonet.h b/GekkoLib/include/gekkonet.h
-index 132d3cf..4dda69f 100644
+index 132d3cf..3d60be9 100644
 --- a/GekkoLib/include/gekkonet.h
 +++ b/GekkoLib/include/gekkonet.h
-@@ -236,6 +236,11 @@ GEKKONET_API void gekko_set_runahead(GekkoSession* session, unsigned char runahe
+@@ -194,6 +194,14 @@ typedef struct GekkoRollbackStats {
+     unsigned int total_stalls;
+ } GekkoRollbackStats;
+ 
++typedef struct GekkoHintStats {
++    unsigned int set;     // hints given with gekko_set_input_hint
++    unsigned int changed; // predictions a hint changed from repeating the previous input
++    unsigned int right;   // of those, confirmed as predicted
++    unsigned int wrong;   // of those, mispredicted
++    unsigned int rolled;  // rollbacks a hint started (gekko_set_hint_rollback)
++} GekkoHintStats;
++
+ // Public Facing API
+ 
+ // creates a session of the given type. the handle has to be empty.
+@@ -236,6 +244,30 @@ GEKKONET_API void gekko_set_runahead(GekkoSession* session, unsigned char runahe
  // a window of 0 stops predicting but still corrects earlier mispredictions.
  GEKKONET_API void gekko_set_input_prediction_window(GekkoSession* session, unsigned char window);
  
@@ -11,10 +26,29 @@ index 132d3cf..4dda69f 100644
 +// that a saved state cannot hold to frames whose inputs are confirmed.
 +GEKKONET_API void gekko_set_resim_confirmed(GekkoSession* session, bool on);
 +
++// a guess at a remote player's input from `frame` on. frames predicted after
++// it take the guess in place of the previous frame's input; frames predicted
++// already keep theirs. a guess replaces older ones at or after its frame and
++// is dropped once the real input for its frame has arrived.
++GEKKONET_API void gekko_set_input_hint(GekkoSession* session, int player, int frame, void* input);
++
++// while on, a hint that differs from the input frames already simulated were
++// predicted with also replaces their input and rolls back to the first of
++// them, rather than waiting for the real input.
++GEKKONET_API void gekko_set_hint_rollback(GekkoSession* session, bool on);
++
++// the frame a player's next input is stored at: for a local player the next
++// gekko_add_local_input (its delay included), for a remote one the next input
++// expected. -1 for other sessions.
++GEKKONET_API int gekko_next_input_frame(GekkoSession* session, int player);
++
++// copies the counts of a remote player's hints.
++GEKKONET_API void gekko_hint_stats(GekkoSession* session, int player, GekkoHintStats* stats);
++
  // hands the input of a local player to the session, once per player per frame.
  GEKKONET_API void gekko_add_local_input(GekkoSession* session, int player, void* input);
  
-@@ -248,6 +253,11 @@ GEKKONET_API GekkoSessionEvent** gekko_session_events(GekkoSession* session, int
+@@ -248,6 +280,11 @@ GEKKONET_API GekkoSessionEvent** gekko_session_events(GekkoSession* session, int
  // the amount of frames this session runs ahead of its slowest remote player, input delays included.
  GEKKONET_API float gekko_frames_ahead(GekkoSession* session);
  
@@ -27,41 +61,80 @@ index 132d3cf..4dda69f 100644
  GEKKONET_API int gekko_spectator_buffered_frames(GekkoSession* session);
  
 diff --git a/GekkoLib/include/private/input.h b/GekkoLib/include/private/input.h
-index c421132..4d7e131 100644
+index c421132..48881c2 100644
 --- a/GekkoLib/include/private/input.h
 +++ b/GekkoLib/include/private/input.h
-@@ -46,6 +46,8 @@ namespace Gekko {
+@@ -3,6 +3,7 @@
+ #include "gekko_types.h"
+ #include <deque>
+ #include <memory>
++#include <vector>
+ 
+ namespace Gekko {
+ 	struct GameInput {
+@@ -46,6 +47,14 @@ namespace Gekko {
  		
  		void SetInputPredictionWindow(u8 input_window);
  
 +		void SetResimConfirmed(bool on);
 +
++		void SetHint(Frame frame, u8* input);
++
++		void SetHintRollback(bool on);
++
++		void HintCounts(u32* set, u32* changed, u32* right, u32* wrong, u32* rolled) const;
++
  		Frame GetIncorrectPredictionFrame();
  
  		std::unique_ptr<GameInput> GetInput(Frame frame, bool prediction = false);
-@@ -61,6 +63,8 @@ namespace Gekko {
+@@ -61,6 +70,16 @@ namespace Gekko {
  	private:
  		void ResetPrediction();
  
 +		void MarkIncorrect(Frame frame);
 +
++		const u8* HintFor(Frame frame, Frame after) const;
++
++		void ApplyHint(Frame frame);
++
++		void DropHints();
++
++		void RollBackToHint(Frame frame);
++
  		u32 PreviousFrame(Frame frame);
  
  		bool HandleInputPrediction(Frame frame);
-@@ -70,6 +74,8 @@ namespace Gekko {
+@@ -70,6 +89,25 @@ namespace Gekko {
  	private:
  		bool _running_ahead;
  
 +		bool _resim_confirmed = false;
 +
++		struct Hint {
++			Frame frame;
++			std::vector<u8> input;
++		};
++
++		static const u32 MAX_HINTS = 8;
++
++		// sorted by frame, newest last.
++		std::deque<Hint> _hints;
++
++		// by frame % buffer size: the prediction there came from a hint.
++		std::vector<bool> _hinted;
++
++		u32 _hints_set = 0, _hints_changed = 0, _hints_right = 0, _hints_wrong = 0, _hints_rolled = 0;
++
++		bool _hint_rollback = false;
++
  		u8 _input_delay;
  
  		u8 _input_prediction_window;
 diff --git a/GekkoLib/include/private/session/game_session.h b/GekkoLib/include/private/session/game_session.h
-index 3718f9c..b693ad6 100644
+index 3718f9c..6029144 100644
 --- a/GekkoLib/include/private/session/game_session.h
 +++ b/GekkoLib/include/private/session/game_session.h
-@@ -41,6 +41,10 @@ namespace Gekko {
+@@ -41,6 +41,18 @@ namespace Gekko {
  
          f32 FramesAhead() override;
  
@@ -69,37 +142,76 @@ index 3718f9c..b693ad6 100644
 +
 +        void SetResimConfirmed(bool on) override { _sync.SetResimConfirmed(on); }
 +
++        void SetInputHint(i32 player, i32 frame, void* input) override { _sync.SetInputHint(player, frame, (u8*)input); }
++
++        void SetHintRollback(bool on) override { _sync.SetHintRollback(on); }
++
++        i32 NextInputFrame(i32 player) override { return _sync.NextInputFrame(player); }
++
++        void HintStats(i32 player, GekkoHintStats* stats) override;
++
          void NetworkStats(i32 player, GekkoNetworkStats* stats) override;
  
          void RollbackStats(GekkoRollbackStats* stats) override;
 diff --git a/GekkoLib/include/private/session/session.h b/GekkoLib/include/private/session/session.h
-index 9e4575a..b0c6784 100644
+index 9e4575a..5323332 100644
 --- a/GekkoLib/include/private/session/session.h
 +++ b/GekkoLib/include/private/session/session.h
-@@ -17,6 +17,8 @@ struct GekkoSession {
+@@ -17,6 +17,12 @@ struct GekkoSession {
      virtual GekkoGameEvent** UpdateSession(i32* count) = 0;
      virtual GekkoSessionEvent** Events(i32* count) = 0;
      virtual f32 FramesAhead() { return 0.f; }
 +    virtual i32 ConfirmedFrame() { return -1; }
 +    virtual void SetResimConfirmed(bool on) {}
++    virtual void SetInputHint(i32 player, i32 frame, void* input) {}
++    virtual void SetHintRollback(bool on) {}
++    virtual i32 NextInputFrame(i32 player) { return -1; }
++    virtual void HintStats(i32 player, GekkoHintStats* stats) { *stats = GekkoHintStats(); }
      virtual i32 SpectatorBufferedFrames() { return 0; }
      virtual void NetworkStats(i32 player, GekkoNetworkStats* stats) {}
      virtual void RollbackStats(GekkoRollbackStats* stats) { *stats = GekkoRollbackStats(); }
 diff --git a/GekkoLib/include/private/sync.h b/GekkoLib/include/private/sync.h
-index 6f7379b..bdc1789 100644
+index 6f7379b..c805b94 100644
 --- a/GekkoLib/include/private/sync.h
 +++ b/GekkoLib/include/private/sync.h
-@@ -35,6 +35,8 @@ namespace Gekko {
+@@ -35,6 +35,16 @@ namespace Gekko {
  
  		void SetInputPredictionWindow(Handle player, u8 input_window);
  
 +		void SetResimConfirmed(bool on);
 +
++		void SetInputHint(Handle player, Frame frame, u8* input);
++
++		void SetHintRollback(bool on);
++
++		Frame NextInputFrame(Handle player);
++
++		InputBuffer* PlayerInputs(Handle player);
++
  		Frame GetCurrentFrame() const;
  
  		void SetCurrentFrame(Frame frame);
+diff --git a/GekkoLib/src/game_session.cpp b/GekkoLib/src/game_session.cpp
+index 903b93d..26df145 100644
+--- a/GekkoLib/src/game_session.cpp
++++ b/GekkoLib/src/game_session.cpp
+@@ -312,6 +312,14 @@ void Gekko::GameSession::RollbackStats(GekkoRollbackStats* stats)
+     stats->total_stalls = _rollback_stats.stalls;
+ }
+ 
++void Gekko::GameSession::HintStats(i32 player, GekkoHintStats* stats)
++{
++    *stats = GekkoHintStats();
++    if (InputBuffer* inputs = _sync.PlayerInputs(player)) {
++        inputs->HintCounts(&stats->set, &stats->changed, &stats->right, &stats->wrong, &stats->rolled);
++    }
++}
++
+ void Gekko::GameSession::NetworkPoll()
+ {
+     Poll();
 diff --git a/GekkoLib/src/gekkonet.cpp b/GekkoLib/src/gekkonet.cpp
-index 3275b02..ee59fdb 100644
+index 3275b02..b76ce76 100644
 --- a/GekkoLib/src/gekkonet.cpp
 +++ b/GekkoLib/src/gekkonet.cpp
 @@ -86,6 +86,11 @@ void gekko_set_input_prediction_window(GekkoSession* session, unsigned char wind
@@ -114,10 +226,30 @@ index 3275b02..ee59fdb 100644
  void gekko_add_local_input(GekkoSession* session, int player, void* input)
  {
      session->AddLocalInput(player, input);
-@@ -106,6 +111,11 @@ float gekko_frames_ahead(GekkoSession* session)
+@@ -106,6 +111,31 @@ float gekko_frames_ahead(GekkoSession* session)
      return session->FramesAhead();
  }
  
++void gekko_set_input_hint(GekkoSession* session, int player, int frame, void* input)
++{
++    session->SetInputHint(player, frame, input);
++}
++
++void gekko_set_hint_rollback(GekkoSession* session, bool on)
++{
++    session->SetHintRollback(on);
++}
++
++int gekko_next_input_frame(GekkoSession* session, int player)
++{
++    return session->NextInputFrame(player);
++}
++
++void gekko_hint_stats(GekkoSession* session, int player, GekkoHintStats* stats)
++{
++    session->HintStats(player, stats);
++}
++
 +int gekko_confirmed_frame(GekkoSession* session)
 +{
 +    return session->ConfirmedFrame();
@@ -127,20 +259,89 @@ index 3275b02..ee59fdb 100644
  {
      return session->SpectatorBufferedFrames();
 diff --git a/GekkoLib/src/input.cpp b/GekkoLib/src/input.cpp
-index 746283d..c2816ad 100644
+index 746283d..10f0dcd 100644
 --- a/GekkoLib/src/input.cpp
 +++ b/GekkoLib/src/input.cpp
-@@ -89,6 +89,9 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
+@@ -37,6 +37,10 @@ void Gekko::InputBuffer::Init(u8 delay, u8 input_window, u32 input_size, u32 buf
+ 
+     _incorrent_predicted_inputs.clear();
+ 
++    _hints.clear();
++    _hinted.assign(buffer_size, false);
++    _hints_set = _hints_changed = _hints_right = _hints_wrong = _hints_rolled = 0;
++
+ 	// init GameInput array
+     _empty_input = std::make_unique<u8[]>(_input_size);
+     std::memset(_empty_input.get(), 0, _input_size);
+@@ -65,10 +69,17 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
+     }
+ 
+     const Frame idx = frame % _buff_size;
++    const bool hinted = !_hinted.empty() && _hinted[idx];
++    if (hinted) {
++        _hinted[idx] = false;
++    }
+     if (_first_predicted_input == frame) {
+         if (!_inputs[idx]->IsEqualTo(input)) {
+-            // incorrect prediction
+-            _incorrent_predicted_inputs.push_back(_first_predicted_input);
++            // incorrect prediction. sorted: a hint may have marked a later frame already.
++            MarkIncorrect(_first_predicted_input);
++            if (hinted) {
++                _hints_wrong++;
++            }
+ 
+             // last prediction frame ? add correct input and reset prediction
+             if (_first_predicted_input == _last_predicted_input) {
+@@ -76,11 +87,21 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
+                 ResetPrediction();
+             } else {
+ 
+-                // repeat the correct inputs instead of the wrong one.
++                // repeat the correct inputs instead of the wrong one, or a
++                // hint's input from the hint's frame on: these frames run again.
+                 const Frame diff = _last_predicted_input - _first_predicted_input;
++                const u8* prev_hint = nullptr;
+                 for (Frame i = 0; i <= diff; i++) {
+                     const Frame pred_frame = _first_predicted_input + i;
+-                    _inputs[pred_frame % _buff_size]->Init(pred_frame, input, _input_size);
++                    const u8* hint = i > 0 ? HintFor(pred_frame, frame) : nullptr;
++                    const Frame pred_idx = pred_frame % _buff_size;
++                    _inputs[pred_idx]->Init(pred_frame, hint ? (u8*)hint : input, _input_size);
++                    // counted on the first frame a hint changes, as when predicting.
++                    _hinted[pred_idx] = hint && hint != prev_hint && !_inputs[pred_idx]->IsEqualTo(input);
++                    if (_hinted[pred_idx]) {
++                        _hints_changed++;
++                    }
++                    prev_hint = hint;
+                 }
+ 
+                 // move along this frame since the previous is verified now.
+@@ -89,6 +110,12 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
          } else {
  
              // correct prediction
++            if (hinted) {
++                _hints_right++;
++            }
 +            if (_resim_confirmed) {
 +                MarkIncorrect(frame);
 +            }
              if (_first_predicted_input == _last_predicted_input) {
                  ResetPrediction();
              } else {
-@@ -123,6 +126,11 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
+@@ -102,6 +129,10 @@ void Gekko::InputBuffer::AddInput(Frame frame, u8* input)
+ 
+     // always advance the buffer
+     _last_received_input++;
++
++    while (!_hints.empty() && _hints.front().frame <= _last_received_input) {
++        _hints.pop_front();
++    }
+ }
+ 
+ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
+@@ -123,6 +154,11 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
      _inputs[idx]->Init(frame, input, _input_size);
  
      // register the frame as a misprediction so the next rollback corrects it.
@@ -152,7 +353,7 @@ index 746283d..c2816ad 100644
      // keep the queue sorted so the front stays the lowest incorrect frame.
      auto it = std::lower_bound(
          _incorrent_predicted_inputs.begin(),
-@@ -135,6 +143,11 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
+@@ -135,6 +171,106 @@ void Gekko::InputBuffer::OverwriteInput(Frame frame, u8* input)
      }
  }
  
@@ -161,14 +362,133 @@ index 746283d..c2816ad 100644
 +    _resim_confirmed = on;
 +}
 +
++void Gekko::InputBuffer::SetHint(Frame frame, u8* input)
++{
++    if (_input_size == 0 || frame <= _last_received_input) {
++        return;
++    }
++
++    // the newest guess wins from its frame on.
++    while (!_hints.empty() && _hints.back().frame >= frame) {
++        _hints.pop_back();
++    }
++    _hints.push_back({ frame, std::vector<u8>(input, input + _input_size) });
++    while (_hints.size() > MAX_HINTS) {
++        _hints.pop_front();
++    }
++    _hints_set++;
++    if (_hint_rollback) {
++        RollBackToHint(frame);
++    }
++}
++
++void Gekko::InputBuffer::SetHintRollback(bool on)
++{
++    _hint_rollback = on;
++}
++
++void Gekko::InputBuffer::RollBackToHint(Frame frame)
++{
++    if (_first_predicted_input == GameInput::NULL_FRAME || frame > _last_predicted_input) {
++        return;
++    }
++
++    // frames from the hint on that were predicted otherwise take the hint and
++    // run again from the first of them.
++    Frame first_changed = GameInput::NULL_FRAME;
++    for (Frame f = std::max(frame, _first_predicted_input); f <= _last_predicted_input; f++) {
++        const u8* hint = HintFor(f, _last_received_input);
++        const Frame idx = f % _buff_size;
++        if (!hint || _inputs[idx]->IsEqualTo((u8*)hint)) {
++            continue;
++        }
++        _inputs[idx]->Init(f, (u8*)hint, _input_size);
++        _hinted[idx] = first_changed == GameInput::NULL_FRAME;
++        if (first_changed == GameInput::NULL_FRAME) {
++            first_changed = f;
++        }
++    }
++    if (first_changed != GameInput::NULL_FRAME) {
++        _hints_changed++;
++        _hints_rolled++;
++        MarkIncorrect(first_changed);
++    }
++}
++
++void Gekko::InputBuffer::HintCounts(u32* set, u32* changed, u32* right, u32* wrong, u32* rolled) const
++{
++    *set = _hints_set;
++    *changed = _hints_changed;
++    *right = _hints_right;
++    *wrong = _hints_wrong;
++    *rolled = _hints_rolled;
++}
++
++const u8* Gekko::InputBuffer::HintFor(Frame frame, Frame after) const
++{
++    // the newest hint at or before the frame, past `after`.
++    for (auto it = _hints.rbegin(); it != _hints.rend(); ++it) {
++        if (it->frame <= after) {
++            break;
++        }
++        if (it->frame <= frame) {
++            return it->input.data();
++        }
++    }
++    return nullptr;
++}
++
++void Gekko::InputBuffer::ApplyHint(Frame frame)
++{
++    const Frame idx = frame % _buff_size;
++    _hinted[idx] = false;
++    const u8* hint = HintFor(frame, _last_received_input);
++    if (!hint || _inputs[idx]->IsEqualTo((u8*)hint)) {
++        return;
++    }
++    _inputs[idx]->Init(frame, (u8*)hint, _input_size);
++    _hinted[idx] = true;
++    _hints_changed++;
++}
++
++void Gekko::InputBuffer::DropHints()
++{
++    _hints.clear();
++    std::fill(_hinted.begin(), _hinted.end(), false);
++}
++
  void Gekko::InputBuffer::SetDelay(u8 delay)
  {
  	// early return AddLocalInput will handle it
+@@ -199,6 +335,7 @@ void Gekko::InputBuffer::SetLastReceivedFrame(Frame frame)
+     _last_received_input = frame;
+     ResetPrediction();
+     _incorrent_predicted_inputs.clear();
++    DropHints();
+ }
+ 
+ void Gekko::InputBuffer::ClearIncorrectFrames(Frame clear_limit)
+@@ -222,6 +359,7 @@ bool Gekko::InputBuffer::HandleInputPrediction(Frame frame)
+ 			_inputs[frame % _buff_size]->Init(_inputs[prev_input % _buff_size].get());
+ 			_inputs[frame % _buff_size]->frame = frame;
+ 		}
++		ApplyHint(frame);
+ 		// set prediction values
+ 		_first_predicted_input = frame;
+ 		_last_predicted_input = frame;
+@@ -233,6 +371,7 @@ bool Gekko::InputBuffer::HandleInputPrediction(Frame frame)
+ 		if (_input_prediction_window > diff) {
+ 			_inputs[frame % _buff_size]->Init(_inputs[prev_input % _buff_size].get());
+ 			_inputs[frame % _buff_size]->frame = frame;
++			ApplyHint(frame);
+ 			// move the last predicted input along with the requested frame
+ 			_last_predicted_input = frame;
+ 			return true;
 diff --git a/GekkoLib/src/sync.cpp b/GekkoLib/src/sync.cpp
-index 086ab69..2376367 100644
+index 086ab69..459319f 100644
 --- a/GekkoLib/src/sync.cpp
 +++ b/GekkoLib/src/sync.cpp
-@@ -125,6 +125,13 @@ void Gekko::SyncSystem::SetInputPredictionWindow(Handle player, u8 input_window)
+@@ -125,6 +125,38 @@ void Gekko::SyncSystem::SetInputPredictionWindow(Handle player, u8 input_window)
  	_input_buffers[player].SetInputPredictionWindow(input_window);
  }
  
@@ -177,6 +497,31 @@ index 086ab69..2376367 100644
 +	for (int i = 0; i < _num_players; i++) {
 +		_input_buffers[i].SetResimConfirmed(on);
 +	}
++}
++
++void Gekko::SyncSystem::SetInputHint(Handle player, Frame frame, u8* input)
++{
++	if (InputBuffer* inputs = PlayerInputs(player)) {
++		inputs->SetHint(frame, input);
++	}
++}
++
++void Gekko::SyncSystem::SetHintRollback(bool on)
++{
++	for (int i = 0; i < _num_players; i++) {
++		_input_buffers[i].SetHintRollback(on);
++	}
++}
++
++Frame Gekko::SyncSystem::NextInputFrame(Handle player)
++{
++	InputBuffer* inputs = PlayerInputs(player);
++	return inputs ? inputs->GetLastReceivedFrame() + 1 : GameInput::NULL_FRAME;
++}
++
++Gekko::InputBuffer* Gekko::SyncSystem::PlayerInputs(Handle player)
++{
++	return player >= 0 && player < _num_players ? &_input_buffers[player] : nullptr;
 +}
 +
  Frame Gekko::SyncSystem::GetCurrentFrame() const

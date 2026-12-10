@@ -47,6 +47,13 @@ PackedInput TrainingNetLocalInput(PackedInput raw);
 // Before every tick, replayed ones too: applies the owner's action, clears the
 // byte from both inputs and gives each fighter its player's input.
 void TrainingNetTick(FrameInputs* inputs);
+// Whether the last tick run has something that runs on confirmed ticks only
+// (the dummy as Dummy, CPU or Playback Recording, the held menu, a restart,
+// recording or recordings load waiting). False with the dummy Player
+// Controlled and the menu closed: those ticks run as in versus.
+bool TrainingNetNeedsConfirmed();
+// Whether any tick run since the last call needed confirmed ticks; clears it.
+bool TrainingNetTakeNeedSeen();
 // This game holds the menu: P1's player, or P2's after a swap.
 bool TrainingNetOwnsMenu();
 // The battle is held by the other player's menu.

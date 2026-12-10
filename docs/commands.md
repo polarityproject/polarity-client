@@ -135,6 +135,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `savetex <name\|path>...` | each texture's top mip to `Polarity\textures\<name>.dds` |
 | `paktex on\|off \| status \| show <path> [max side] \| save <path> [max side] \| format <path> \| dump <path>` | textures read from the paks (pak_textures.h) |
 | `keyconfigs` | every user profile's button settings |
+| `hints [on \| always \| off \| period <ms> \| rollback on\|off \| trace on\|off]` | input hints (`input_hints.h`): polled and sent during netplay fights, everywhere, or off; how often the poller polls (2 ms by default); whether a peer's hint that contradicts frames already run rolls back at once (on by default); with nothing, the "hints:" counts now; `trace`: a log line per hint sent and received and per change of the input sent, for timing studies |
 | `layout [16 hex values]` | logs pad 0's live Button Settings table, or replaces it for this run ([local-input.md](local-input.md)) |
 | `keys <key names> [hold ms]` | presses keys through the system, the game's window brought to the front first (an Alt tap lets a process that is not in front take it): letters, digits, `up down left right enter`. It logs how many the desktop took: none while locked or in a disconnected remote session |
 | `input2 <key> <value>`, `input2 restore` | a key of `[AssignKeyboard]` in the game's Input2.ini, from the next start; the first change keeps a backup |

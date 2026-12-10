@@ -57,7 +57,14 @@ struct alignas(8) Shared {
     uint8_t recording = 0;
     uint8_t recordStop = 0;              // a pause during the recording, for the next confirmed tick
     uint16_t lastKeys[kNumPlayers] = {}; // each battle pad's directions and buttons on the tick before
+    uint8_t needTail = 0;                // ticks that still need confirmed ticks after the last that did
+    uint8_t needs = 0;                   // this tick needs confirmed ticks (NeedsConfirmedTicks)
 };
+
+// Leaving CPU or Dummy, the game resets the dummy's CPU part and controller on
+// the ticks after the change (seen: the CPU's think timer on the first tick).
+// Those must still run confirmed only.
+constexpr uint8_t kNeedTailTicks = 60;
 
 Shared g_shared;
 // This tick's directions and buttons per battle pad: held, and new since the tick before.
@@ -85,6 +92,8 @@ bool g_screenOpen = false;
 std::array<int32_t, kTrainingRecordOptionCount> g_screenEdits{}, g_screenStart{};
 // The owner's game screen asked for a recording: its closing sends no resume.
 bool g_recordQueued = false;
+// A tick since the last TrainingNetTakeNeedSeen needed confirmed ticks.
+std::atomic<bool> g_needSeen{false};
 
 void Queue(uint8_t action, uint16_t value = 0) {
     std::lock_guard lock(g_outboxMutex);
@@ -114,6 +123,19 @@ PackedInput Sending(bool owner) {
 }
 
 int Owner() { return g_shared.swapped ? 1 : 0; }
+
+// Whether this tick's state has something that runs on confirmed ticks only:
+// the dummy as Dummy, CPU or Playback Recording (the CPU's think and the
+// dummy controller), the held menu (its options and actions), or a restart,
+// recording or recordings load waiting for a confirmed tick. Player Controlled
+// with the menu closed has none: its ticks run as in versus, once the tail
+// after the last tick that had some has run out (TrainingNetTick).
+bool NeedsConfirmedTicks() {
+    if (g_shared.held || g_shared.restartPending || g_shared.recordStart || g_shared.recording || g_shared.recordStop) return true;
+    if (g_haveRecords && g_recordsOwner != Owner()) return true;
+    const int32_t* live = TrainingLiveOptions();
+    return !live || live[static_cast<int>(TrainingOption::Status)] != static_cast<int>(TrainingStatus::Player);
+}
 
 void Apply(uint8_t action, uint8_t seq, int32_t value) {
     const auto ahead = static_cast<uint8_t>(seq - g_loggedSeq);
@@ -235,6 +257,8 @@ void OnPauseLeftOut(bool on) {
 
 void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::array<TrainingRecordSet, kNumPlayers>* records) {
     g_shared = Shared{};
+    g_shared.needTail = kNeedTailTicks;
+    g_shared.needs = 1;
     g_local = localPlayer;
     g_startWas = false;
     g_characterSelect = false;
@@ -260,6 +284,8 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::
     TrainingIgnoreGamePauses(true);
     TrainingSetPauseLeftOutHandler(&OnPauseLeftOut);
     TrainingAiThinkConfirmedOnly(true);
+    TrainingAiSetTickNeedsConfirmed(true);
+    g_needSeen = true;
     g_active = true;
     Log("training net: on, this game is P%d%s", localPlayer + 1, set ? "" : " (no live options yet)");
 }
@@ -359,7 +385,16 @@ void TrainingNetTick(FrameInputs* in) {
         g_keysPressed[i] = keys & ~g_shared.lastKeys[i];
         g_shared.lastKeys[i] = keys;
     }
+    if (NeedsConfirmedTicks()) g_shared.needTail = kNeedTailTicks;
+    else if (g_shared.needTail) g_shared.needTail--;
+    g_shared.needs = g_shared.needTail ? 1 : 0;
+    TrainingAiSetTickNeedsConfirmed(g_shared.needs);
+    if (g_shared.needs) g_needSeen = true;
 }
+
+bool TrainingNetNeedsConfirmed() { return g_active && g_shared.needs; }
+
+bool TrainingNetTakeNeedSeen() { return g_needSeen.exchange(false); }
 
 uint32_t TrainingNetPadKeys(int pad, bool pressed) {
     if (pad < 0 || pad >= kNumPlayers) return 0;

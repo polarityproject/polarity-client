@@ -46,6 +46,7 @@ DtorFn g_origDtor = nullptr;
 TaskFn g_origTask = nullptr;
 std::atomic<bool> g_confirmedOnly{false};
 std::atomic<bool> g_tickConfirmed{true};
+std::atomic<bool> g_tickNeedsConfirmed{true};
 std::atomic<uint32_t> g_skipped{0};
 std::mutex g_mutex;
 std::vector<uint8_t*> g_parts;
@@ -116,7 +117,9 @@ void TrainingAiSetTickConfirmed(bool confirmed) { g_tickConfirmed = confirmed; }
 
 bool TrainingAiTickConfirmed() { return g_tickConfirmed; }
 
-bool TrainingAiSkipsTick() { return g_confirmedOnly && !g_tickConfirmed; }
+void TrainingAiSetTickNeedsConfirmed(bool needs) { g_tickNeedsConfirmed = needs; }
+
+bool TrainingAiSkipsTick() { return g_confirmedOnly && g_tickNeedsConfirmed && !g_tickConfirmed; }
 
 std::vector<uint8_t*> TrainingAiParts() {
     std::lock_guard lock(g_mutex);

@@ -22,7 +22,8 @@ FetchContent_Declare(gekkonet
   GIT_TAG 9da2363d7c5a68cc77f8dfe2da7cf51d3afe3bee # 2026-10-25
   # The mod's changes: gekko_confirmed_frame, so saves that can never be
   # loaded skip their copy (src/core/netplay.cpp), and gekko_set_resim_confirmed
-  # (online Training's CPU, docs/online-training.md). The wire protocol is unchanged.
+  # (online Training's CPU, docs/online-training.md), and input hints
+  # (gekko_set_input_hint, src/mod/input_hints.h). The wire protocol is unchanged.
   PATCH_COMMAND ${CMAKE_COMMAND} -DPATCH=${CMAKE_CURRENT_SOURCE_DIR}/third_party/gekkonet.patch
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/apply-patch.cmake
   SOURCE_SUBDIR GekkoLib)
@@ -150,6 +151,7 @@ add_library(sfvcore STATIC
   src/core/update_info.cpp
   src/core/texture_package.cpp
   src/core/key_names.cpp
+  src/core/input_hints_model.cpp
   src/core/look.cpp
   src/core/pick_check.cpp
   src/core/bad_pick.cpp
@@ -194,8 +196,10 @@ target_link_libraries(polarity_cli PRIVATE sfvcore sfvtestbed)
 
 enable_testing()
 # src/mod/migrate.cpp: the move from SFVR's file names, tested on temporary folders.
-add_executable(sfvtests tests/tests.cpp tests/test_assets.cpp tests/test_files.cpp tests/test_keeper.cpp tests/test_netplay.cpp tests/test_recording.cpp $<$<BOOL:${WIN32}>:src/mod/migrate.cpp>)
+add_executable(sfvtests tests/tests.cpp tests/test_assets.cpp tests/test_files.cpp tests/test_keeper.cpp tests/test_netplay.cpp tests/test_recording.cpp tests/test_hints.cpp $<$<BOOL:${WIN32}>:src/mod/migrate.cpp>)
 target_link_libraries(sfvtests PRIVATE sfvcore sfvtestbed bcrypt)
+# The hint tests drive GekkoNet's InputBuffer, a private header.
+target_include_directories(sfvtests PRIVATE ${gekkonet_SOURCE_DIR}/GekkoLib/include/private)
 add_test(NAME sfvtests COMMAND sfvtests WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 # The strings table check: the good table passes, each bad one fails.
 add_test(NAME strings_good COMMAND polarity_strings ${CMAKE_SOURCE_DIR}/tests/strings/good.tsv ${CMAKE_BINARY_DIR}/strings_good.h)
@@ -297,6 +301,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/netplay_jump.cpp
     src/mod/netplay_match.cpp
     src/mod/local_input.cpp
+    src/mod/input_hints.cpp
     src/mod/commands_session.cpp
     src/mod/commands_objects.cpp
     src/mod/commands_battle.cpp

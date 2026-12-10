@@ -1,4 +1,5 @@
 #include "mod/netplay_internal.h"
+#include "mod/input_hints.h"
 
 #include "core/text.h"
 
@@ -42,7 +43,10 @@ bool NetplayDriver::FrameWhileRunning(SfvGame& game) {
     const bool wait = waitFrames_ > 0;
     if (wait) waitFrames_--;
     LogPace(ahead, wait);
-    if (!wait && !FlowResultsHeld()) session_->Update();
+    if (!wait && !FlowResultsHeld()) {
+        session_->Update();
+        HintsNoteSent(session_->NextLocalInputFrame(), session_->LastLocalInput());
+    }
     sessionSyncing_ = session_->Phase() == NetplayPhase::Syncing;
     if (s == State::Running && TrainingNetTakeCharacterSelect()) {
         Log("netplay: character select from Training");
@@ -265,6 +269,32 @@ bool NetplayDriver::FrameWhileWatching(SfvGame& game) {
     return true;
 }
 
+// Online Training runs some things on confirmed ticks only (TrainingNetNeedsConfirmed).
+// While a frame that needs them may still run on a prediction, every frame run
+// on a prediction runs again once confirmed. A tick's need is part of its
+// state, so both games agree on it; the frames before the first such tick
+// confirm as in versus.
+void NetplayDriver::UpdateResimConfirmed() {
+    const bool training = TrainingNetActive();
+    if (training != reportConfirmed_) {
+        session_->SetReportConfirmed(training);
+        reportConfirmed_ = training;
+    }
+    bool resim = false;
+    if (training) {
+        const bool needsNow = TrainingNetNeedsConfirmed();
+        if (TrainingNetTakeNeedSeen() || needsNow) trainingNeedFrame_ = session_->NextFrame() - 1;
+        resim = needsNow || session_->InputsConfirmedThrough() < trainingNeedFrame_;
+    } else {
+        trainingNeedFrame_ = -1;
+    }
+    if (resim != resimConfirmed_) {
+        session_->SetResimConfirmed(resim);
+        Log("netplay: frames run on predictions %s from frame %d", resim ? "run again once confirmed" : "stand when right", session_->NextFrame());
+        resimConfirmed_ = resim;
+    }
+}
+
 void NetplayDriver::UpdatePredictionWindow() {
     if (const bool inFight = FlowRoundInFight(); inFight != loggedInFight_) {
         loggedInFight_ = inFight;
@@ -275,11 +305,17 @@ void NetplayDriver::UpdatePredictionWindow() {
     const bool transition = options_.lockstepTransitions && !inFight && (sawFight_ || FlowRoundCallRunning());
     const bool fight = (!options_.lockstepPresentation || inFight) && !transition;
     const uint8_t window = fight ? options_.predictionWindow : 0;
-    if (const bool training = TrainingNetActive(); training != resimConfirmed_) {
-        session_->SetResimConfirmed(training);
-        Log("netplay: frames run on predictions %s from frame %d", training ? "run again once confirmed" : "stand when right",
-            session_->NextFrame());
-        resimConfirmed_ = training;
+    UpdateResimConfirmed();
+    // Hints shorten rollbacks; with every predicted frame run again once
+    // confirmed they cannot, so the poller waits.
+    if (window > 0 && role_ == Role::Player) {
+        if (!resimConfirmed_) HintsNoteFight();
+        LogHintsAb();
+    }
+    session_->SetHintTrace(HintsTrace());
+    if (const bool hintRollback = HintsRollback(); hintRollback != hintRollback_) {
+        session_->SetHintRollback(hintRollback);
+        hintRollback_ = hintRollback;
     }
     const int frame = session_->NextFrame();
     if (FlowRoundCallRunning()) {
@@ -337,6 +373,28 @@ void NetplayDriver::LogPace(float ahead, bool wait) {
     pace_ = {};
     pace_.since = now;
     pace_.frame = frame;
+}
+
+// Per 600 fight frames: the rollbacks, what the peer's hints did and what this
+// side sent, for comparing hints on and off (polarity-notes plan
+// subframe-input-hints.md, Phase 2).
+void NetplayDriver::LogHintsAb() {
+    if (++hintsAb_.frames < kPaceLogFrames) return;
+    const GekkoRollbackStats rb = session_->RollbackStats();
+    const GekkoHintStats peer = session_->HintStats();
+    const uint64_t sent = HintsSentTotal();
+    const double replayed = rb.total_count * static_cast<double>(rb.avg_frames);
+    const unsigned rollbacks = rb.total_count - hintsAb_.rollbacks;
+    const double replayedHere = replayed - hintsAb_.replayed;
+    static const char* const kModes[] = {"off", "on", "always"};
+    Log("hints: ab: %d fight frames, hints %s every %d ms, rollback on hints %s, delay %u; %u rollbacks, %.0f frames "
+        "replayed (%.2f a rollback); the peer's hints: %u set, %u changed predictions, %u right, %u wrong, %u "
+        "rollbacks; %llu sent",
+        hintsAb_.frames, kModes[static_cast<int>(HintsCurrentMode())], HintsPeriod(), hintRollback_ ? "on" : "off",
+        inputDelay_, rollbacks, replayedHere, rollbacks ? replayedHere / rollbacks : 0.0, peer.set - hintsAb_.peer.set,
+        peer.changed - hintsAb_.peer.changed, peer.right - hintsAb_.peer.right, peer.wrong - hintsAb_.peer.wrong,
+        peer.rolled - hintsAb_.peer.rolled, static_cast<unsigned long long>(sent - hintsAb_.sent));
+    hintsAb_ = {0, rb.total_count, replayed, peer, sent};
 }
 
 uint8_t NetplayDriver::LockstepDelay() {
@@ -418,6 +476,7 @@ void NetplayDriver::FinishMatch(SfvGame& game, bool keepSetup) {
                       session_->NextFrame(), rb.total_count, rb.max_frames, session_->DesyncCount());
         Log("netplay: match %s: %s; recording %s", Hex64(liveMatch_).substr(0, 8).c_str(), summary, path.c_str());
         WriteMatchLog(path, rf, summary);
+        HintsSetLink(nullptr, 0, 0);
         session_.reset();
     }
     if (spectate_) {

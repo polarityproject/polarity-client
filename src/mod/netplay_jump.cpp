@@ -252,6 +252,7 @@ void NetplayDriver::StartSession(SfvGame& game) {
     game.localPadSlot = 0;
     game.bothPadsLocal = false;
     game.localInput = &InputMappedLocal;
+    nc.hints = &mux_->Channel(kHintsChannel);
     session_ = std::make_unique<NetplaySession>(game, *gekko_, nc);
     game.CaptureStartProbe("at the session's start");
     session_->onDesync = [this, &game](const DesyncInfo& d, const ReplayFile& rf) {
@@ -270,6 +271,11 @@ void NetplayDriver::StartSession(SfvGame& game) {
         return;
     }
     layoutAtStart_ = game.LayoutVersion();
+    HintsSetLink(nc.hints, peer_, matchId_);
+    hintRollback_ = HintsRollback();
+    session_->SetHintRollback(hintRollback_);
+    hintsAb_ = {};
+    hintsAb_.sent = HintsSentTotal();
     sessionSyncing_ = true;
     framesRun_ = 0;
     waitFrames_ = 0;
@@ -284,7 +290,9 @@ void NetplayDriver::StartSession(SfvGame& game) {
     streamed_ = 0;
     predictionWindow_ = options_.predictionWindow;
     inputDelay_ = nc.inputDelay;
+    reportConfirmed_ = false;
     resimConfirmed_ = false;
+    trainingNeedFrame_ = -1;
     roundCallFrame_ = -1;
     loweredEarly_ = false;
     sawFight_ = false;

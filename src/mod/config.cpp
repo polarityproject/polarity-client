@@ -238,7 +238,7 @@ std::map<std::string, PlayerSetup> ConfigReadLoadouts(const std::wstring& path) 
 
 namespace {
 std::wstring g_mainIni;
-bool g_onlineTraining = false, g_trainingMenu = false;
+bool g_onlineTraining = false, g_trainingMenu = false, g_inputHints = false;
 } // namespace
 
 std::wstring ConfigMainIniPath() { return g_mainIni; }
@@ -246,6 +246,8 @@ std::wstring ConfigMainIniPath() { return g_mainIni; }
 bool ConfigOnlineTraining() { return g_onlineTraining; }
 
 bool ConfigTrainingMenu() { return g_trainingMenu; }
+
+bool ConfigInputHints() { return g_inputHints; }
 
 int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback) {
     return g_mainIni.empty() ? fallback : static_cast<int>(GetPrivateProfileIntW(section, key, fallback, g_mainIni.c_str()));
@@ -273,6 +275,7 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
     c.verbose = ReadInt(path, L"probe", L"verbose", 0) != 0;
     g_onlineTraining = ReadInt(path, L"debug", L"online_training", 0) != 0;
     g_trainingMenu = ReadInt(path, L"debug", L"training_menu", 0) != 0;
+    g_inputHints = ReadInt(path, L"debug", L"input_hints", 0) != 0;
 
     c.localPlayer = ReadInt(path, L"netplay", L"local_player", 0);
     c.inputDelay = ReadInt(path, L"netplay", L"input_delay", 2);

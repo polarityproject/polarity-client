@@ -10,6 +10,12 @@ namespace sfv {
 // Human-ish input: random directions and buttons held for a few frames.
 PackedInput MasherInput(uint64_t seed, int poll, int player);
 
+// Input hints each side sends its peer once per rendered frame, on their own
+// loopback with the same link, one frame before the input itself.
+enum class MockHints { None,
+                       Exact,    // the next local input
+                       Random }; // random inputs, mostly wrong
+
 struct MockMatchOptions {
     int renderedFrames = 3000;
     uint64_t seed = 1;
@@ -21,6 +27,8 @@ struct MockMatchOptions {
     MatchSetup setup[kNumPlayers];
     std::function<void(const std::string&)> log;
     bool hashOnConfirm = true; // NetplayConfig::hashOnConfirm
+    MockHints hints = MockHints::None;
+    bool hintRollback = false; // NetplaySession::SetHintRollback
 };
 
 struct MockMatchResult {
@@ -30,6 +38,7 @@ struct MockMatchResult {
     int desyncCount[kNumPlayers] = {};
     int reportsRaised[kNumPlayers] = {};
     GekkoRollbackStats rollbacks[kNumPlayers] = {};
+    GekkoHintStats hints[kNumPlayers] = {};
     NetplaySession::SaveStats saves[kNumPlayers];
 };
 

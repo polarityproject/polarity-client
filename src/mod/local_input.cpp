@@ -4,12 +4,14 @@
 
 #include "mod/crash_report.h"
 #include "mod/flow.h"
+#include "mod/input_hints.h"
 #include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/netplay_driver.h"
 #include "mod/overlay.h"
 #include "mod/pacing.h"
 #include "mod/status.h"
+#include "core/key_names.h"
 #include "proxy/real_xinput.h"
 
 #include <MinHook.h>
@@ -61,6 +63,10 @@ struct VirtualPad {
 
 const uintptr_t g_imageBase = ImageBase();
 XInputGetStateFn g_origGetState = nullptr;
+// The game thread (the input manager update's): its pad 0 reads, earlier in
+// the frame than that update, are the ones the battle value comes from
+// (HintsNotePadRead).
+std::atomic<DWORD> g_inputThread{0};
 HwndFn g_origForeground = nullptr;
 HwndFn g_origActive = nullptr;
 HwndFn g_origFocus = nullptr;
@@ -70,9 +76,13 @@ WNDPROC g_origWndProc = nullptr;
 VirtualPad g_pads[XUSER_MAX_COUNT];
 std::atomic<uint64_t> g_polls[XUSER_MAX_COUNT];
 std::atomic<PackedInput> g_padInput[XUSER_MAX_COUNT];
+// What the game read from each XInput user in its last poll (game thread).
+XINPUT_GAMEPAD g_lastRead[XUSER_MAX_COUNT] = {};
+bool g_lastReadOk[XUSER_MAX_COUNT] = {};
 std::atomic<uint16_t> g_realPauseButtons[XUSER_MAX_COUNT] = {};
 std::atomic<bool> g_blockPause{false};
 std::atomic<bool> g_keyboardStart{false};
+std::atomic<ULONGLONG> g_keyboardUsedAt{0};
 std::atomic<bool> g_isolatePads{false};
 std::atomic<uint16_t> g_uiButtons{0};
 std::atomic<uint64_t> g_uiButtonsUntil{0};
@@ -168,10 +178,15 @@ uint64_t InputUpdateDetour(void* self, float deltaSeconds) {
     uint8_t* pads = ManagerPads();
     if (pads && g_padsCleared) RestorePads(pads);
     g_padsCleared = false;
+    g_inputThread = GetCurrentThreadId();
     const uint64_t result = g_origInputUpdate(self, deltaSeconds);
     if (!pads) return result;
     const PackedInput local = PadWord(pads, 0, inputmgr::kBattleValueOff);
     LogMapped(pads, local);
+    if (HintsEnabled()) {
+        HintsNoteFrame({PadWord(pads, 0, inputmgr::kKeysDownOff), local,
+                        reinterpret_cast<const uint32_t*>(pads + inputmgr::kKeyTableOff), OverlayTakesInput()});
+    }
     g_mappedInput = OverlayTakesInput() || OverlayHoldsNeutral() ? 0 : local;
     g_gameKeys = PadWord(pads, 0, inputmgr::kKeysDownOff) | PadWord(pads, 1, inputmgr::kKeysDownOff);
     if (g_isolatePads || OverlayTakesInput()) ClearPads(pads);
@@ -194,21 +209,17 @@ PackedInput ToGameInput(const XINPUT_GAMEPAD& g) {
     return in;
 }
 
-DWORD ComposeState(DWORD user, XINPUT_STATE* state) {
-    DWORD result = g_origGetState(user, state);
-    if (user >= XUSER_MAX_COUNT) return result;
-    g_polls[user]++;
-    g_realPauseButtons[user] = result == ERROR_SUCCESS ? static_cast<uint16_t>(state->Gamepad.wButtons & kPauseButtons) : 0;
-    if (g_blockPause && result == ERROR_SUCCESS) state->Gamepad.wButtons &= ~kPauseButtons;
-
-    VirtualPad& pad = g_pads[user];
+// Adds a virtual pad to the real pad's state. The game's poll lets a script
+// that stopped being updated expire; a peek (the hint poller) leaves it.
+DWORD AddVirtualPad(VirtualPad& pad, DWORD result, XINPUT_STATE* state, bool blockPause, bool peek) {
     if (!pad.connected) return result;
     if (result != ERROR_SUCCESS) std::memset(state, 0, sizeof(*state));
     state->dwPacketNumber = pad.packet.load() + (result == ERROR_SUCCESS ? state->dwPacketNumber : 0);
-    if (pad.scripted && GetTickCount64() - pad.scriptedAt > kScriptedExpiryMs) pad.scripted = false;
-    if (pad.scripted) {
+    const bool expired = pad.scripted && GetTickCount64() - pad.scriptedAt > kScriptedExpiryMs;
+    if (expired && !peek) pad.scripted = false;
+    if (pad.scripted && !expired) {
         state->Gamepad = {};
-        state->Gamepad.wButtons = (pad.scriptedButtons.load() & (g_blockPause ? ~kPauseButtons : 0xFFFF)) | pad.buttons.load();
+        state->Gamepad.wButtons = (pad.scriptedButtons.load() & (blockPause ? ~kPauseButtons : 0xFFFF)) | pad.buttons.load();
         state->Gamepad.bRightTrigger = pad.scriptedRt.load();
         return ERROR_SUCCESS;
     }
@@ -220,11 +231,25 @@ DWORD ComposeState(DWORD user, XINPUT_STATE* state) {
     return ERROR_SUCCESS;
 }
 
+DWORD ComposeState(DWORD user, XINPUT_STATE* state) {
+    DWORD result = g_origGetState(user, state);
+    if (user >= XUSER_MAX_COUNT) return result;
+    g_polls[user]++;
+    g_realPauseButtons[user] = result == ERROR_SUCCESS ? static_cast<uint16_t>(state->Gamepad.wButtons & kPauseButtons) : 0;
+    if (g_blockPause && result == ERROR_SUCCESS) state->Gamepad.wButtons &= ~kPauseButtons;
+    return AddVirtualPad(g_pads[user], result, state, g_blockPause, false);
+}
+
 DWORD WINAPI GetStateDetour(DWORD user, XINPUT_STATE* state) {
     HookGuard guard;
     if (user == 0) FlowPumpGameThread();
+    // Before the read: a change between the two then waits a frame (a late
+    // hint, harmless) instead of being labelled for this read (a wrong one).
+    if (user == 0 && GetCurrentThreadId() == g_inputThread) HintsNotePadRead();
     const DWORD result = ComposeState(user, state);
     if (user >= XUSER_MAX_COUNT) return result;
+    g_lastReadOk[user] = result == ERROR_SUCCESS;
+    if (result == ERROR_SUCCESS) g_lastRead[user] = state->Gamepad;
     if (result == ERROR_SUCCESS) {
         XINPUT_GAMEPAD pad = state->Gamepad;
         pad.wButtons |= g_realPauseButtons[user];
@@ -277,6 +302,7 @@ void LogFocusChange(UINT msg, WPARAM wp, LPARAM lp) {
 LRESULT CALLBACK ActiveWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     HookGuard guard;
     if (msg == WM_ACTIVATE || msg == WM_ACTIVATEAPP) LogFocusChange(msg, wp, lp);
+    if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) g_keyboardUsedAt = GetTickCount64();
     // A key let go while one of the mod's screens has the keyboard still
     // reaches the game: kept, the game would hold that key on after the screen
     // closes (a dead button, Back held, a menu that keeps moving).
@@ -539,6 +565,40 @@ void InputScriptedPad(int user, bool enabled, uint16_t buttons, uint8_t rightTri
 uint64_t InputPadPolls(int user) { return user >= 0 && user < XUSER_MAX_COUNT ? g_polls[user].load() : 0; }
 
 void InputLogMapped(int updates) { g_mappedLog = updates; }
+
+DWORD InputPeekState(DWORD user, XINPUT_STATE* state) {
+    *state = {};
+    if (!g_origGetState || user >= XUSER_MAX_COUNT) return ERROR_DEVICE_NOT_CONNECTED;
+    const DWORD result = g_origGetState(user, state);
+    return AddVirtualPad(g_pads[user], result, state, false, true);
+}
+
+ULONGLONG InputKeyboardUsedAt() { return g_keyboardUsedAt; }
+
+bool InputLastRead(DWORD user, XINPUT_GAMEPAD* out) {
+    if (user >= XUSER_MAX_COUNT || !g_lastReadOk[user]) return false;
+    *out = g_lastRead[user];
+    return true;
+}
+
+void InputReadKeyboardAssign(int vk[kKeyboardSlots], std::string* names) {
+    wchar_t local[MAX_PATH] = {};
+    const bool haveDir = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH) != 0;
+    const std::wstring path = std::wstring(local) + L"\\StreetFighterV\\Saved\\Config\\WindowsNoEditor\\Input2.ini";
+    static const wchar_t* const kDefaults[kKeyboardSlots] = {L"W", L"S", L"D", L"A", L"B", L"N", L"G", L"H",
+                                                             L"K", L"J", L"Comma", L"M", L"Period", L"Slash", L"Enter", L"Escape"};
+    if (names) names->clear();
+    for (int slot = 0; slot < kKeyboardSlots; slot++) {
+        wchar_t value[64] = {};
+        const std::wstring key = L"KeyboardKeys_" + std::to_wstring(slot);
+        if (haveDir) GetPrivateProfileStringW(L"AssignKeyboard", key.c_str(), kDefaults[slot], value, 64, path.c_str());
+        else lstrcpynW(value, kDefaults[slot], 64);
+        std::string name;
+        for (const wchar_t* c = value; *c; c++) name += static_cast<char>(*c < 128 ? *c : '?');
+        vk[slot] = VirtualKeyOf(name);
+        if (names) *names += (slot ? " " : "") + name;
+    }
+}
 
 uint32_t* InputKeyTable() {
     uint8_t* pads = ManagerPads();

@@ -42,6 +42,10 @@ public:
     const std::vector<StateRegion>& Regions() override { return regions_; }
 
     PackedInput ReadLocalInput(int player) override;
+
+    // Local polls of `player` so far: the next one is this index.
+    int Polls(int player) const { return polls_[player]; }
+
     void Advance(const FrameInputs& inputs, bool rollingBack) override;
 
     int Frame() const { return round_.frame; }

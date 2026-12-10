@@ -55,6 +55,10 @@ struct NetplayConfig {
     // sessions (they compare every simulation).
     bool hashOnConfirm = true;
     unsigned int verifyLoadsEvery = 16;
+    // Input hints from the peer (HintsPacket, core/input_hints_model.h), read
+    // before each update: GekkoNet predicts the peer's input with them. Null:
+    // no hints.
+    ITransport* hints = nullptr;
     std::function<void(const std::string&)> log;
 };
 
@@ -99,12 +103,31 @@ public:
     // input; lowering it drops local inputs until the frames catch up (both
     // GekkoNet). Local policy as well: the inputs sent are the inputs.
     void SetInputDelay(unsigned char delay);
+    // While on, the game is told before each tick whether its inputs are all
+    // known (IGame::SetTickConfirmed). Local policy.
+    void SetReportConfirmed(bool on);
     // While on, a frame run on a predicted input runs again once the input
-    // arrives, so the game sees every frame once confirmed
-    // (IGame::SetTickConfirmed). Local policy.
+    // arrives, so the game sees every such frame once confirmed. Local policy.
     void SetResimConfirmed(bool on);
+    // The last frame whose inputs from every player have arrived (-1: none).
+    int InputsConfirmedThrough();
     GekkoNetworkStats NetworkStats();
     GekkoRollbackStats RollbackStats();
+    // The remote player's hints so far (GekkoNet's counts).
+    GekkoHintStats HintStats();
+    // While on, a hint that contradicts frames already run rolls back to them
+    // at once (gekko_set_hint_rollback). Local policy.
+    void SetHintRollback(bool on);
+
+    // Logs each hint passed on with this game's next frame and confirmed frame.
+    void SetHintTrace(bool on) { hintTrace_ = on; }
+
+    // The frame the next local input is stored at (its delay included), and
+    // the last local input handed to GekkoNet: what a hint is tagged with and
+    // checked against.
+    int NextLocalInputFrame();
+
+    PackedInput LastLocalInput() const { return lastLocal_; }
 
     // The session's saves so far, those that skipped their copy, and loads
     // whose state did not match its save (verifyLoads).
@@ -193,11 +216,17 @@ private:
 
     std::array<PendingFrame, 256> pending_{};
     int lowestPending_ = 0;
-    bool resimConfirmed_ = false; // SetResimConfirmed: the game is told which ticks are confirmed
-    int unsettled_ = 0;           // pending frames that had no save to hash (logged)
+    bool reportConfirmed_ = false; // SetReportConfirmed: the game is told which ticks are confirmed
+    int unsettled_ = 0;            // pending frames that had no save to hash (logged)
     std::vector<uint64_t> settleHashes_;
 
     bool HashOnConfirm() const { return config_.hashOnConfirm && config_.stressCheckDistance == 0; }
+
+    void ReadHints();
+    PackedInput lastLocal_ = 0;
+    uint32_t hintSeq_ = 0; // the newest hint passed on
+    bool haveHint_ = false;
+    bool hintTrace_ = false;
 
     void Settle(PendingFrame& p);
     void SettleConfirmed(int upTo = INT32_MAX);

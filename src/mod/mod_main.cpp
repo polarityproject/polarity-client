@@ -14,6 +14,7 @@
 #include "mod/boot.h"
 #include "mod/config.h"
 #include "mod/control.h"
+#include "mod/input_hints.h"
 #include "mod/local_input.h"
 #include "mod/mod_main.h"
 #include "mod/crash_report.h"
@@ -150,6 +151,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     EntitlementsInstall(image.base, iniPath);
     CrashHookProcessEnd();
     InputInstall(config.virtualPads, config.alwaysActive);
+    if (ConfigInputHints()) HintsSetMode(HintsMode::Fights);
     ControlInstall(dir + L"\\sfv_cmd" + suffix + L".txt");
     OverlayInstall(panelPath);
     UiSoundInstall(image);

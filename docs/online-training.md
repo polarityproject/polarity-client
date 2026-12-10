@@ -81,11 +81,24 @@ have arrived. The part's per-tick task (rva 0x32D9D0) is skipped on the
 others.
 
 GekkoNet normally keeps a frame run on a prediction that turned out right.
-Online Training turns on `gekko_set_resim_confirmed` (the mod's GekkoNet
-patch): once the input arrives, such a frame is run again, now confirmed. So
-every tick is run confirmed exactly once, and the AI sees each tick once, on
-the final inputs. Prediction and rollback stay on. The input delay is the
-player's, and the game keeps its pace.
+While a tick needs confirmed ticks, online Training turns on
+`gekko_set_resim_confirmed` (the mod's GekkoNet patch): once the input
+arrives, such a frame is run again, now confirmed. So each such tick is run
+confirmed exactly once, and the AI sees it once, on the final inputs.
+Prediction and rollback stay on. The input delay is the player's, and the
+game keeps its pace.
+
+A tick needs confirmed ticks when the dummy is Dummy, CPU or Playback
+Recording, the menu is held, or a restart, a recording or a recordings load
+waits for a confirmed tick (`TrainingNetNeedsConfirmed`). The need is part
+of the tick's state, so both games agree on it, and the CPU and controller
+tasks skip only the unconfirmed ticks that need it. The need lasts 60 ticks
+past the last tick that had it: leaving CPU, the game resets the dummy's CPU
+part on the ticks after the change, and run twice on a rollback it desynced
+the think timer. The session runs frames again until every frame that needed
+it is confirmed. With the dummy Player Controlled and the menu closed nothing
+needs them: frames confirm as in versus, with as many rollbacks, and input
+hints run.
 
 Extra safety that stays on: the CPU parts are unchecked regions
 (`training.ai.N`), their think timers are checked ones (`training.cpu.N`),

@@ -8,6 +8,7 @@
 #include "core/pak_index.h"
 #include "core/display_name.h"
 #include "core/input_delay.h"
+#include "core/input_hints_model.h"
 #include "core/lobby.h"
 #include "core/lobby_records.h"
 #include "core/look.h"
@@ -168,5 +169,11 @@ void TestPng();
 void TestPakIndex();
 void TestTexturePackage();
 void TestKeyNames();
+void TestHintsModel();
 void TestText();
 void TestUpdateSignature();
+
+// test_hints.cpp
+void TestHintsInputBuffer();
+void TestHintsPacket();
+void TestHintsMatch();

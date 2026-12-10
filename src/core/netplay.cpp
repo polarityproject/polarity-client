@@ -3,6 +3,7 @@
 #include "core/netplay.h"
 
 #include "core/gekko_bridge.h"
+#include "core/input_hints_model.h"
 #include "core/state.h"
 
 #include <algorithm>
@@ -131,6 +132,8 @@ void NetplaySession::Update() {
     } else {
         PackedInput input = game_.ReadLocalInput(config_.localPlayer);
         gekko_add_local_input(session_, localHandle_, &input);
+        lastLocal_ = input;
+        ReadHints();
     }
 
     int count = 0;
@@ -175,9 +178,9 @@ void NetplaySession::HandleGameEvent(GekkoGameEvent* ev) {
             std::memcpy(in.p, adv.inputs, std::min<size_t>(adv.input_len, sizeof(in.p)));
 
             auto t = CostClock::now();
-            if (resimConfirmed_) game_.SetTickConfirmed(config_.stressCheckDistance > 0 || adv.frame <= gekko_confirmed_frame(session_));
+            if (reportConfirmed_) game_.SetTickConfirmed(config_.stressCheckDistance > 0 || adv.frame <= gekko_confirmed_frame(session_));
             game_.Advance(in, adv.rolling_back);
-            if (resimConfirmed_) game_.SetTickConfirmed(true);
+            if (reportConfirmed_) game_.SetTickConfirmed(true);
             if (adv.frame >= 0) {
                 auto& flags = recording_.frameFlags;
                 if (flags.size() <= size_t(adv.frame)) flags.resize(size_t(adv.frame) + 1, 0);
@@ -440,10 +443,13 @@ void NetplaySession::SetPredictionWindow(unsigned char window) {
     if (session_) gekko_set_input_prediction_window(session_, window);
 }
 
+void NetplaySession::SetReportConfirmed(bool on) { reportConfirmed_ = on; }
+
 void NetplaySession::SetResimConfirmed(bool on) {
-    resimConfirmed_ = on;
     if (session_) gekko_set_resim_confirmed(session_, on);
 }
+
+int NetplaySession::InputsConfirmedThrough() { return session_ ? gekko_confirmed_frame(session_) : -1; }
 
 void NetplaySession::SetInputDelay(unsigned char delay) {
     if (session_) gekko_set_local_delay(session_, localHandle_, delay);
@@ -459,6 +465,38 @@ GekkoNetworkStats NetplaySession::NetworkStats() {
     if (session_) gekko_network_stats(session_, remoteHandle_, &stats);
     return stats;
 }
+
+void NetplaySession::ReadHints() {
+    if (!config_.hints) return;
+    Packet p;
+    while (config_.hints->Receive(p)) {
+        HintsPacket hint;
+        if (!HintsDecode(p.data.data(), p.data.size(), &hint) || hint.matchId != config_.matchId) continue;
+        if (haveHint_ && static_cast<int32_t>(hint.seq - hintSeq_) <= 0) continue;
+        haveHint_ = true;
+        hintSeq_ = hint.seq;
+        PackedInput input = hint.input;
+        gekko_set_input_hint(session_, remoteHandle_, hint.frame, &input);
+        if (hintTrace_) {
+            char buf[128];
+            std::snprintf(buf, sizeof(buf), "hints trace: got frame %d value %04X, next frame %d, confirmed %d", int(hint.frame),
+                          unsigned(hint.input), nextFrame_, gekko_confirmed_frame(session_));
+            Log(buf);
+        }
+    }
+}
+
+GekkoHintStats NetplaySession::HintStats() {
+    GekkoHintStats stats{};
+    if (session_) gekko_hint_stats(session_, remoteHandle_, &stats);
+    return stats;
+}
+
+void NetplaySession::SetHintRollback(bool on) {
+    if (session_) gekko_set_hint_rollback(session_, on);
+}
+
+int NetplaySession::NextLocalInputFrame() { return session_ ? gekko_next_input_frame(session_, localHandle_) : -1; }
 
 GekkoRollbackStats NetplaySession::RollbackStats() {
     GekkoRollbackStats stats{};

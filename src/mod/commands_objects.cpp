@@ -2,6 +2,7 @@
 
 #include "mod/commands.h"
 
+#include "mod/input_hints.h"
 #include "mod/local_input.h"
 #include "mod/files.h"
 #include "mod/flow.h"
@@ -465,6 +466,28 @@ void FindbytesCommand(const std::string&, std::stringstream& ss) {
     FindBytes(bytes);
 }
 
+void HintsCommand(const std::string&, std::stringstream& ss) {
+    std::string word;
+    ss >> word;
+    if (word == "on") HintsSetMode(HintsMode::Fights);
+    else if (word == "always") HintsSetMode(HintsMode::Always);
+    else if (word == "off") HintsSetMode(HintsMode::Off);
+    else if (word == "rollback") {
+        std::string onOff;
+        ss >> onOff;
+        HintsSetRollback(onOff == "on");
+    } else if (word == "trace") {
+        std::string onOff;
+        ss >> onOff;
+        HintsSetTrace(onOff == "on");
+    } else if (word == "period") {
+        int ms = 1;
+        ss >> ms;
+        HintsSetPeriod(ms);
+    } else if (HintsEnabled()) HintsRequestReport();
+    else Log("hints: measuring is off ([debug] input_hints, `hints on`)");
+}
+
 void LayoutCommand(const std::string&, std::stringstream& ss) {
     uint32_t* table = InputKeyTable();
     if (!table) return;
@@ -667,6 +690,7 @@ constexpr Command kCommands[] = {
     {"poke", PokeCommand},
     {"findbytes", FindbytesCommand},
     {"layout", LayoutCommand},
+    {"hints", HintsCommand},
     {"keys", KeysCommand},
     {"input2", Input2Command},
     {"owner", OwnerCommand},

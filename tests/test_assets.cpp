@@ -278,6 +278,37 @@ void TestKeyNames() {
     CHECK(PadKeyOfSlot(14) == 0x4000 && PadKeyOfSlot(15) == 0x8000 && PadKeyOfSlot(16) == 0 && PadKeyOfSlot(-1) == 0);
 }
 
+void TestHintsModel() {
+    // XInput to pad keys: D-pad and face buttons, the stick past the threshold, the triggers past theirs.
+    HintsPadSample pad;
+    pad.buttons = 0x4000 | 0x1000 | 0x0001; // X, A, D-pad up
+    CHECK(HintsPadKeysOfXInput(pad, 7849, 30) == (0x10 | 0x40 | 0x1));
+    pad = {};
+    pad.stickX = -8000;
+    pad.stickY = 7849; // at the threshold: not past it
+    pad.rightTrigger = 31;
+    pad.leftTrigger = 30;
+    CHECK(HintsPadKeysOfXInput(pad, 7849, 30) == (0x4 | 0x800));
+    pad = {};
+    pad.buttons = 0x0010 | 0x0020 | 0x0100 | 0x0200; // Start, Back, LB, RB
+    CHECK(HintsPadKeysOfXInput(pad, 7849, 30) == (0x4000 | 0x8000 | 0x100 | 0x200));
+
+    // Pad keys to the battle value through the Button Settings table: 3P on LB gives X+Y+RB.
+    uint32_t table[kHintsTableKeys] = {0x1, 0x2, 0x4, 0x8, 0x10, 0x20, 0x40, 0x80, 0x230, 0x200, 0x400, 0x800};
+    CHECK(HintsBattleOf(0x100 | 0x1, table) == (0x230 | 0x1));
+    CHECK(HintsBattleOf(0, table) == 0 && HintsBattleOf(0x1000, table) == 0);
+
+    // Leads: median and p90 come back as their 0.25 ms bin's middle.
+    HintsLeads leads;
+    CHECK(leads.Count() == 0 && leads.Percentile(0.5) == 0);
+    for (int i = 1; i <= 10; i++) leads.Add(i);
+    CHECK(leads.Count() == 10 && leads.Percentile(0.5) == 5.125 && leads.Percentile(0.9) == 9.125 && leads.Max() == 10);
+    leads.Add(500);
+    CHECK(leads.Percentile(1.0) == 63.875 && leads.Max() == 500);
+    leads.Clear();
+    CHECK(leads.Count() == 0);
+}
+
 void TestUpdateSignature() {
     // A key pair as the release script makes one, through the same API.
     BCRYPT_KEY_HANDLE key = nullptr;

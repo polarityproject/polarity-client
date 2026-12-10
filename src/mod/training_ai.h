@@ -34,8 +34,12 @@ void TrainingAiThinkConfirmedOnly(bool on);
 // Before each driven tick: whether every player's input for it is known.
 void TrainingAiSetTickConfirmed(bool confirmed);
 bool TrainingAiTickConfirmed();
+// Before each driven tick, from its state: whether something on it runs on
+// confirmed ticks only (online Training's TrainingNetTick). Player Controlled
+// with the menu closed needs none, and then every tick runs as in versus.
+void TrainingAiSetTickNeedsConfirmed(bool needs);
 // Whether the tick being driven is one the CPU parts skip (an unconfirmed tick
-// while TrainingAiThinkConfirmedOnly is on).
+// that needs confirmed ticks, while TrainingAiThinkConfirmedOnly is on).
 bool TrainingAiSkipsTick();
 // Research (`training ai [qwords]`): logs each part's address and first words.
 void TrainingAiLog(int qwords);

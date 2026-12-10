@@ -438,6 +438,7 @@ void NetplayDriver::Stop() {
                       session_->NextFrame(), rb.total_count, rb.max_frames, session_->DesyncCount());
         WriteMatchLog(path, rf, summary);
         SetResult(Say(Str::net_end_left_at, session_->NextFrame()));
+        HintsSetLink(nullptr, 0, 0);
         session_.reset();
     }
     spectate_.reset();

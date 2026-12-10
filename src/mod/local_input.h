@@ -79,5 +79,17 @@ uint64_t InputPadPolls(int user);
 void InputLogMapped(int updates);
 // Pad 0's live Button Settings table (16 entries, docs/local-input.md), or null.
 uint32_t* InputKeyTable();
+// Any thread: XInput `user`'s state with its virtual pad added, as the game's
+// next poll would see it, without counting as a poll (the input hint poller).
+DWORD InputPeekState(DWORD user, XINPUT_STATE* state);
+// Game thread: what the game read from XInput `user` in its last poll; false
+// if the pad did not answer.
+bool InputLastRead(DWORD user, XINPUT_GAMEPAD* out);
+// GetTickCount64 when the game's window last got a key press (0 for never).
+ULONGLONG InputKeyboardUsedAt();
+// The game's keyboard keys (Input2.ini [AssignKeyboard], core/key_names.h) as
+// virtual-key codes, one per slot (0 for none), and their names joined by
+// spaces when `names` is given. The game's defaults when the file has none.
+void InputReadKeyboardAssign(int vk[16], std::string* names);
 
 } // namespace sfv::mod
