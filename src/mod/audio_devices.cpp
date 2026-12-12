@@ -49,6 +49,9 @@ struct DeviceEvent {
 
 std::mutex g_mutex;
 std::deque<DeviceEvent> g_events;
+// The default output last seen (helper thread only): Windows can announce
+// one change more than once, and the repeats neither log nor hold.
+std::wstring g_default;
 HANDLE g_wake = nullptr, g_stop = nullptr;
 std::atomic<bool> g_running{false};
 
@@ -178,6 +181,11 @@ void AudioLogDefault(IMMDeviceEnumerator* devices, const char* when) {
         return;
     }
     Log("sound: default output %s: %s", when, AudioDescribe(device).c_str());
+    LPWSTR id = nullptr;
+    if (SUCCEEDED(device->GetId(&id)) && id) {
+        g_default = id;
+        CoTaskMemFree(id);
+    }
     device->Release();
 }
 
@@ -202,6 +210,8 @@ void AudioProcess(IMMDeviceEnumerator* devices) {
         const std::string what = AudioDescribeId(devices, e.id);
         switch (e.kind) {
             case DeviceEvent::Kind::DefaultChanged:
+                if (e.id == g_default) break;
+                g_default = e.id;
                 Log("sound: the default output changed to %s", what.empty() ? "none" : what.c_str());
                 hold = true;
                 break;
