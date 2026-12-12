@@ -150,6 +150,7 @@ void SceneTickDetour(void* self, float deltaSeconds) {
 
 void ChangeDetour(void* self, const void* stateClass, void* param) {
     HookGuard guard;
+    CrashNoteSceneChange();
     const std::string line = "ChangeSceneState " + ue4::ObjectName(stateClass) + " on " + ue4::Describe(self) +
                              " param " + ue4::Describe(param);
     Log("flow: %s (manager %p class %p param %p)", line.c_str(), self, stateClass, param);

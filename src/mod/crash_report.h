@@ -54,6 +54,9 @@ void CrashNoteGameTick();
 // Research ([debug] window_watch, mode off): the window's thread answered a
 // message, so the freeze watch reads it in place of the scene's tick.
 void CrashNoteWindowAnswer(unsigned long thread);
+// From the first scene change (flow.cpp): arms the boot watch, which logs
+// every thread's stack when no scene tick comes 30 s later.
+void CrashNoteSceneChange();
 // Report uploads on or off in this run (report_upload.cpp, at start and on
 // every change): a run that ends badly with them off keeps its report on this
 // PC (ReportsKeepLocal), also when the next run sends reports. Test runs turn

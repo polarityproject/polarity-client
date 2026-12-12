@@ -39,6 +39,8 @@ move right more often.
 - Sound devices switched while the game runs are logged, and the game's
   sound updates pause for a moment during the switch. Freeze reports list
   the sound threads too.
+- Crash reports for a start that stopped before the first menu say so, and
+  a start that hangs there logs where every thread is.
 
 ## [0.4.6] - 2026-12-09
 

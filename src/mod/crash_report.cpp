@@ -54,6 +54,13 @@ std::atomic<bool> g_quitting{false};
 std::atomic<DWORD> g_gameThread{0};
 std::atomic<ULONGLONG> g_lastTick{0};
 bool g_hangLogged = false;
+// The boot watch: from the first scene change (BootState) until the first
+// scene tick, and the window's arrival after the start.
+constexpr ULONGLONG kBootWatchMs = 30000, kSlowStartMs = 30000;
+ULONGLONG g_startedAt = 0;
+std::atomic<DWORD> g_sceneThread{0};
+std::atomic<ULONGLONG> g_firstSceneAt{0};
+bool g_bootLogged = false, g_bootEnded = false, g_slowLogged = false;
 
 using TerminateProcessFn = BOOL(WINAPI*)(HANDLE, UINT);
 TerminateProcessFn g_origTerminate = nullptr;
@@ -253,13 +260,6 @@ void AppendRunning(const std::string& line) {
     WriteText(RunningPath(), ReadText(RunningPath()) + line + "\n");
 }
 
-std::string ThreadStack(DWORD id, int frames, bool* ours = nullptr) {
-    const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, id);
-    if (!thread) return {};
-    CONTEXT c{};
-    c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-    bool read = false;
-    if (SuspendThread(thread) != static_cast<DWORD>(-1)) {
 // Sound output modules: a freeze in the game's sound pass waits on a lock
 // that one of their threads holds.
 bool IsAudioModule(const std::string& where) {
@@ -271,6 +271,13 @@ bool IsAudioModule(const std::string& where) {
     return false;
 }
 
+std::string ThreadStack(DWORD id, int frames, bool* ours = nullptr) {
+    const HANDLE thread = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, id);
+    if (!thread) return {};
+    CONTEXT c{};
+    c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+    bool read = false;
+    if (SuspendThread(thread) != static_cast<DWORD>(-1)) {
         read = GetThreadContext(thread, &c) != 0;
         ResumeThread(thread);
     }
@@ -308,6 +315,71 @@ std::string ThreadName(DWORD id) {
     return name;
 }
 
+void LogOtherThreads(DWORD skip);
+
+// Another copy of the game still running at the start: a player retrying
+// while the last start hangs. UE4's bootstrap StreetFighterV.exe stays up
+// as the game's parent, so a copy that is another copy's parent is left out.
+void LogOtherGames() {
+    const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snapshot == INVALID_HANDLE_VALUE) return;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof(entry);
+    std::vector<std::pair<DWORD, DWORD>> games; // id, parent
+    for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
+        if (_wcsicmp(entry.szExeFile, L"StreetFighterV.exe") == 0) {
+            games.emplace_back(entry.th32ProcessID, entry.th32ParentProcessID);
+        }
+    }
+    CloseHandle(snapshot);
+    const DWORD self = GetCurrentProcessId();
+    int others = 0;
+    for (const auto& [id, parent] : games) {
+        const bool bootstrap = std::any_of(games.begin(), games.end(), [id = id](const auto& g) { return g.second == id; });
+        if (id != self && !bootstrap) others++;
+    }
+    if (others) Log("crash report: %d other StreetFighterV.exe process(es) running at this start", others);
+}
+
+bool HasGameWindow() {
+    const DWORD pid = GetCurrentProcessId();
+    for (HWND w = FindWindowExW(nullptr, nullptr, L"UnrealWindow", nullptr); w;
+         w = FindWindowExW(nullptr, w, L"UnrealWindow", nullptr)) {
+        DWORD owner = 0;
+        GetWindowThreadProcessId(w, &owner);
+        if (owner == pid) return true;
+    }
+    return false;
+}
+
+// A start that hangs before the freeze watch arms: no window 30 s after
+// the start, or no scene tick 30 s after the first scene change.
+void CheckBoot() {
+    if (g_quitting) return;
+    const ULONGLONG now = GetTickCount64();
+    if (g_lastTick) {
+        if (g_bootLogged && !g_bootEnded) {
+            g_bootEnded = true;
+            Log("crash report: the first scene tick came %llu s after the first scene change",
+                static_cast<unsigned long long>((g_lastTick - g_firstSceneAt) / 1000));
+        }
+        return;
+    }
+    if (!g_slowLogged && g_startedAt && now - g_startedAt >= kSlowStartMs && !HasGameWindow()) {
+        g_slowLogged = true;
+        Log("crash report: slow start: no game window %llu s after the start; threads:",
+            static_cast<unsigned long long>((now - g_startedAt) / 1000));
+        LogOtherThreads(0);
+    }
+    const ULONGLONG scene = g_firstSceneAt;
+    const DWORD thread = g_sceneThread;
+    if (g_bootLogged || !scene || !thread || now - scene < kBootWatchMs) return;
+    g_bootLogged = true;
+    Log("crash report: no scene tick %llu s after the first scene change; its thread (%lu) is at:%s",
+        static_cast<unsigned long long>((now - scene) / 1000), thread, ThreadStack(thread, 32).c_str());
+    LogOtherThreads(thread);
+}
+
 void CheckHang() {
     const DWORD id = g_gameThread;
     const ULONGLONG last = g_lastTick;
@@ -324,7 +396,11 @@ void CheckHang() {
     if (stack.empty()) return;
     Log("crash report: the game thread (%lu) has not ticked for %llu s; it is at:%s", id,
         static_cast<unsigned long long>(idle / 1000), stack.c_str());
+    LogOtherThreads(id);
+}
 
+// Every other thread with game, mod or sound output frames, grouped by stack.
+void LogOtherThreads(DWORD skip) {
     const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return;
     THREADENTRY32 entry{};
@@ -333,7 +409,7 @@ void CheckHang() {
     std::vector<std::pair<std::string, std::string>> groups;
     int ours = 0, others = 0;
     for (BOOL more = Thread32First(snapshot, &entry); more; more = Thread32Next(snapshot, &entry)) {
-        if (entry.th32OwnerProcessID != pid || entry.th32ThreadID == id || entry.th32ThreadID == self) continue;
+        if (entry.th32OwnerProcessID != pid || entry.th32ThreadID == skip || entry.th32ThreadID == self) continue;
         bool mine = false;
         const std::string other = ThreadStack(entry.th32ThreadID, 24, &mine);
         if (!mine) {
@@ -357,6 +433,7 @@ void CheckHang() {
 DWORD WINAPI Writer(LPVOID) {
     for (;;) {
         if (WaitForSingleObject(g_request, kHangCheckMs) == WAIT_TIMEOUT) {
+            CheckBoot();
             CheckHang();
             continue;
         }
@@ -487,6 +564,11 @@ std::string CrashCheckPreviousRun(const std::wstring& suffix, const std::string&
         if (from != std::string::npos) report += "called from:" + ended.substr(from + 5) + "\n";
         const std::string exception = Value(running, "exception");
         if (!exception.empty()) report += "the last exception before it: " + exception + "\n";
+    } else if (!Value(running, "booting").empty() && Value(running, "ticked").empty()) {
+        // Ended between the first scene change and the first scene tick:
+        // the boot watch logs stacks 30 s in, so a hang shows in the log.
+        report += "how it ended: no clean exit and no fault seen, before the first scene tick (killed from outside or "
+                  "crashed past the handlers)\n";
     } else {
         report += "how it ended: no clean exit and no fault seen (closed by force, a freeze ended by force, or a crash "
                   "past the handlers)\n";
@@ -542,6 +624,8 @@ void CrashInstallHandler(const std::wstring& suffix, const std::string& version)
     std::snprintf(text, sizeof(text), "pid %lu\nversion %s\nstarted %s\n", GetCurrentProcessId(), version.c_str(),
                   Stamp(t, "%04d-%02d-%02d %02d:%02d:%02d").c_str());
     WriteText(RunningPath(), text);
+    g_startedAt = GetTickCount64();
+    LogOtherGames();
     g_request = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_done = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     g_writer = CreateThread(nullptr, kWriterStack, Writer, nullptr, 0, nullptr);
@@ -619,8 +703,18 @@ void CrashNoteRunUploads(bool on) {
 }
 
 void CrashNoteGameTick() {
-    if (!g_gameThread) g_gameThread = GetCurrentThreadId();
+    if (!g_gameThread) {
+        g_gameThread = GetCurrentThreadId();
+        AppendRunning("ticked 1");
+    }
     g_lastTick = GetTickCount64();
+}
+
+void CrashNoteSceneChange() {
+    if (g_firstSceneAt) return;
+    g_sceneThread = GetCurrentThreadId();
+    g_firstSceneAt = GetTickCount64();
+    AppendRunning("booting 1");
 }
 
 void CrashNoteWindowAnswer(unsigned long thread) {

@@ -137,12 +137,15 @@ Each run leaves a mark (the running file) that a clean exit removes. The next st
 - An exit within 15 seconds of a fault belongs to that fault, and its report says so.
 - A run with no fault that was quitting already (its window closed, after which the process ends in a way the hooks don't see) isn't a crash. Neither is a run that ended seconds after starting, before the exit hooks were in: the game started outside Steam, which starts it again and ends this one.
 - The mod hooks `TerminateProcess`, `ExitProcess` and the `exit` of the game's runtime (Visual C++ 2013, `msvcr120`). That `exit` runs the static destructors, where the game faulted now and then; the hook marks the run as quitting first, so such a fault isn't reported. Once the hooks are in, an exit is seen, and a run that ends sooner is reported only if it faulted.
+- A run that passed the game's first scene change (`BootState`) and never ticked a scene is reported as "before the first scene tick": killed from outside or crashed past the handlers. The running file gets `booting 1` at the first scene change and `ticked 1` at the first tick.
 
 A crash the game handled itself leaves its own minidump (`%LOCALAPPDATA%\StreetFighterV\Saved\Logs\Dump<n>.dmp`). The newest one written since the run started goes with the report when the mod has none. The report also carries the last 256 KB of the run's log.
 
 ### Hangs
 
 Once a second the writer thread checks the game thread, the one that ticks the scene. A game thread that has not ticked for 20 seconds is stuck. A freeze that is later ended by force otherwise shows only as "no clean exit", so where the thread stands goes to the log, which that run's report quotes. So do the other threads with a frame in the game or the mod (up to 40 distinct stacks): a game thread waiting on another (the render thread, the loader) shows the wait, and only those threads show what it waits for. Threads with the same stack, such as an engine pool waiting for work, share a line, in the order first seen. A thread is suspended only to read its registers; its stack, which a stuck thread leaves as it is, is walked after it goes on, so nothing waits on a lock the stuck thread could hold.
+
+The scene watch above arms only on the first scene tick, so the start has its own watch. A start with no game window 30 seconds in logs "slow start" with every thread's stack. If no scene tick comes 30 seconds after the first scene change, the thread that changed the scene and every other thread go to the log the same way. The start also logs other copies of `StreetFighterV.exe` still running, as when a player starts again while an earlier start hangs.
 
 Freeze reports also list the sound output threads (frames in `xaudio2_7`, `audioses` or `mmdevapi`).
 
