@@ -15,7 +15,7 @@ namespace sfv::mod {
 
 namespace {
 
-constexpr int kMaxSites = 32;
+constexpr int kMaxSites = 128;
 
 constexpr int kStackDepth = 12;
 constexpr int kSlots = 4;

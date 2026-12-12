@@ -92,7 +92,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `shotburst <dir> <frames> [scale]`, `burston <code> <dir> <frames> [scale] [count]` | a burst of frames to PNGs, now or on each of the next `count` flow events `code` |
 | `echo <text>` | logs the text once every step before it has run; scripts wait for it |
 | `replay view <file> [hold <frame> <seconds>]` | the Battle Log's playback of a recording (`rview` controls it) |
-| `replay <file> [stress <distance>] [watch <from> <to> <region>] [keep <from> <to>] [cold] [trap <frame> <region> <hex offset> <bytes>]... [hold <frame> <seconds>] [mispredict <delay> [remote 1\|2]] [latch tick\|game]`, `replay stop` | plays a recording back in the game ([desync-replays.md](desync-replays.md)) |
+| `replay <file> [stress <distance>] [watch <from> <to> <region>] [keep <from> <to>] [cold] [trap\|rtrap <frame> <region> <hex offset> <bytes>]... [hold <frame> <seconds>] [mispredict <delay> [remote 1\|2]] [latch tick\|game]`, `replay stop` | plays a recording back in the game ([desync-replays.md](desync-replays.md)) |
 | `rview pause \| play \| toggle \| step <n> \| seek <frame> \| round <1\|-1> \| fast <n> \| leave \| status` | the viewed replay's controls |
 | `rview runticks <n>` | research: a run's ticks per rendered frame at most (default 16; 0: no cap) |
 | `benchmark`, `benchmark dump <frame>\|off`, `benchmark file <path>` | the built-in round under rollback stress 8, as Settings starts it; with `dump`, runs save that frame's state |
@@ -134,6 +134,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `showtex <name\|path>`, `showtex off` | a texture drawn by the overlay |
 | `savetex <name\|path>...` | each texture's top mip to `Polarity\textures\<name>.dds` |
 | `paktex on\|off \| status \| show <path> [max side] \| save <path> [max side] \| format <path> \| dump <path>` | textures read from the paks (pak_textures.h) |
+| `pakhide` | how many lookups each `[debug] hide_costumes` folder answered (pak_hide.h) |
 | `keyconfigs` | every user profile's button settings |
 | `hints [on \| always \| off \| period <ms> \| rollback on\|off \| trace on\|off]` | input hints (`input_hints.h`): polled and sent during netplay fights, everywhere, or off; how often the poller polls (2 ms by default); whether a peer's hint that contradicts frames already run rolls back at once (on by default); with nothing, the "hints:" counts now; `trace`: a log line per hint sent and received and per change of the input sent, for timing studies |
 | `layout [16 hex values]` | logs pad 0's live Button Settings table, or replaces it for this run ([local-input.md](local-input.md)) |

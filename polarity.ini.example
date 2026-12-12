@@ -53,6 +53,14 @@ online_training=0
 ; 1 = the Polarity training menu in place of the game's pause menu (then
 ; Polarity settings -> TRAINING -> Training menu chooses, [training] menu).
 training_menu=0
+; Research: costume folders that look missing from the paks, as on an install
+; that removed them, e.g. Z32/06 Z41/05 (code/SkelMesh folder). Empty: none.
+hide_costumes=
+; Research: 1 = the overlay's Present hooks don't go in (no Polarity screens).
+no_overlay=0
+; Research: with [mod] mode=off, the freeze watch reads the game window's
+; answers, and logs every thread's stack once it stops answering for 20 s.
+window_watch=0
 
 [update]
 ; The project site's update info (updater.h). Empty: the build's default,

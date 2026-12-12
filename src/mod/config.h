@@ -54,6 +54,9 @@ struct Config {
 
     int virtualPads = 0;       // XInput pads driven by sfv_cmd.txt, connected at startup
     bool alwaysActive = false; // keep reading pads while the window is in the background
+
+    bool noOverlay = false;   // [debug] no_overlay: no Present hooks (research)
+    bool windowWatch = false; // [debug] window_watch: freeze watch in mode off
 };
 
 // panelPath: the overlay's saved choices (polarity.panel[.N].ini); its
@@ -79,6 +82,8 @@ int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback);
 // Online Training (Training tables, `nettraining`) and the Polarity training menu.
 bool ConfigOnlineTraining();
 bool ConfigTrainingMenu();
+// Costume folders that look missing from the paks (pak_hide.h); empty: none.
+std::string ConfigHiddenCostumes();
 // [netplay] input_hints: input hints in netplay fights, on unless 0
 // (input_hints.h).
 bool ConfigInputHints();

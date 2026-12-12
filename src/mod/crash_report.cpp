@@ -608,6 +608,11 @@ void CrashNoteGameTick() {
     g_lastTick = GetTickCount64();
 }
 
+void CrashNoteWindowAnswer(unsigned long thread) {
+    g_gameThread = thread;
+    g_lastTick = GetTickCount64();
+}
+
 void CrashHookProcessEnd() {
     LPVOID target = nullptr;
     if (MH_CreateHookApiEx(L"kernel32", "TerminateProcess", reinterpret_cast<LPVOID>(&TerminateDetour),

@@ -239,6 +239,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/migrate.cpp
     src/mod/updater.cpp
     src/mod/pak_textures.cpp
+    src/mod/pak_hide.cpp
     src/mod/profile.cpp
     src/mod/report_upload.cpp
     src/mod/crash_report.cpp

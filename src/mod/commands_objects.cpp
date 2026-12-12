@@ -11,6 +11,7 @@
 #include "mod/memscan.h"
 #include "mod/ue4.h"
 #include "mod/overlay.h"
+#include "mod/pak_hide.h"
 #include "mod/pak_textures.h"
 
 #include <d3d11.h>
@@ -175,6 +176,8 @@ void ShowtexCommand(const std::string&, std::stringstream& ss) {
         if (view.srv) OverlaySetTexture(view.srv, view.width, view.height, which);
     });
 }
+
+void PakhideCommand(const std::string&, std::stringstream&) { Log("%s", PakHideStatus().c_str()); }
 
 void PaktexCommand(const std::string&, std::stringstream& ss) {
     std::string what, path;
@@ -671,6 +674,7 @@ constexpr Command kCommands[] = {
     {"textures", TexturesCommand},
     {"showtex", ShowtexCommand},
     {"paktex", PaktexCommand},
+    {"pakhide", PakhideCommand},
     {"savetex", SavetexCommand},
     {"mapat", MapatCommand},
     {"charcache", CharcacheCommand},

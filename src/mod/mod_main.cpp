@@ -20,6 +20,7 @@
 #include "mod/crash_report.h"
 #include "mod/flow.h"
 #include "mod/overlay.h"
+#include "mod/pak_hide.h"
 #include "mod/image.h"
 #include "mod/netplay_driver.h"
 #include "mod/lifecycle.h"
@@ -73,6 +74,33 @@ std::string Narrow(const std::wstring& w) {
 
 } // namespace
 
+// Research ([debug] window_watch=1 with mode=off): with no hooks there is no
+// scene tick, so the freeze watch reads the game window's answers instead and
+// logs every thread's stack once the window stops answering for 20 s.
+void ModWatchWindow() {
+    std::thread([] {
+        const DWORD pid = GetCurrentProcessId();
+        for (;;) {
+            HWND window = nullptr;
+            for (HWND w = FindWindowExW(nullptr, nullptr, L"UnrealWindow", nullptr); w;
+                 w = FindWindowExW(nullptr, w, L"UnrealWindow", nullptr)) {
+                DWORD owner = 0;
+                GetWindowThreadProcessId(w, &owner);
+                if (owner == pid) window = w;
+            }
+            if (window) {
+                DWORD_PTR result = 0;
+                const DWORD thread = GetWindowThreadProcessId(window, nullptr);
+                if (SendMessageTimeoutW(window, WM_NULL, 0, 0, SMTO_ABORTIFHUNG, 500, &result)) {
+                    CrashNoteWindowAnswer(thread);
+                }
+            }
+            Sleep(500);
+        }
+    }).detach();
+    Log("window watch: on ([debug] window_watch=1)");
+}
+
 DWORD WINAPI ModMain(LPVOID self) {
     ThreadGuard running;
     const std::wstring dir = DirectoryOf(static_cast<HMODULE>(self));
@@ -106,7 +134,10 @@ DWORD WINAPI ModMain(LPVOID self) {
                            reinterpret_cast<LPCWSTR>(&ModMain), &module);
         Log("module at %p (for scripts/symbolize.py)", static_cast<void*>(module));
     }
-    if (config.mode == Mode::Off) return 0;
+    if (config.mode == Mode::Off) {
+        if (config.windowWatch) ModWatchWindow();
+        return 0;
+    }
 
     for (int i = 0; i < kSteamWaitMs / kSteamPollMs && !GetModuleHandleW(L"steam_api64.dll"); i++) Sleep(kSteamPollMs);
     if (!GetModuleHandleW(L"steam_api64.dll")) {
@@ -121,6 +152,7 @@ DWORD WINAPI ModMain(LPVOID self) {
         return 0;
     }
     Log("game image at %p verified", reinterpret_cast<void*>(image.base));
+    PakHideInstall(image, ConfigHiddenCostumes());
     StatusSetInstance(instance);
 
     static StateMap stateMap;
@@ -153,7 +185,10 @@ DWORD WINAPI ModMain(LPVOID self) {
     InputInstall(config.virtualPads, config.alwaysActive);
     if (ConfigInputHints()) HintsSetMode(HintsMode::Fights);
     ControlInstall(dir + L"\\sfv_cmd" + suffix + L".txt");
-    OverlayInstall(panelPath);
+    // [debug] no_overlay=1 (research): no Present hooks, to test whether a
+    // problem needs them.
+    if (!config.noOverlay) OverlayInstall(panelPath);
+    else Log("overlay: not installed ([debug] no_overlay=1)");
     UiSoundInstall(image);
     OverlaySetBuild(std::string("Polarity ") + kModVersion);
     if (migrated.moved) OverlaySetMigratedNotice();

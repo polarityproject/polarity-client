@@ -15,10 +15,10 @@ constexpr uint8_t kIgnoredByte = 0xFF;
 
 namespace replay {
 
-void ReplayDriver::ArmFromHelper(int slot, const void* address, int length, uintptr_t base) {
+void ReplayDriver::ArmFromHelper(int slot, const void* address, int length, uintptr_t base, bool reads) {
     std::thread([=] {
         ThreadGuard running;
-        WatchArm(slot, address, length, base);
+        WatchArm(slot, address, length, base, reads);
     }).join();
 }
 
@@ -33,7 +33,7 @@ void ReplayDriver::WatchFrame(SfvGame& game, int f) {
             }
             const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
             for (int done = 0; done < t.bytes && trapSlots_ < 4; done += 8) {
-                ArmFromHelper(trapSlots_++, d + t.offset + done, std::min(8, t.bytes - done), base);
+                ArmFromHelper(trapSlots_++, d + t.offset + done, std::min(8, t.bytes - done), base, t.reads);
             }
             Log("replay: trap armed on the round director +0x%llx (%d bytes) at %p before frame %d",
                 static_cast<unsigned long long>(t.offset), t.bytes, static_cast<void*>(d + t.offset), t.frame);
@@ -51,7 +51,7 @@ void ReplayDriver::WatchFrame(SfvGame& game, int f) {
         if (t.offset < 0 || t.offset >= size) Log("replay: trap on %s %s0x%llx is outside the region", t.region.c_str(), sign, at);
         const uintptr_t base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
         for (int done = 0; done < t.bytes && trapSlots_ < 4; done += 8) {
-            ArmFromHelper(trapSlots_++, r->ptr + t.offset + done, std::min(8, t.bytes - done), base);
+            ArmFromHelper(trapSlots_++, r->ptr + t.offset + done, std::min(8, t.bytes - done), base, t.reads);
         }
         Log("replay: trap armed on %s %s0x%llx (%d bytes) at %p before frame %d", t.region.c_str(), sign, at, t.bytes,
             static_cast<void*>(r->ptr + t.offset), t.frame);

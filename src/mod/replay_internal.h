@@ -113,6 +113,7 @@ public:
         std::string region;
         long long offset;
         int bytes;
+        bool reads = false; // rtrap: reads as well as writes
     };
 
     void AddTrap(Trap t) { traps_.push_back(std::move(t)); }
@@ -276,7 +277,7 @@ private:
 
     void MaybeHold(int f);
 
-    static void ArmFromHelper(int slot, const void* address, int length, uintptr_t base);
+    static void ArmFromHelper(int slot, const void* address, int length, uintptr_t base, bool reads = false);
 
     void WatchFrame(SfvGame& game, int f);
 

@@ -51,6 +51,9 @@ void CrashOnQuitting(const char* how);
 // From the scene's tick (flow.cpp): the game thread is alive (the freeze
 // watch).
 void CrashNoteGameTick();
+// Research ([debug] window_watch, mode off): the window's thread answered a
+// message, so the freeze watch reads it in place of the scene's tick.
+void CrashNoteWindowAnswer(unsigned long thread);
 // Report uploads on or off in this run (report_upload.cpp, at start and on
 // every change): a run that ends badly with them off keeps its report on this
 // PC (ReportsKeepLocal), also when the next run sends reports. Test runs turn

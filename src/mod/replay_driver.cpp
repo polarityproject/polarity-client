@@ -239,7 +239,11 @@ void ReplayRequest(const std::string& path, int stressDistance, int watchFrom, i
     if (mispredictDelay > 0 && stressDistance == 0) driver->Mispredict(std::clamp(mispredictDelay, 1, 8), remote);
     std::istringstream ts(traps);
     ReplayDriver::Trap t;
-    while (ts >> t.frame >> t.region >> std::hex >> t.offset >> std::dec >> t.bytes) driver->AddTrap(t);
+    std::string kind;
+    while (ts >> t.frame >> t.region >> std::hex >> t.offset >> std::dec >> t.bytes >> kind) {
+        t.reads = kind == "rw";
+        driver->AddTrap(t);
+    }
     BattleSetFrameDriver(driver);
     if (jumpNow) {
         FlowJumpToBattle();

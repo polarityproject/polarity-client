@@ -267,6 +267,8 @@ modes:
   rip rva ...`, with their callers). The offset may run up to 0x1000 past
   the region's end, or be negative (`-5d0`, up to -0x1000), to watch a field
   of its owner that no region covers.
+- **rtrap** (same arguments): like trap, but reads count too, so the log
+  names every reader of those bytes as well as the writers.
 - **cold**: jumps without preloading the characters (they load while the
   battle is created, as when a session starts before a preload is done).
 

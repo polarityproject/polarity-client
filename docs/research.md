@@ -49,6 +49,27 @@ grain is softer, and lighter or darker than what is under it, never greyer.
 
 `core/pak_index.cpp` reads a pak's index to learn which files it holds, such as battle data. The footer is the magic, the version, the index offset, the index size and the index hash (44 bytes); versions 1 to 3 are read. The game's own paks have an encrypted-index flag byte before the footer. Paks made with older tools (u4pak, UnrealPak before 4.16) end their index right at the footer, and reading the flag as given turned every mod pak of a 0.4.2 host into "index out of the file" (2026-11-13), so the flag is read only when there is room for it. An index entry is a path (an FString: its length with the terminator, negative for UTF-16), the offset, the size, the uncompressed size, the compression, a timestamp in version 1, a 20-byte hash, and in version 3 the compression blocks, the encrypted flag and the block size. Paths are made relative (`../../../StreetFighterV/Content/Chara/...` becomes `StreetFighterV/Content/Chara/...`), and battle data is found by its place: `Chara/<C>/BattleResource/[<v>/]<file>`, and stage data at `Chara/<C>/DataAsset/StageData/DA_<C>_Stage_<S>`.
 
+## Hidden costume folders
+
+`[debug] hide_costumes` (read at start) lists costume folders as code/folder pairs, e.g. `Z32/06 Z41/05`. For any path under `/Chara/<code>/SkelMesh/<folder>/`, the pak platform file's `FileExists` (slot 9), `FileSize` (slot 10) and `OpenRead` (slot 19) answer that there is no such file. The game then sees what an install without those folders shows. Use it to test such installs without touching the paks. `pakhide` logs how many lookups each folder answered. The first 20 hidden paths go to the log.
+
+## Freeze research switches
+
+Two `[debug]` keys help tell the game's own freezes from Polarity's:
+
+- `no_overlay=1` leaves out the overlay's `Present` hooks, so no Polarity
+  code runs on the render thread.
+- `window_watch=1` with `[mod] mode=off` (no hooks at all): the freeze
+  watch has no scene tick to read, so it asks the game window for an answer
+  every 500 ms instead. When the window stops answering for 20 s, the log
+  gets the window thread's stack and every other thread's, as for a normal
+  freeze.
+
+The exclusive fullscreen focus-loss deadlock (Scaleform wait
+`StreetFighterV.exe+2432926` or render sync `+17BF958` on the game thread,
+`ShowWindow` at `+150654E` or DXGI's `SendMessage` on the render thread)
+was shown to be the game's own this way.
+
 ## The start probe
 
 `startprobe` answers questions in a local Versus match:

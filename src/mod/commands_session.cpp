@@ -583,10 +583,10 @@ void ReplayCommand(const std::string&, std::stringstream& ss) {
                            : how == "game" ? PadLatch::PerRenderedFrame
                                            : PadLatch::ByRecording);
         }
-        if (word == "trap") {
+        if (word == "trap" || word == "rtrap") {
             std::string f, r, off, b;
             ss >> f >> r >> off >> b;
-            traps += f + " " + r + " " + off + " " + b + " ";
+            traps += f + " " + r + " " + off + " " + b + (word == "rtrap" ? " rw " : " w ");
         }
     }
     ReplayRequest(file, stress, from, to, region, keepFrom, keepTo, !cold, traps, holdAt, holdSeconds, mispredict, remote - 1);

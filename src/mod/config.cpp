@@ -239,6 +239,7 @@ std::map<std::string, PlayerSetup> ConfigReadLoadouts(const std::wstring& path) 
 namespace {
 std::wstring g_mainIni;
 bool g_onlineTraining = false, g_trainingMenu = false, g_inputHints = false;
+std::string g_hiddenCostumes;
 } // namespace
 
 std::wstring ConfigMainIniPath() { return g_mainIni; }
@@ -248,6 +249,8 @@ bool ConfigOnlineTraining() { return g_onlineTraining; }
 bool ConfigTrainingMenu() { return g_trainingMenu; }
 
 bool ConfigInputHints() { return g_inputHints; }
+
+std::string ConfigHiddenCostumes() { return g_hiddenCostumes; }
 
 int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback) {
     return g_mainIni.empty() ? fallback : static_cast<int>(GetPrivateProfileIntW(section, key, fallback, g_mainIni.c_str()));
@@ -275,6 +278,7 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
     c.verbose = ReadInt(path, L"probe", L"verbose", 0) != 0;
     g_onlineTraining = ReadInt(path, L"debug", L"online_training", 0) != 0;
     g_trainingMenu = ReadInt(path, L"debug", L"training_menu", 0) != 0;
+    g_hiddenCostumes = Ascii(ReadString(path, L"debug", L"hide_costumes", L""));
     g_inputHints = ReadInt(path, L"netplay", L"input_hints", 1) != 0;
 
     c.localPlayer = ReadInt(path, L"netplay", L"local_player", 0);
@@ -319,6 +323,8 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
 
     c.virtualPads = ReadInt(path, L"control", L"virtual_pads", 0);
     c.alwaysActive = ReadInt(path, L"control", L"always_active", 0) != 0;
+    c.noOverlay = ReadInt(path, L"debug", L"no_overlay", 0) != 0;
+    c.windowWatch = ReadInt(path, L"debug", L"window_watch", 0) != 0;
 
     c.noiseFile = ReadString(path, L"mod", L"noise_file", L"");
     c.reportDir = ReadString(path, L"mod", L"report_dir", L"");
