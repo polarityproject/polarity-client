@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -259,6 +260,17 @@ std::string ThreadStack(DWORD id, int frames, bool* ours = nullptr) {
     c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
     bool read = false;
     if (SuspendThread(thread) != static_cast<DWORD>(-1)) {
+// Sound output modules: a freeze in the game's sound pass waits on a lock
+// that one of their threads holds.
+bool IsAudioModule(const std::string& where) {
+    static const char* const kModules[] = {"xaudio2_7.dll", "audioses.dll", "mmdevapi.dll"};
+    for (const char* module : kModules) {
+        const size_t n = std::strlen(module);
+        if (where.size() >= n && _strnicmp(where.c_str(), module, n) == 0) return true;
+    }
+    return false;
+}
+
         read = GetThreadContext(thread, &c) != 0;
         ResumeThread(thread);
     }
@@ -268,7 +280,10 @@ std::string ThreadStack(DWORD id, int frames, bool* ours = nullptr) {
     t_guarded++;
     for (int i = 0; i < frames; i++) {
         const std::string where = Where(c.Rip);
-        if (ours && (where.rfind("StreetFighterV.exe", 0) == 0 || where.rfind("polarity", 0) == 0 || where.rfind("sfv_rollback", 0) == 0)) *ours = true;
+        if (ours && (where.rfind("StreetFighterV.exe", 0) == 0 || where.rfind("polarity", 0) == 0 ||
+                     where.rfind("sfv_rollback", 0) == 0 || IsAudioModule(where))) {
+            *ours = true;
+        }
         stack += " " + where;
         if (!Unwind(&c)) break;
     }
@@ -336,7 +351,7 @@ void CheckHang() {
     for (const auto& [stack, who] : groups) {
         Log("crash report:   %s %s at:%s", who.find(',') == std::string::npos ? "thread" : "threads", who.c_str(), stack.c_str());
     }
-    Log("crash report:   %d threads with game or mod frames, %d others", ours, others);
+    Log("crash report:   %d threads with game, mod or sound output frames, %d others", ours, others);
 }
 
 DWORD WINAPI Writer(LPVOID) {

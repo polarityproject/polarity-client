@@ -4,6 +4,7 @@
 #include "builtin_noise.h"
 #include "core/replay_file.h"
 #include "core/state.h"
+#include "mod/audio_devices.h"
 #include "mod/battle_data.h"
 #include "mod/battle_driver.h"
 #include "mod/camera_rollback.h"
@@ -192,6 +193,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     if (!config.noOverlay) OverlayInstall(panelPath);
     else Log("overlay: not installed ([debug] no_overlay=1)");
     UiSoundInstall(image);
+    AudioDevicesInstall(image, config.holdSoundOnDeviceChange);
     OverlaySetBuild(std::string("Polarity ") + kModVersion);
     if (migrated.moved) OverlaySetMigratedNotice();
     UpdateStart(dir, kModVersion, Narrow(config.updateUrl), config.updateCheck);

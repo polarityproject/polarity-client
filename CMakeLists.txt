@@ -241,6 +241,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/pak_textures.cpp
     src/mod/pak_hide.cpp
     src/mod/window_wait.cpp
+    src/mod/audio_devices.cpp
     src/mod/profile.cpp
     src/mod/report_upload.cpp
     src/mod/crash_report.cpp
@@ -335,7 +336,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/settings_screen.cpp
     src/mod/weyve_service.cpp
     src/mod/fonts.rc)
-  target_link_libraries(polarity PRIVATE sfvcore minhook imgui weyvelength_client ws2_32 iphlpapi shell32 winhttp dbghelp)
+  target_link_libraries(polarity PRIVATE sfvcore minhook imgui weyvelength_client ws2_32 iphlpapi shell32 winhttp dbghelp ole32)
 
   # The bundled CJK font for names (third_party/fonts/README.md): too large
   # for the repository or the DLL, so downloaded once by its tag and checked;

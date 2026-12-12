@@ -52,9 +52,10 @@ struct Config {
 
     NetplayOptions netplay; // [netplay] and [netsim]
 
-    int virtualPads = 0;           // XInput pads driven by sfv_cmd.txt, connected at startup
-    bool alwaysActive = false;     // keep reading pads while the window is in the background
-    bool answerDuringWaits = true; // the game thread answers sent messages while it waits (window_wait.h)
+    int virtualPads = 0;                 // XInput pads driven by sfv_cmd.txt, connected at startup
+    bool alwaysActive = false;           // keep reading pads while the window is in the background
+    bool answerDuringWaits = true;       // the game thread answers sent messages while it waits (window_wait.h)
+    bool holdSoundOnDeviceChange = true; // hold the game's sound updates while the output changes (audio_devices.h)
 
     bool noOverlay = false;   // [debug] no_overlay: no Present hooks (research)
     bool windowWatch = false; // [debug] window_watch: freeze watch in mode off

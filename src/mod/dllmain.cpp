@@ -7,6 +7,7 @@
 #include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/netplay_driver.h"
+#include "mod/audio_devices.h"
 #include "mod/mod_main.h"
 #include "mod/overlay.h"
 #include "mod/pak_hide.h"
@@ -57,6 +58,7 @@ extern "C" __declspec(dllexport) void SfvShutdown() {
     OverlayUnhookPresentTable();
     PakHideRemove();
     WindowWaitRemove();
+    AudioDevicesRemove();
     MH_DisableHook(MH_ALL_HOOKS);
     for (int i = 0; i < kDrainWaitMs / kDrainPollMs && (g_inDetour > 0 || g_threads > 0); i++) Sleep(kDrainPollMs);
     Sleep(kDetourTailMs);

@@ -144,9 +144,15 @@ A crash the game handled itself leaves its own minidump (`%LOCALAPPDATA%\StreetF
 
 Once a second the writer thread checks the game thread, the one that ticks the scene. A game thread that has not ticked for 20 seconds is stuck. A freeze that is later ended by force otherwise shows only as "no clean exit", so where the thread stands goes to the log, which that run's report quotes. So do the other threads with a frame in the game or the mod (up to 40 distinct stacks): a game thread waiting on another (the render thread, the loader) shows the wait, and only those threads show what it waits for. Threads with the same stack, such as an engine pool waiting for work, share a line, in the order first seen. A thread is suspended only to read its registers; its stack, which a stuck thread leaves as it is, is walked after it goes on, so nothing waits on a lock the stuck thread could hold.
 
+Freeze reports also list the sound output threads (frames in `xaudio2_7`, `audioses` or `mmdevapi`).
+
 ### The fullscreen focus deadlock
 
 Switching away from the game in exclusive fullscreen while it loads could freeze it for good, without Polarity too. The game thread waits through `WaitForSingleObject` for Scaleform or for the render thread, while the render thread waits in `SendMessage` (DXGI's mode change, or UE4's `ShowWindow`) for the window's thread, which is the waiting game thread. `[control] answer_during_waits` (on by default, src/mod/window_wait.cpp) swaps that import of the game for a wait that also answers sent messages, on the window's thread only. Other threads and zero-length waits go straight to the system.
+
+### Sound output changes
+
+A listener for the system's sound devices (src/mod/audio_devices.cpp) logs the default output at the start (kind, channels, rate and bits, never the device name) and every change. When the default output changes, or an output is unplugged or disabled, it holds the sound library's lock for 250 ms, so the game's sound thread doesn't update while XAudio2 moves to the new device. `[control] hold_sound_on_device_change=0` keeps only the logging.
 
 ## Report uploads
 
