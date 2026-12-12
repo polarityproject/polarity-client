@@ -182,6 +182,9 @@ loss_pct=0
 virtual_pads=0
 ; 1 = the game keeps reading pads while its window is in the background
 always_active=0
+; 1 = the game thread answers messages from other threads while it waits, so
+; exclusive fullscreen can't freeze when the window loses focus (on unless 0)
+answer_during_waits=1
 
 [playback]
 file=

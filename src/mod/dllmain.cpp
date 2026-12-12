@@ -11,6 +11,7 @@
 #include "mod/overlay.h"
 #include "mod/pak_hide.h"
 #include "mod/watch.h"
+#include "mod/window_wait.h"
 
 #include <MinHook.h>
 #include <windows.h>
@@ -55,6 +56,7 @@ extern "C" __declspec(dllexport) void SfvShutdown() {
     InputRestoreWindowProc();
     OverlayUnhookPresentTable();
     PakHideRemove();
+    WindowWaitRemove();
     MH_DisableHook(MH_ALL_HOOKS);
     for (int i = 0; i < kDrainWaitMs / kDrainPollMs && (g_inDetour > 0 || g_threads > 0); i++) Sleep(kDrainPollMs);
     Sleep(kDetourTailMs);

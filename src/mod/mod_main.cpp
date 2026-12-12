@@ -21,6 +21,7 @@
 #include "mod/flow.h"
 #include "mod/overlay.h"
 #include "mod/pak_hide.h"
+#include "mod/window_wait.h"
 #include "mod/image.h"
 #include "mod/netplay_driver.h"
 #include "mod/lifecycle.h"
@@ -183,6 +184,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     EntitlementsInstall(image.base, iniPath);
     CrashHookProcessEnd();
     InputInstall(config.virtualPads, config.alwaysActive);
+    WindowWaitInstall(image, config.answerDuringWaits);
     if (ConfigInputHints()) HintsSetMode(HintsMode::Fights);
     ControlInstall(dir + L"\\sfv_cmd" + suffix + L".txt");
     // [debug] no_overlay=1 (research): no Present hooks, to test whether a

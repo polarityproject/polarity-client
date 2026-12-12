@@ -323,6 +323,7 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
 
     c.virtualPads = ReadInt(path, L"control", L"virtual_pads", 0);
     c.alwaysActive = ReadInt(path, L"control", L"always_active", 0) != 0;
+    c.answerDuringWaits = ReadInt(path, L"control", L"answer_during_waits", 1) != 0;
     c.noOverlay = ReadInt(path, L"debug", L"no_overlay", 0) != 0;
     c.windowWatch = ReadInt(path, L"debug", L"window_watch", 0) != 0;
 

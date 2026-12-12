@@ -29,6 +29,10 @@ move right more often.
   save space, no longer report a desync. The number of effects a costume
   shows differs between such installs and changes nothing in the fight, so
   it is left out of the match check. Both players need this version.
+- The game no longer freezes when you switch away from it in fullscreen
+  while it loads. The game could wait for its renderer while the renderer
+  waited for a window message only the waiting thread could answer. Polarity
+  now answers those messages during the wait.
 
 ## [0.4.6] - 2026-12-09
 
