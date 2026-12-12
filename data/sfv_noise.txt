@@ -12,6 +12,7 @@
 # 372 +0x98, 392 +0x0 and 224 +0xd8: small counters / a flag that drifted apart by one on one PC with no rollback and spread to nothing else (re-converged or stayed alone for 800+ frames); taken for presentation.
 # 77804 +0x78/+0x80 and +0x8840/+0x8848: the battle stats' stun totals per side (stats +0x174 the stun a hit asked for, +0x17C the part beyond the meter's max; 0x87C4 per side; written only by rva 0x4B5340 from the stun add 0x3458C0, read only to copy them out; the words also hold +0x170/+0x178, other fight-stats totals). Against a dizzy fighter every add is overflow and changes nothing else, yet the requested amount came out differently on two PCs and in stress resimulations of the same frames (646b33dc, Karin vs Poison, 2026-11-03); +0x78 and +0x8848 had been learned already. Stats only.
 # 1624 +0x2c0: the effect controller's effect count. A costume mod that adds or removes effects changes it, and nothing else in the fight reads it (shown by replays with costume folders hidden and real matches against modded installs). Stress runs still compare it (StateRegion::strictWords, sfv_game_regions.cpp).
+# 1624 +0x650: the effect controller's last word, 1 or 0, set by the same code as the count (add 0x364800, the newest entry's pick 0x346BB0, clear, reset, stop) and read by nothing else (read and write watches over a whole match). It differed with the count for 30 frames in a match against an install missing a costume. Stress runs still compare it.
 20 0x0
 20 0x8
 24 0x0
@@ -965,6 +966,7 @@
 1624 0x638
 1624 0x640
 1624 0x648
+1624 0x650
 1692 0x390
 1692 0x398
 1692 0x3a0

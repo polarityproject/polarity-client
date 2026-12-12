@@ -17,14 +17,14 @@ constexpr ULONGLONG kFreeGranulesKeptMs = 250;
 constexpr uint32_t kStateMapMagic = 0x4D564653, kStateMapVersion = 1; // "SFVM"
 
 // Noise words that stress runs still compare (StateRegion::strictWords): the
-// effect controller's effect count, which a costume mod changes and nothing
-// in the fight reads (data/sfv_noise.txt).
+// effect controller's effect count and its last word, which a costume mod
+// changes and nothing in the fight reads (data/sfv_noise.txt).
 struct StrictWord {
     size_t regionSize;
     size_t offset;
 };
 
-constexpr StrictWord kStrictWords[] = {{1624, 0x2C0}};
+constexpr StrictWord kStrictWords[] = {{1624, 0x2C0}, {1624, 0x650}};
 
 std::vector<std::pair<uintptr_t, uintptr_t>> CommittedRanges() {
     std::vector<std::pair<uintptr_t, uintptr_t>> out;
