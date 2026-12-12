@@ -49,6 +49,10 @@ MockGame::MockGame(MockGameOptions options) : options_(std::move(options)) {
     if (options_.bug != MockBug::StateOutsideSnapshot) {
         regions_.push_back({"camera", reinterpret_cast<uint8_t*>(&camera_), sizeof(camera_)});
     }
+    StateRegion count{"count", reinterpret_cast<uint8_t*>(&count_), sizeof(count_)};
+    if (options_.maskCount) count.ignore = {0xFF};
+    if (options_.strictCount) count.strictWords = {0};
+    regions_.push_back(std::move(count));
 }
 
 bool MockGame::BeginMatch(const MatchSetup& setup) {
@@ -96,6 +100,7 @@ void MockGame::ResetRound() {
 
 void MockGame::Advance(const FrameInputs& inputs, bool rollingBack) {
     round_.frame++;
+    if (options_.bug != MockBug::CountSkippedOnResim || !rollingBack) count_++;
 
     if (round_.matchOver) return;
     if (round_.pause > 0) {

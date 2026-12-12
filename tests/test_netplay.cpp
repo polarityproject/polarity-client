@@ -191,21 +191,29 @@ void TestEffectUsesGameplayRng() {
 
 namespace {
 
-int RunStress(MockBug bug, int frames) {
+struct StressCounts {
+    int desyncs = 0, diffs = 0;
+};
+
+StressCounts RunStressCounts(MockBug bug, int frames, bool maskCount = false, bool strictCount = false) {
     MockGameOptions go;
     go.bug = bug;
+    go.maskCount = maskCount;
+    go.strictCount = strictCount;
     go.input = [](int poll, int player) { return MasherInput(21, poll, player); };
     MockGame game(go);
     LoopbackNetwork unused(1, {});
     NetplayConfig nc;
     nc.stressCheckDistance = 7;
     NetplaySession session(game, unused.Endpoint(1), nc);
-    if (!session.Start(nullptr)) return -2;
+    if (!session.Start(nullptr)) return {-2, -2};
     for (int f = 0; f < frames; f++) session.Update();
-    std::printf("    stress %d frames: next frame %d, %d desync events\n", frames, session.NextFrame(),
-                session.DesyncCount());
-    return session.DesyncCount();
+    std::printf("    stress %d frames: next frame %d, %d desync events, %d frames resimulated differently\n", frames,
+                session.NextFrame(), session.DesyncCount(), session.StressDiffCount());
+    return {session.DesyncCount(), session.StressDiffCount()};
 }
+
+int RunStress(MockBug bug, int frames) { return RunStressCounts(bug, frames).desyncs; }
 
 } // namespace
 
@@ -213,6 +221,15 @@ void TestStressSession() {
     CHECK(RunStress(MockBug::None, 1200) == 0);
     CHECK(RunStress(MockBug::EffectUsesGameplayRng, 1200) > 0);
     CHECK(RunStress(MockBug::StateOutsideSnapshot, 3000) > 0);
+
+    // A masked word with a rollback bug: the live checksum never sees it,
+    // stress runs still do when the word is stress-checked.
+    const StressCounts masked = RunStressCounts(MockBug::CountSkippedOnResim, 1200, true, false);
+    CHECK(masked.desyncs == 0 && masked.diffs == 0);
+    const StressCounts strict = RunStressCounts(MockBug::CountSkippedOnResim, 1200, true, true);
+    CHECK(strict.desyncs == 0 && strict.diffs > 0);
+    const StressCounts clean = RunStressCounts(MockBug::None, 1200, true, true);
+    CHECK(clean.desyncs == 0 && clean.diffs == 0);
 }
 
 void TestMatchCodes() {

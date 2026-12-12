@@ -22,11 +22,18 @@ enum class MockBug {
     // A hit spark effect is skipped while rolling back, as it should be, but it
     // draws from the gameplay RNG, so resimulated frames consume less RNG.
     EffectUsesGameplayRng,
+    // A count nothing reads (think: effects a costume adds) is not counted
+    // while rolling back, so resimulated frames end with a lower count.
+    CountSkippedOnResim,
 };
 
 struct MockGameOptions {
     MockBug bug = MockBug::None;
     uint32_t machineValue = 0; // used by MachineSpecificValue
+    // The "count" region: masked out of checksums, and with strictCount also
+    // compared by stress runs (StateRegion::strictWords).
+    bool maskCount = false;
+    bool strictCount = false;
     // Local controller: returns the input for the n-th poll of `player`.
     std::function<PackedInput(int poll, int player)> input;
 };
@@ -104,6 +111,7 @@ private:
     Round round_ = {};
     Camera camera_ = {};
     uint32_t sparks_ = 0; // presentation only
+    uint64_t count_ = 0;  // read by nothing (CountSkippedOnResim)
     int polls_[kNumPlayers] = {};
     std::vector<StateRegion> regions_;
 };

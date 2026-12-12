@@ -104,6 +104,9 @@ struct StateRegion {
     uint8_t* ptr = nullptr;
     size_t size = 0;
     std::vector<uint8_t> ignore;
+    // Byte offsets of masked words that stress runs still compare: they can
+    // differ between installs (mods), never between two runs on one machine.
+    std::vector<uint32_t> strictWords;
 };
 
 class IGame {

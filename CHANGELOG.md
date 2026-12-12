@@ -23,6 +23,13 @@ move right more often.
   under 1% of one CPU core. `input_hints=0` in `[netplay]` of polarity.ini
   stops sending them; your opponent's hints are still used.
 
+### Fixed
+
+- Matches against a player with costume mods, or with costumes removed to
+  save space, no longer report a desync. The number of effects a costume
+  shows differs between such installs and changes nothing in the fight, so
+  it is left out of the match check. Both players need this version.
+
 ## [0.4.6] - 2026-12-09
 
 Fixes the black screen that could stay after a Raging Demon. Players can

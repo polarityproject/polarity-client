@@ -92,6 +92,10 @@ public:
 
     int DesyncCount() const { return desyncCount_; }
 
+    // Stress runs: frames that resimulated differently (regions or
+    // stress-checked words).
+    int StressDiffCount() const { return stressReports_; }
+
     int NextFrame() const { return nextFrame_; }
 
     float FramesAhead();

@@ -166,6 +166,25 @@ double MicrosSince(CostClock::time_point t) {
 }
 
 constexpr int kCostEvery = 600;
+
+// A region's stress-checked words (StateRegion::strictWords) against the same
+// region in a saved state.
+bool RegionStrictWordsDiffer(const StateRegion& region, const uint8_t* saved) {
+    for (uint32_t at : region.strictWords) {
+        if (at + 8 <= region.size && std::memcmp(saved + at, region.ptr + at, 8) != 0) return true;
+    }
+    return false;
+}
+
+// Any region's, against a state laid out by SaveRegions.
+bool StrictWordsDiffer(const std::vector<StateRegion>& regions, const uint8_t* saved) {
+    size_t base = 0;
+    for (const StateRegion& r : regions) {
+        if (RegionStrictWordsDiffer(r, saved + base)) return true;
+        base += r.size;
+    }
+    return false;
+}
 } // namespace
 
 void NetplaySession::HandleGameEvent(GekkoGameEvent* ev) {
@@ -207,16 +226,19 @@ void NetplaySession::HandleGameEvent(GekkoGameEvent* ev) {
             costs_.hash += MicrosSince(t);
             t = CostClock::now();
 
+            const std::vector<uint8_t>* previous =
+                config_.stressCheckDistance > 0 && adv.frame < recording_.FrameCount() ? history_.Find(adv.frame) : nullptr;
             if (config_.stressCheckDistance > 0 && adv.frame < recording_.FrameCount() &&
-                std::memcmp(recording_.FrameHashes(adv.frame), frameHashes_.data(), regions.size() * 8) != 0) {
+                (std::memcmp(recording_.FrameHashes(adv.frame), frameHashes_.data(), regions.size() * 8) != 0 ||
+                 (previous && StrictWordsDiffer(regions, previous->data())))) {
                 const uint64_t* before = recording_.FrameHashes(adv.frame);
-                const std::vector<uint8_t>* previous = history_.Find(adv.frame);
                 std::string msg = "frame " + std::to_string(adv.frame) + " resimulated differently:";
                 int listed = 0;
                 size_t base = 0;
                 for (size_t r = 0; r < regions.size(); base += regions[r].size, r++) {
-                    if (before[r] == frameHashes_[r]) continue;
-                    if (listed++ < 8) msg += " " + regions[r].name;
+                    const bool strict = previous && RegionStrictWordsDiffer(regions[r], previous->data() + base);
+                    if (before[r] == frameHashes_[r] && !strict) continue;
+                    if (listed++ < 8) msg += " " + regions[r].name + (strict ? " (a stress-checked word)" : "");
                     if (!previous || !onStressDiff) continue;
                     for (size_t w = 0; w < regions[r].size; w += 8) {
                         const size_t n = std::min<size_t>(8, regions[r].size - w);

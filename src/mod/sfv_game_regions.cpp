@@ -16,6 +16,16 @@ constexpr int kGranuleShift = 16;
 constexpr ULONGLONG kFreeGranulesKeptMs = 250;
 constexpr uint32_t kStateMapMagic = 0x4D564653, kStateMapVersion = 1; // "SFVM"
 
+// Noise words that stress runs still compare (StateRegion::strictWords): the
+// effect controller's effect count, which a costume mod changes and nothing
+// in the fight reads (data/sfv_noise.txt).
+struct StrictWord {
+    size_t regionSize;
+    size_t offset;
+};
+
+constexpr StrictWord kStrictWords[] = {{1624, 0x2C0}};
+
 std::vector<std::pair<uintptr_t, uintptr_t>> CommittedRanges() {
     std::vector<std::pair<uintptr_t, uintptr_t>> out;
     uintptr_t addr = kFirstPage;
@@ -421,6 +431,10 @@ void SfvGame::SetStateMap(const StateMap* map) {
             continue;
         }
         auto it = noise_.find(r.size);
+        r.strictWords.clear();
+        for (const StrictWord& w : kStrictWords) {
+            if (r.size == w.regionSize && it != noise_.end() && it->second.count(w.offset)) r.strictWords.push_back(w.offset);
+        }
         if (it == noise_.end()) continue;
         r.ignore.resize((r.size / 8 + 8) / 8, 0);
         for (size_t offset : it->second) {
