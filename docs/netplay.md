@@ -247,6 +247,40 @@ afresh with the next match. Some machines poll input twice per battle frame
 (on TestPC a stretch counted twice per frame, the second poll waiting out a
 whole period), so only the first poll after a netplay frame paces.
 
+## Input hints
+
+During a fight each side tells the other what its player is pressing
+before the game reads it (`input_hints.cpp`). A poller thread reads pad 0
+and the keyboard every 2 ms and works out the value the battle will read
+next: the pad's keys through the live Button Settings table, the keyboard
+through Input2.ini's assignments (while the game window is in front and a
+key went down in the last 10 seconds).
+A change goes to the opponent at once on the match's hint channel, labelled
+with the frame it will be read for. That frame moves on at the game's pad 0
+read, so a press seen after the read is labelled for the next frame.
+
+The opponent's GekkoNet predicts with the hint instead of repeating the
+last input (`gekko_set_input_hint`, `third_party/gekkonet.patch`). If the
+hint contradicts a frame it already ran, it rolls back at once instead of
+waiting for the input itself. The input sent each frame stays the
+authority: a hint only changes the prediction, so a wrong one costs a
+rollback and never a desync.
+
+Hints start after 30 frames in a row where the poller's value and the input
+sent match what the game read, and stop while a Polarity screen takes the
+input. The poller runs only in netplay fights (prediction window above 0)
+and sleeps otherwise. In online Training it runs while frames confirm as in
+versus (docs/online-training.md). It costs under 1% of a core.
+
+On by default; `[netplay] input_hints=0` stops this side sending them (the
+opponent's are still used). The "hints: ab:" line every 600 fight frames
+counts rollbacks, the opponent's hints used and how many were right.
+
+How much it helps depends on the link and on the frame phase: the side
+whose frames run a few milliseconds behind the other's gets more of the
+other's hints in time. On a relayed link (66-172 ms) replayed frames fell
+32-66% per side, on a LAN 69-82%.
+
 ## Saves and checksums
 
 Both peers add player 1 then player 2 to the GekkoNet session, so the

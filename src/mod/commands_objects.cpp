@@ -485,7 +485,7 @@ void HintsCommand(const std::string&, std::stringstream& ss) {
         ss >> ms;
         HintsSetPeriod(ms);
     } else if (HintsEnabled()) HintsRequestReport();
-    else Log("hints: measuring is off ([debug] input_hints, `hints on`)");
+    else Log("hints: off ([netplay] input_hints=0 or `hints off`; `hints on` turns them on)");
 }
 
 void LayoutCommand(const std::string&, std::stringstream& ss) {

@@ -459,7 +459,19 @@ void HintsNoteFrame(const HintsFrameRead& read) {
         previous = battle;
         havePrevious = true;
     }
-    if (c.updates >= kReportUpdates || g_reportAsked.exchange(false)) HintsLogReport();
+    if (g_reportAsked.exchange(false)) {
+        HintsLogReport();
+    } else if (c.updates >= kReportUpdates) {
+        // Outside fights the poller waits: nothing to report.
+        if (c.idleUpdates < c.updates) {
+            HintsLogReport();
+        } else {
+            const uint64_t cpu = g_cpu100ns;
+            c = Counts{};
+            c.since = now;
+            c.cpuAt = cpu;
+        }
+    }
 }
 
 } // namespace sfv::mod

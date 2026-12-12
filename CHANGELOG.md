@@ -7,6 +7,22 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
+## [Unreleased]
+
+Fewer corrections in online matches: your game now tells your opponent's
+what you press as soon as you press it, so their game guesses your next
+move right more often.
+
+### Added
+
+- Input hints. During a fight, Polarity reads your pad or keyboard every
+  2 ms and sends your opponent each change before your game reads it. Their
+  game predicts with it, and fixes a wrong guess at once instead of a few
+  frames later. In tests, corrections fell by about a third to two thirds
+  on slow connections and by over two thirds on a home network. It uses
+  under 1% of one CPU core. `input_hints=0` in `[netplay]` of polarity.ini
+  stops sending them; your opponent's hints are still used.
+
 ## [0.4.6] - 2026-12-09
 
 Fixes the black screen that could stay after a Raging Demon. Players can

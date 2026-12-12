@@ -87,6 +87,10 @@ allow_spectators=1
 ; Send desync reports (after a match with a desync) and crash reports (at the
 ; start after a crash) to the Polarity server (see [report])
 upload_reports=1
+; Input hints: during a fight, send the opponent the buttons pressed between
+; frames, so their game predicts with them. 0 turns them off (the opponent's
+; hints are still used).
+input_hints=1
 udp_port=47001
 udp_host=127.0.0.1
 ; frames; the lobby and the post-match screen change it between matches (the

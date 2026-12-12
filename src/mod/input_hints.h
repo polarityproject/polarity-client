@@ -9,11 +9,11 @@
 //
 // It also measures how early the poller sees each change, whether its model
 // matches the game, and what the poller costs, and logs "hints:" lines every
-// 600 input updates. [debug] input_hints=1 or `hints on` runs the poller
-// during netplay fights (prediction window above 0) while frames confirm as
-// in versus: not while online Training runs every predicted frame again,
-// where hints cannot shorten anything; `hints always` runs it
-// everywhere, for measuring offline.
+// 600 input updates that polled. The poller runs during netplay fights
+// (prediction window above 0) while frames confirm as in versus: not while
+// online Training runs every predicted frame again, where hints cannot
+// shorten anything. It is on unless [netplay] input_hints=0 or `hints off`;
+// `hints always` runs it everywhere, for measuring offline.
 
 #include <cstdint>
 
