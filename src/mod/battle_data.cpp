@@ -15,6 +15,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <map>
 #include <mutex>
@@ -136,12 +137,17 @@ std::string ModScan::Short() const {
 }
 
 std::string ModScan::BattleCharacters() const {
+    // Codes in upper case, as the roster has them: a pak may name the
+    // folder "Ken" where the game's own is "KEN" (pak lookups ignore case).
     std::set<std::string> characters;
+    auto add = [&](std::string code) {
+        std::transform(code.begin(), code.end(), code.begin(), [](unsigned char ch) { return static_cast<char>(std::toupper(ch)); });
+        characters.insert(std::move(code));
+    };
     for (const ModPak& p : paks) {
         if (!p.readable) characters.insert("?");
-        if (!p.readable || p.cpuAi) continue;
-        for (const std::string& c : p.moveData) characters.insert(c.substr(0, c.find(' ')));
-        for (const std::string& c : p.stageData) characters.insert(c);
+        for (const std::string& c : p.moveData) add(c.substr(0, c.find(' ')));
+        for (const std::string& c : p.stageData) add(c);
     }
     return Join(std::vector<std::string>(characters.begin(), characters.end()), " ", characters.size());
 }
