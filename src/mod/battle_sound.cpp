@@ -30,6 +30,13 @@ std::atomic<bool> g_capturing{false};
 std::vector<std::pair<void*, int>> g_captured;
 thread_local bool t_captureExempt = false;
 constexpr int kAmbienceSheet = 58;
+// The battle music's cue request (sheet 64 cue 0, when a battle starts and
+// at round 2's call): never captured, so a muted stretch (the replay
+// viewer's skip past the intro) doesn't stop the music.
+constexpr game::CodeSite kMusicCall{
+    "music cue request", 0x4FAAB1, {0xE8, 0x4A, 0xD6, 0x9E, 0x00, 0x48, 0x8B, 0x7C, 0x24, 0x30, 0x89, 0x46, 0x20, 0x48, 0x8B, 0x5C}};
+constexpr uintptr_t kCallSize = 5;
+uintptr_t g_musicReturn = 0;
 constexpr size_t kBattleSoundsKept = 16384;
 constexpr size_t kCapturedMax = 4096;
 constexpr int kNoSound = -1;
@@ -39,11 +46,12 @@ std::atomic<bool> g_recordBattle{false};
 std::vector<std::pair<void*, int>> g_battleSounds;
 
 uint64_t CuePlayDetour(void* player, int sheet, int cue, int a, int b) {
-    const bool capture = g_capturing && !t_captureExempt && sheet != kAmbienceSheet;
+    const uintptr_t returnAddress = reinterpret_cast<uintptr_t>(_ReturnAddress());
+    const bool capture = g_capturing && !t_captureExempt && sheet != kAmbienceSheet && returnAddress != g_musicReturn;
     const bool keepForBattle = g_recordBattle && !t_captureExempt;
     if (g_soundLog > 0) {
         g_soundLog--;
-        const uintptr_t from = reinterpret_cast<uintptr_t>(_ReturnAddress()) - g_imageBase;
+        const uintptr_t from = returnAddress - g_imageBase;
         Log("sound: cue %d (sheet %d, %d %d) %s tick %u%s%s, thread %lu, from rva 0x%llX", cue, sheet, a, b,
             g_inDriver ? "in driven" : "outside driven", FlowDrivenTicks(), g_inDriver && g_replayingTick ? " replayed" : "",
             capture ? " (captured)" : "", GetCurrentThreadId(), static_cast<unsigned long long>(from));
@@ -77,6 +85,11 @@ void battle::InstallSoundHooks(const GameImage& image) {
         g_cueStop = reinterpret_cast<CueStopFn>(stop);
     } else {
         Log("battle driver: signature mismatch at %s: sounds from muted runs may be heard after", kCueStop.name);
+    }
+    if (const auto* call = image.At<const uint8_t*>(kMusicCall.rva); std::memcmp(call, kMusicCall.bytes, sizeof(kMusicCall.bytes)) == 0) {
+        g_musicReturn = image.base + kMusicCall.rva + kCallSize;
+    } else {
+        Log("battle driver: signature mismatch at %s: a replay's music may stop after its intro", kMusicCall.name);
     }
 }
 

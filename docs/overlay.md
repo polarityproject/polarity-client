@@ -300,8 +300,9 @@ apply it to the CriWare category `M_SE` at the setting x 0.9 (rva
 `KWOptionSettingsSave` (game instance, rva 0x521690, then the system save,
 rva 0x68E0D0, then +0x60). A muted run's sounds are stopped before the
 volumes come back, with a moment for the stops to reach the sound thread
-first, or a tail slips out. The mod's own menu sounds are never stopped as
-part of a muted run. A press that moved and chose in one frame is heard as
+first, or a tail slips out. The mod's own menu sounds and the battle music
+(its cue request returns to rva 0x4FAAB6) are never stopped as part of a
+muted run, so the music started during a replay's skipped intro plays on. A press that moved and chose in one frame is heard as
 the choice.
 
 A table's ticket starts its set with the player's My character, ready at

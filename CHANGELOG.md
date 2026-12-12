@@ -37,6 +37,9 @@ move right more often.
   differently, the message says "Differing battle data detected." and whose
   mod paks change which characters, or suggests verifying the game files in
   Steam.
+- The stage music in a Battle Log replay no longer stops a few seconds in.
+  Skipping past the intro stopped it along with the intro's sounds, and it
+  came back only at round 2.
 - Sound devices switched while the game runs are logged, and the game's
   sound updates pause for a moment during the switch. Freeze reports list
   the sound threads too.
