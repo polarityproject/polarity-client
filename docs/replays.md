@@ -7,7 +7,9 @@ plays one for three uses:
 - the **Battle Log**, the hub's list of past matches, where a player watches
   a match again (the viewer below). A match goes there when replay autosave
   is on (`[netplay] autosave_replays`, the default) or when the player
-  presses Save Replay after it;
+  presses Save Replay after it. A match that ends 0-0 never goes there:
+  round wins are read when a match is decided, so this is any match left
+  before that;
 - the **benchmark** in Polarity settings, which plays a built-in round under
   heavy rollback and measures the frame rate;
 - **test runs** that check this build plays a recording the same way it

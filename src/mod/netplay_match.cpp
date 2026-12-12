@@ -526,6 +526,13 @@ ReplayFile NetplayDriver::WithSummary(ReplayFile rf, bool leftEarly) {
 
 void NetplayDriver::SaveToBattleLog(const ReplayFile& rf) {
     if (role_ == Role::Spectator || rf.FrameCount() < 60) return;
+    // An undecided match scored 0-0 (round wins are read when a match is
+    // decided, so any match left before that) is no replay to keep, whatever
+    // the settings; its report is saved as usual.
+    if (rf.summary.winner < 0 && rf.summary.roundWins[0] == 0 && rf.summary.roundWins[1] == 0) {
+        Log("netplay: this match is not in the Battle Log (0-0)");
+        return;
+    }
     const std::wstring dir = FilesReplaysDir();
     FilesEnsureDirectory(dir);
     const std::time_t t = static_cast<std::time_t>(rf.createdUnix ? rf.createdUnix : std::time(nullptr));

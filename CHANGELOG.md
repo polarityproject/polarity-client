@@ -40,6 +40,9 @@ move right more often.
 - The stage music in a Battle Log replay no longer stops a few seconds in.
   Skipping past the intro stopped it along with the intro's sounds, and it
   came back only at round 2.
+- Matches that end 0-0, such as one a player leaves before it is decided,
+  are no longer saved to the Battle Log, even with auto-save on or Save
+  Replay pressed. Desync reports are still made.
 - Sound devices switched while the game runs are logged, and the game's
   sound updates pause for a moment during the switch. Freeze reports list
   the sound threads too.
