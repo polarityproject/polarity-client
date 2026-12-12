@@ -433,7 +433,7 @@ void SfvGame::SetStateMap(const StateMap* map) {
         auto it = noise_.find(r.size);
         r.strictWords.clear();
         for (const StrictWord& w : kStrictWords) {
-            if (r.size == w.regionSize && it != noise_.end() && it->second.count(w.offset)) r.strictWords.push_back(w.offset);
+            if (r.size == w.regionSize && it != noise_.end() && it->second.count(w.offset)) r.strictWords.push_back(static_cast<uint32_t>(w.offset));
         }
         if (it == noise_.end()) continue;
         r.ignore.resize((r.size / 8 + 8) / 8, 0);

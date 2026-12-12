@@ -236,6 +236,10 @@ std::vector<uint8_t> Encode(const Message& m) {
             o.Put(m.matchId);
             PutSetup(o, m.setup);
             o.Put(m.stateChecksum);
+            o.Put(m.regionCount);
+            o.Put(static_cast<uint8_t>(std::min(m.regionBuckets.size(), kMaxRegionBuckets)));
+            for (size_t i = 0; i < std::min(m.regionBuckets.size(), kMaxRegionBuckets); i++) o.Put(m.regionBuckets[i]);
+            PutName(o, m.modCharacters, kMaxModCharacters);
             break;
         case Type::Bye:
             PutName(o, m.text, kMaxText);
@@ -350,6 +354,14 @@ std::optional<Message> Decode(const uint8_t* data, size_t len) {
             m.matchId = in.Get<uint64_t>();
             m.setup = GetSetup(in);
             m.stateChecksum = in.Get<uint32_t>();
+            m.regionCount = in.Get<uint16_t>();
+            {
+                const uint8_t n = in.Get<uint8_t>();
+                if (n > kMaxRegionBuckets) return std::nullopt;
+                m.regionBuckets.resize(n);
+                for (uint32_t& b : m.regionBuckets) b = in.Get<uint32_t>();
+            }
+            m.modCharacters = GetName(in, kMaxModCharacters);
             break;
         case Type::Bye:
             m.text = GetName(in, kMaxText);

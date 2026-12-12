@@ -858,7 +858,12 @@ net.end.set_forfeit	the other player left: the set ends here
 net.end.set_won	P%d won the set %d - %d
 net.end.no_battle	could not start the battle (see the log)
 net.end.differ	battles differ: %s
-net.end.differ_start	battles differ: starting state
+net.end.differ_start	battles differ: your games load this fight differently. Verifying the game files in Steam may fix it.
+net.end.differ_start_mine	battles differ: your mod paks change %s
+net.end.differ_start_theirs	battles differ: the other player's mod paks change %s
+net.end.differ_start_both	battles differ: both of you have mod paks that change fights
+net.differ.unreadable_pak	a mod pak Polarity can't read
+net.differ.and	%s and %s
 net.training_off	Training tables are off in this version
 net.end.records	the Training recordings did not arrive
 net.end.could_not_start	could not start

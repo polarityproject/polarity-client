@@ -53,7 +53,8 @@ constexpr uint16_t kProtocol = 20;      // 7: names up to 96 bytes of UTF-8; 8: 
                                         // copy (types 6-8 and Loaded's reconciled flag gone); 18: one player's Start skips
                                         // the presentation (sim 14); 19: online Training's recordings (Records,
                                         // the seats' records CRCs); 20: the effect count left out of the live
-                                        // checksum (data/sfv_noise.txt)
+                                        // checksum (data/sfv_noise.txt), Loaded's start digest and
+                                        // mod characters
 // Message size limits: under Weyvelength's 1024-byte datagrams.
 constexpr size_t kInputsPerMessage = 60;
 // Bytes of a Records slice, and the most slices a set may take.
@@ -69,6 +70,8 @@ constexpr size_t kMatchesPerMessage = 12; // also what builds before M5 accept i
 // Bytes of UTF-8: a 32-character Steam name in Japanese takes up to 96.
 constexpr size_t kMaxName = 96;
 constexpr size_t kMaxText = 200;          // a Bye's reason
+constexpr size_t kMaxModCharacters = 80;  // a Loaded's modCharacters
+constexpr size_t kMaxRegionBuckets = 64;  // a Loaded's regionBuckets
 constexpr uint16_t kAnyStage = 0xFFFF;    // whatever the game has prepared
 constexpr uint16_t kRandomStage = 0xFFFE; // a random stage per match
 
@@ -185,6 +188,12 @@ struct Message {
     uint64_t matchId = 0;
     // Loaded
     uint32_t stateChecksum = 0;
+    // Loaded (20 on): the frozen start's region count and digest
+    // (RegionBuckets), and the characters whose battle data this side's mod
+    // paks replace ("KEN IBK"; empty: none; "?" for a pak it can't read).
+    uint16_t regionCount = 0;
+    std::vector<uint32_t> regionBuckets;
+    std::string modCharacters;
     uint32_t first = 0;
     // Inputs: frames first .. first + frames.size() - 1; InputsAck: `first`
     // is the next frame wanted

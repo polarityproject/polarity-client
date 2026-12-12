@@ -151,6 +151,15 @@ checksum. States that still differ end the session 8 s later, while each side's 
 the other side and the spectators find it too. Each side saves a desync
 report of its start, and the server pairs them by match id.
 
+The Loaded message also carries a digest of the start (core/state.h
+`RegionBuckets`): the region count and 64 sums, one per bucket of region
+sizes, each the sum of its regions' hashes, so the order the regions were
+gathered in doesn't matter. Each side also sends the characters whose battle
+data its mod paks replace (`ModScan::BattleCharacters`). A refused start logs
+the regions in the size buckets that differ, and the player's line names
+whose mod paks change which characters. With no such mods on either side, it
+suggests verifying the game files in Steam.
+
 The two sides' loaded setups are compared as the real picks: with both
 players on one look, each side shows the other recolored (core/look.h).
 The stage id is not compared: the battle data's stage index is not always

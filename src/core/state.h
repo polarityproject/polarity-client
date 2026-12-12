@@ -43,4 +43,12 @@ void HashSavedState(const std::vector<StateRegion>& regions, const uint8_t* stat
 // per-region hashes so the two always agree. Independent of region order.
 uint32_t FoldChecksum(const uint64_t* regionHashes, size_t count);
 
+// A frozen start's digest for telling where two starts differ: the regions'
+// hashes summed into kRegionBuckets buckets by region size, so it doesn't
+// depend on region order either. Two games whose buckets differ differ in a
+// region of a size that falls in that bucket (RegionBucketOf).
+constexpr size_t kRegionBuckets = 64;
+size_t RegionBucketOf(size_t regionSize);
+std::vector<uint32_t> RegionBuckets(const std::vector<StateRegion>& regions, const uint64_t* regionHashes);
+
 } // namespace sfv

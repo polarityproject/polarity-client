@@ -1,6 +1,11 @@
 #include "mod/netplay_internal.h"
 
+#include "core/keeper_protocol.h"
 #include "core/text.h"
+#include "mod/battle_data.h"
+
+#include <map>
+#include <sstream>
 
 namespace sfv::mod::netplay {
 
@@ -158,6 +163,7 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
             Log("netplay: test: this side's frozen start hashes differently (startskew)");
         }
         frozenChecksum_ = FoldChecksum(hashes.data(), hashes.size());
+        NoteFrozenDigest(game, hashes);
         KeepFrozenState();
         BattleSetupRead(&loadedSetup_);
         Log("netplay: battle objects ready after %d neutral ticks (%zu regions, checksum %08X); frozen",
@@ -184,6 +190,7 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
             Log("netplay: the frozen battle has %zu regions after %d frames (checksum %08X, was %08X)", hashes.size(),
                 frozenFrames_, checksum, frozenChecksum_);
             frozenChecksum_ = checksum;
+            NoteFrozenDigest(game, hashes);
             KeepFrozenState();
         }
     }
@@ -217,8 +224,7 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
                     peerChecksum);
             }
             if (Clock::now() - startsDifferAt_ >= kDifferentStartGrace && !std::exchange(startsDifferEnded_, true)) {
-                SaveDifferentStart(game, peerChecksum);
-                EndSession(Say(Str::net_end_differ_start));
+                EndSession(SaveDifferentStart(game, peerChecksum));
             }
             return true;
         }
@@ -361,10 +367,81 @@ void NetplayDriver::KeepFrozenState() {
     k.checksum = frozenChecksum_;
 }
 
-void NetplayDriver::SaveDifferentStart(SfvGame& game, uint32_t peerChecksum) {
+void NetplayDriver::NoteFrozenDigest(SfvGame& game, const std::vector<uint64_t>& hashes) {
+    const auto& live = game.Regions();
+    const std::vector<StateRegion> regions(live.begin(), live.begin() + std::min(live.size(), hashes.size()));
+    std::vector<uint32_t> buckets = RegionBuckets(regions, hashes.data());
+    std::lock_guard lock(mutex_);
+    frozenBuckets_ = std::move(buckets);
+    frozenRegions_ = regions.size();
+}
+
+namespace {
+
+constexpr size_t kDifferRegionsNamed = 8;
+
+// "Kage and Ibuki" from "IBK Z32"; "?" (an unreadable pak) reads "a mod pak".
+std::string StartCharacterNames(const std::string& codes) {
+    std::vector<std::string> names;
+    std::istringstream in(codes);
+    std::string code;
+    while (in >> code) {
+        const char* name = code == "?" ? "" : keeper::CharacterName(code);
+        names.push_back(*name ? name : code == "?" ? Say(Str::net_differ_unreadable_pak).shown
+                                                   : code);
+    }
+    if (names.empty()) return {};
+    std::string text = names[0];
+    for (size_t i = 1; i + 1 < names.size(); i++) text += ", " + names[i];
+    return names.size() == 1 ? text : Say(Str::net_differ_and, text.c_str(), names.back().c_str()).shown;
+}
+
+} // namespace
+
+Said NetplayDriver::SaveDifferentStart(SfvGame& game, uint32_t peerChecksum) {
     Log("netplay: frozen state checksums %08X here, %08X there: the starts differ; not starting", frozenChecksum_,
         peerChecksum);
     const auto& regions = game.Regions();
+    std::vector<uint32_t> here, there;
+    size_t hereRegions = 0;
+    uint16_t thereRegions = 0;
+    std::string mine = BattleDataScanModPaks().BattleCharacters(), theirs;
+    {
+        std::lock_guard lock(mutex_);
+        here = frozenBuckets_;
+        there = peerBuckets_;
+        hereRegions = frozenRegions_;
+        thereRegions = peerRegionCount_;
+        theirs = peerModCharacters_;
+    }
+    // Where: the region sizes in the buckets that differ, with the regions'
+    // names when there are only a few.
+    std::string where;
+    if (hereRegions != thereRegions) {
+        where = std::to_string(hereRegions) + " regions here, " + std::to_string(thereRegions) + " there";
+    }
+    if (here.size() == there.size()) {
+        std::map<size_t, std::vector<std::string>> bySize;
+        for (const StateRegion& r : regions) {
+            const size_t b = RegionBucketOf(r.size);
+            if (b < here.size() && here[b] != there[b]) bySize[r.size].push_back(r.name);
+        }
+        std::string sizes;
+        for (const auto& [size, names] : bySize) {
+            sizes += (sizes.empty() ? "" : ", ") + std::to_string(size) + " bytes (";
+            if (names.size() <= kDifferRegionsNamed) {
+                for (size_t i = 0; i < names.size(); i++) sizes += (i ? " " : "") + names[i];
+            } else {
+                sizes += std::to_string(names.size()) + " regions";
+            }
+            sizes += ")";
+        }
+        if (!sizes.empty()) where += (where.empty() ? "" : "; ") + std::string("region sizes that differ: ") + sizes;
+    }
+    if (where.empty()) where = "no digest from the other side";
+    Log("netplay: the starts differ: %s; mod paks change battle data of: here %s, there %s", where.c_str(),
+        mine.empty() ? "none" : mine.c_str(), theirs.empty() ? "none" : theirs.c_str());
+
     ReplayFile rf;
     rf.modVersion = modVersion_;
     rf.gameBuild = game.BuildId();
@@ -385,10 +462,19 @@ void NetplayDriver::SaveDifferentStart(SfvGame& game, uint32_t peerChecksum) {
     SaveRegions(regions, initial.bytes.data());
     SaveReport(rf, "desync");
     const std::string path = SaveReport(rf, "match");
-    char summary[160];
-    std::snprintf(summary, sizeof(summary), "not started: frozen state checksum %08X here, %08X there (%zu regions)",
+    char sums[96];
+    std::snprintf(sums, sizeof(sums), "not started: frozen state checksum %08X here, %08X there (%zu regions); ",
                   frozenChecksum_, peerChecksum, regions.size());
-    WriteMatchLog(path, rf, summary);
+    WriteMatchLog(path, rf,
+                  sums + where + "; mod paks change: here " + (mine.empty() ? "none" : mine) + ", there " +
+                      (theirs.empty() ? "none" : theirs));
+
+    if (!mine.empty() && theirs.empty()) return Say(Str::net_end_differ_start_mine, StartCharacterNames(mine).c_str());
+    if (mine.empty() && !theirs.empty()) {
+        return Say(Str::net_end_differ_start_theirs, StartCharacterNames(theirs).c_str());
+    }
+    if (!mine.empty()) return Say(Str::net_end_differ_start_both);
+    return Say(Str::net_end_differ_start);
 }
 
 } // namespace sfv::mod::netplay

@@ -231,6 +231,21 @@ void HashSavedState(const std::vector<StateRegion>& regions, const uint8_t* stat
     }
 }
 
+size_t RegionBucketOf(size_t regionSize) {
+    const uint32_t mixed = static_cast<uint32_t>(regionSize) * 0x9E3779B1u;
+    return mixed >> 26; // the top 6 bits: kRegionBuckets
+}
+
+std::vector<uint32_t> RegionBuckets(const std::vector<StateRegion>& regions, const uint64_t* regionHashes) {
+    static_assert(kRegionBuckets == 64, "RegionBucketOf keeps 6 bits");
+    std::vector<uint32_t> buckets(kRegionBuckets, 0);
+    for (size_t i = 0; i < regions.size(); i++) {
+        const uint64_t h = Hash64(&regionHashes[i], sizeof(uint64_t));
+        buckets[RegionBucketOf(regions[i].size)] += static_cast<uint32_t>(h ^ (h >> 32));
+    }
+    return buckets;
+}
+
 uint32_t FoldChecksum(const uint64_t* regionHashes, size_t count) {
     thread_local std::vector<uint64_t> sorted;
     sorted.assign(regionHashes, regionHashes + count);

@@ -263,6 +263,42 @@ void TestMatchCodes() {
     CHECK(!DecodeMatchCode("X-1234", &back));
 }
 
+void TestStartDigest() {
+    // A Loaded carries the start's digest and mod characters (protocol 20).
+    lobby::Message loaded;
+    loaded.type = lobby::Type::Loaded;
+    loaded.matchId = 77;
+    loaded.stateChecksum = 0xABCD1234;
+    loaded.regionCount = 512;
+    loaded.regionBuckets.assign(kRegionBuckets, 0);
+    for (size_t i = 0; i < kRegionBuckets; i++) loaded.regionBuckets[i] = static_cast<uint32_t>(i * 2654435761u);
+    loaded.modCharacters = "IBK Z32";
+    auto bytes = lobby::Encode(loaded);
+    std::printf("    Loaded: %zu bytes\n", bytes.size());
+    CHECK(bytes.size() < 1024);
+    auto back = lobby::Decode(bytes.data(), bytes.size());
+    CHECK(back && back->type == lobby::Type::Loaded && back->stateChecksum == loaded.stateChecksum);
+    CHECK(back && back->regionCount == 512 && back->regionBuckets == loaded.regionBuckets && back->modCharacters == "IBK Z32");
+
+    // The digest doesn't depend on region order, and a change shows in the
+    // changed region's size bucket only.
+    uint8_t a[24] = {1}, b[40] = {2}, c[1624] = {3};
+    std::vector<StateRegion> regions = {{"a", a, sizeof(a)}, {"b", b, sizeof(b)}, {"c", c, sizeof(c)}};
+    std::vector<uint64_t> hashes(regions.size());
+    HashRegions(regions, hashes.data());
+    const auto before = RegionBuckets(regions, hashes.data());
+    std::vector<StateRegion> swapped = {regions[2], regions[0], regions[1]};
+    std::vector<uint64_t> swappedHashes(swapped.size());
+    HashRegions(swapped, swappedHashes.data());
+    CHECK(RegionBuckets(swapped, swappedHashes.data()) == before);
+    c[100] = 9;
+    HashRegions(regions, hashes.data());
+    const auto after = RegionBuckets(regions, hashes.data());
+    int differing = 0;
+    for (size_t i = 0; i < kRegionBuckets; i++) differing += before[i] != after[i];
+    CHECK(differing == 1 && before[RegionBucketOf(sizeof(c))] != after[RegionBucketOf(sizeof(c))]);
+}
+
 void TestLobbyMessages() {
     lobby::Message hello;
     hello.type = lobby::Type::Hello;

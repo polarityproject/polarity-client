@@ -145,6 +145,7 @@ void TestEffectUsesGameplayRng();
 void TestStressSession();
 void TestMatchCodes();
 void TestLobbyMessages();
+void TestStartDigest();
 void TestMuxAndConditions();
 void TestWrongBuildIsRefused();
 void TestSpectator();

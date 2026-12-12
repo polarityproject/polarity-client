@@ -38,6 +38,9 @@ struct ModScan {
     bool BattleData() const;   // one or more change battle data (or can't be read)
     std::string Text() const;  // for logs and reports
     std::string Short() const; // for the benchmark's line ("2 mod paks, 1 changes battle data: JRI")
+    // The characters whose battle data the paks replace, in a match between
+    // players ("IBK KEN"; "?" for a pak that can't be read; empty: none).
+    std::string BattleCharacters() const;
 };
 
 // Read once (the first call reads the paks' indexes: a few ms each).

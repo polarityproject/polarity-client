@@ -36,6 +36,7 @@ int main() {
         {"stress session", TestStressSession},
         {"match codes", TestMatchCodes},
         {"lobby messages", TestLobbyMessages},
+        {"start digest", TestStartDigest},
         {"mux and net conditions", TestMuxAndConditions},
         {"wrong build refused", TestWrongBuildIsRefused},
         {"spectator", TestSpectator},

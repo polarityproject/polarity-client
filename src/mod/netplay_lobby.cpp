@@ -433,6 +433,12 @@ lobby::Message NetplayDriver::LoadedMessage() {
     loaded.matchId = matchId_;
     loaded.setup = loadedSetup_;
     loaded.stateChecksum = frozenChecksum_;
+    {
+        std::lock_guard lock(mutex_);
+        loaded.regionBuckets = frozenBuckets_;
+    }
+    loaded.regionCount = static_cast<uint16_t>(std::min<size_t>(frozenRegions_, UINT16_MAX));
+    loaded.modCharacters = BattleDataScanModPaks().BattleCharacters();
     return loaded;
 }
 
@@ -563,6 +569,9 @@ void NetplayDriver::OnHostMessage(uint64_t from, const lobby::Message& m, State 
                     std::lock_guard l(mutex_);
                     shared_.peerLoadedSetup = m.setup;
                     peerChecksum_ = m.stateChecksum;
+                    peerBuckets_ = m.regionBuckets;
+                    peerRegionCount_ = m.regionCount;
+                    peerModCharacters_ = m.modCharacters;
                 }
                 peerLoaded_ = true;
             } else if (w && (m.matchId == matchId_ || KeptLoaded(m.matchId))) {
@@ -701,6 +710,9 @@ void NetplayDriver::OnGuestMessage(uint64_t from, const lobby::Message& m, State
                     std::lock_guard l(mutex_);
                     shared_.peerLoadedSetup = m.setup;
                     peerChecksum_ = m.stateChecksum;
+                    peerBuckets_ = m.regionBuckets;
+                    peerRegionCount_ = m.regionCount;
+                    peerModCharacters_ = m.modCharacters;
                 }
                 peerLoaded_ = true;
             }

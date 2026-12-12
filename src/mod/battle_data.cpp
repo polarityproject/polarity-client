@@ -135,6 +135,17 @@ std::string ModScan::Short() const {
     return s;
 }
 
+std::string ModScan::BattleCharacters() const {
+    std::set<std::string> characters;
+    for (const ModPak& p : paks) {
+        if (!p.readable) characters.insert("?");
+        if (!p.readable || p.cpuAi) continue;
+        for (const std::string& c : p.moveData) characters.insert(c.substr(0, c.find(' ')));
+        for (const std::string& c : p.stageData) characters.insert(c);
+    }
+    return Join(std::vector<std::string>(characters.begin(), characters.end()), " ", characters.size());
+}
+
 const ModScan& BattleDataScanModPaks() {
     static const ModScan scan = [] {
         ModScan s;

@@ -33,6 +33,9 @@ move right more often.
   while it loads. The game could wait for its renderer while the renderer
   waited for a window message only the waiting thread could answer. Polarity
   now answers those messages during the wait.
+- When a match can't start because the two games load the fight
+  differently, the message says whose mod paks change which characters, or
+  suggests verifying the game files in Steam.
 - Sound devices switched while the game runs are logged, and the game's
   sound updates pause for a moment during the switch. Freeze reports list
   the sound threads too.

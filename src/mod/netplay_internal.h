@@ -513,6 +513,13 @@ private:
     Clock::time_point decidedAt_{};
     uint32_t frozenChecksum_ = 0;
     uint32_t peerChecksum_ = 0;
+    // The frozen start's digest (RegionBuckets) and the peer's, with the
+    // peer's region count and mod characters (Loaded; under mutex_).
+    std::vector<uint32_t> frozenBuckets_;
+    size_t frozenRegions_ = 0;
+    std::vector<uint32_t> peerBuckets_;
+    uint16_t peerRegionCount_ = 0;
+    std::string peerModCharacters_;
     std::atomic<bool> byePending_{false};
     std::atomic<bool> selfLoaded_{false};
     std::atomic<bool> peerLoaded_{false};
@@ -603,7 +610,10 @@ private:
 
     void KeepFrozenState();
 
-    void SaveDifferentStart(SfvGame& game, uint32_t peerChecksum);
+    // Saves a refused start's report and returns the line for the player.
+    Said SaveDifferentStart(SfvGame& game, uint32_t peerChecksum);
+    // frozenBuckets_ and frozenRegions_ from the frozen start's hashes.
+    void NoteFrozenDigest(SfvGame& game, const std::vector<uint64_t>& hashes);
 };
 
 } // namespace sfv::mod::netplay
