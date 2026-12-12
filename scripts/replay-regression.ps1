@@ -59,6 +59,11 @@ try {
     Remote 'ini' @{ file = 'polarity.ini'; section = $kv[0]; key = $kv[1]; value = $kv[2] } | Out-Null
   }
   Remote 'ini' @{ file = 'polarity.panel.ini'; section = 'report'; key = 'upload_reports'; value = '0' } | Out-Null
+  # The hub connects at boot with the panel's name and server: a test name and
+  # a server nothing answers on, so the run never reaches the public server.
+  foreach ($kv in @(@('name', 'TestPC-2'), @('name_utf8', ''), @('server', '127.0.0.1:5555'))) {
+    Remote 'ini' @{ file = 'polarity.panel.ini'; section = 'netplay'; key = $kv[0]; value = $kv[1] } | Out-Null
+  }
   if (-not $NoDeploy) { RemoteDeploy; Say '  this build deployed' }
   # In a folder of their own: the matches folder keeps only its newest recordings.
   foreach ($f in $files) { RemotePut $f.FullName "Polarity\matches\regression\$($f.Name)" | Out-Null }
