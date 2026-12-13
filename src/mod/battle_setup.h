@@ -70,6 +70,16 @@ constexpr uint32_t kVoiceLanguage = 0xF0;
 // them), who controls the player (EKWCtrlType; 0 a pad, 3 the CPU: the
 // defaults a jump builds make P2 a CPU) and with which pad (the input
 // manager's pad 0 or 1, rva 0x443D20).
+// The player's Fighter Profile, copied in by the menus for a player at a pad
+// (a CPU's record has an empty name, -1, -1 and 0): the name (char[32]; the
+// HUD shows the character's name when it is empty), the title the HUD's
+// title plate shows, the league its rank icon shows, and a count the HUD
+// does not show on its own (53 on a Bronze profile; likely league points).
+constexpr uint32_t kProfileName = 0x1E0;
+constexpr size_t kProfileNameSize = 32;
+constexpr uint32_t kProfileTitle = 0x204;
+constexpr uint32_t kProfileLeague = 0x208;
+constexpr uint32_t kProfilePoints = 0x20C;
 constexpr uint32_t kWins = 0x210;
 constexpr uint32_t kWinStreak = 0x214;
 constexpr uint32_t kCtrlType = 0x21C;

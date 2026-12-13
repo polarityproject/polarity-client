@@ -443,6 +443,7 @@ void NetplayDriver::Stop() {
     }
     spectate_.reset();
     TrainingNetEnd();
+    TrainingHudSetOnline(false);
     ReportsSetMatchRunning(false);
     InputBlockPause(false);
     InputScriptedPad(0, false);

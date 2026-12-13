@@ -19,7 +19,14 @@ on the Polarity training menu's hooks, which it uses online.
 
 The session's jump goes into Training (`TrainingBattleState`). The pending
 setup is picks only, as for Quick Training: Training's loader writes its own
-rules (mode 2, no timer).
+rules (mode 2, no timer). P2's record gets the joining player's pick and
+loadout from the session setup: character, costume, color, V-Skill and the
+rest.
+
+The menus copy P1's Fighter Profile into P1's record: the name, title and
+league at +0x1E0, +0x204 and +0x208. For online Training the setup clears
+them in both records, as a CPU's record has them. The HUD then shows each
+fighter's name with no title plate or rank icon, as offline Versus does.
 
 Each game's options component starts from its own save, and the fighters
 take their places from it. So during the warmup, as soon as the component

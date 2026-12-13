@@ -72,6 +72,7 @@ void NetplayDriver::BeginJump() {
         pending.played = static_cast<uint16_t>(shared_.played);
     }
     BattleSetupSetPending(pending, TrainingSession());
+    TrainingHudSetOnline(TrainingSession());
     creationsAtJump_ = BattleSetupCreations();
     warmedUp_ = false;
     trainingPreset_ = false;

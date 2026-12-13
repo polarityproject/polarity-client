@@ -324,6 +324,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/training_select.cpp
     src/mod/training_ai.cpp
     src/mod/training_dummy.cpp
+    src/mod/training_hud.cpp
     src/mod/training_records.cpp
     src/mod/training_net.cpp
     src/mod/hub_screen.cpp

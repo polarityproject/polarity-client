@@ -33,6 +33,7 @@
 #include "mod/rooms_client.h"
 #include "mod/sfv_game.h"
 #include "mod/status.h"
+#include "mod/training_hud.h"
 #include "mod/training_net.h"
 #include "mod/training_records.h"
 #include "mod/sfv_offsets.h"

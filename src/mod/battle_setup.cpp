@@ -6,6 +6,7 @@
 #include "mod/lifecycle.h"
 #include "mod/log.h"
 #include "mod/stack.h"
+#include "mod/training_hud.h"
 
 #include <MinHook.h>
 #include <windows.h>
@@ -190,6 +191,19 @@ void WriteTrainingRules(uint8_t* data) {
     Put<int32_t>(data, bd::kRecordStride + bd::kPadId, -1);
 }
 
+// Online Training shows the fighters' names as offline Versus does: both
+// records lose the Fighter Profile the menus copied in, as a CPU's record has
+// none.
+void WriteFightersNames(uint8_t* data) {
+    for (int p = 0; p < kNumPlayers; p++) {
+        uint8_t* r = data + p * bd::kRecordStride;
+        std::memset(r + bd::kProfileName, 0, bd::kProfileNameSize);
+        Put<int32_t>(r, bd::kProfileTitle, -1);
+        Put<int32_t>(r, bd::kProfileLeague, -1);
+        Put<int32_t>(r, bd::kProfilePoints, 0);
+    }
+}
+
 } // namespace
 
 bool BattleSetupApply(const MatchSetup& setup, bool picksOnly) {
@@ -236,6 +250,7 @@ bool BattleSetupApply(const MatchSetup& setup, bool picksOnly) {
     }
     if (!picksOnly) WriteVersusRules(data, setup);
     else WriteTrainingRules(data);
+    if (picksOnly && TrainingHudOnline()) WriteFightersNames(data);
     if (setup.stage != kKeepStage) {
         const int32_t before = Get<int32_t>(data, bd::kStage);
         Put<int32_t>(data, bd::kStage, setup.stage);
