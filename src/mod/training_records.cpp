@@ -3,6 +3,7 @@
 #include "mod/training_records.h"
 
 #include "mod/flow.h"
+#include "mod/image.h"
 #include "mod/log.h"
 #include "mod/sfv_offsets.h"
 #include "mod/ue4.h"
@@ -41,6 +42,8 @@ constexpr uint32_t kRecorderGlobal = 0x39DA0E0, kRecorderVtable = 0x2C4E7F8;
 // as leaving Training does before the store.
 constexpr size_t kRecorderSize = 0x310, kRecorderLoadSlot = 2, kRecorderSaveSlot = 4, kSlotsAt = 0x8, kSlotSize = 0x30, kSlotCount = 15;
 constexpr size_t kAllSlots = 16, kSlotStateAt = 0x18, kSlotStateSize = 0x18;
+// A slot's recorded length in frames (the recorder's vtable[12] reads it).
+constexpr size_t kSlotFramesAt = 0x20;
 // The empty set: the header, 15 slot offsets, 15 empty slots.
 constexpr uint8_t kBlobHeader[] = {'#', 'B', 'T', 'R', 0xFE, 0xFF, 0x14, 0x00, 0x00, 0x00, 0x01, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x14, 0x00, 0x00, 0x00};
 constexpr size_t kBlobSlotHeader = 16;
@@ -157,10 +160,11 @@ std::vector<uint8_t> EmptyBlob() {
     return b;
 }
 
+// The training menu reads the slots without the online part installed.
 uint8_t* Recorder() {
-    if (!g_base) return nullptr;
-    auto* r = *reinterpret_cast<uint8_t**>(g_base + kRecorderGlobal);
-    return IsReadable(r, kRecorderSize) && *reinterpret_cast<uintptr_t*>(r) == g_base + kRecorderVtable ? r : nullptr;
+    const uintptr_t base = g_base ? g_base : ImageBase();
+    auto* r = *reinterpret_cast<uint8_t**>(base + kRecorderGlobal);
+    return IsReadable(r, kRecorderSize) && *reinterpret_cast<uintptr_t*>(r) == base + kRecorderVtable ? r : nullptr;
 }
 
 bool LoadBlob(const std::vector<uint8_t>& blob) {
@@ -366,6 +370,12 @@ void PutOwnBack() {
 
 void TrainingRecordsEnd() {
     FlowRunOnGameThread([] { PutOwnBack(); });
+}
+
+int TrainingRecordsSlotFrames(int slot) {
+    uint8_t* r = Recorder();
+    if (!r || slot < 0 || slot >= static_cast<int>(kSlotCount)) return 0;
+    return std::max(0, *reinterpret_cast<const int32_t*>(r + kSlotsAt + slot * kSlotSize + kSlotFramesAt));
 }
 
 void TrainingRecordsLog() {

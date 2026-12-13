@@ -123,6 +123,11 @@ struct SelectLive {
     std::string keepLabel;
     SelectCard card;  // in place of the other player
     std::string note; // the line at the bottom left (the loadout: the row's hint)
+    // Training's character select (one player picks for both sides): the
+    // stage, then `you` 0 (the player), then `you` 1 (the dummy). B on the
+    // stage select cancels, B on a grid is unlockStage (the driver goes a
+    // step back), the loadout's A is ready. Ready on both: it loads.
+    bool training = false;
     // My character's Random stages: the stage codes (each stage and setting
     // its own) random leaves out (core/random_stage.h). X on the stage
     // select's random tile opens the list.

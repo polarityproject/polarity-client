@@ -419,6 +419,7 @@ void ClassinfoCommand(const std::string&, std::stringstream& ss) {
     if (!ue4::EnsureObjects(ImageBase())) return;
     const auto* cls = static_cast<const uint8_t*>(ue4::FindObject(name, "Class"));
     if (!cls) cls = static_cast<const uint8_t*>(ue4::FindObject(name, "BlueprintGeneratedClass"));
+    if (!cls) cls = static_cast<const uint8_t*>(ue4::FindObject(name, "ScriptStruct"));
     Log("classinfo %s: %p, super %s, size 0x%zx", name.c_str(), cls, cls ? ue4::ObjectName(ue4::SuperOf(cls)).c_str() : "",
         cls ? static_cast<size_t>(*reinterpret_cast<const int32_t*>(cls + ufield::kStructSize)) : 0);
     auto fields = [](const uint8_t* owner, const char* indent) {

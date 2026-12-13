@@ -86,12 +86,6 @@ bool g_haveRecords = false;
 int g_recordsOwner = 0;
 // Characters applied on a confirmed tick, for the driver (each game once).
 std::atomic<bool> g_characterSelect{false};
-// While the owner's record screen is open, the game's writes of the record
-// options land here; the live ones stay as the ticks set them.
-bool g_screenOpen = false;
-std::array<int32_t, kTrainingRecordOptionCount> g_screenEdits{}, g_screenStart{};
-// The owner's game screen asked for a recording: its closing sends no resume.
-bool g_recordQueued = false;
 // A tick since the last TrainingNetTakeNeedSeen needed confirmed ticks.
 std::atomic<bool> g_needSeen{false};
 
@@ -199,18 +193,11 @@ void Apply(uint8_t action, uint8_t seq, int32_t value) {
     }
 }
 
-// The game's start of a recording on the owner's screen: the screen's edits
-// go first, then the start, and both games start it on the same tick.
+// The game's own start of a recording: online a recording starts only from
+// the menu's action, on both games on the same tick.
 bool OnRecordStart(int kind, int slot) {
     if (!g_active) return false;
-    if (g_local != Owner()) {
-        Log("training net: a recording start on the game that does not hold the menu, left out");
-        return true;
-    }
-    TrainingNetScreenClosed();
-    Queue(kRecord, static_cast<uint16_t>(kind << kRecordKindShift | (slot & kRecordSlotMask)));
-    g_recordQueued = true;
-    Log("training net: recording asked (kind %d, slot %d)", kind, slot);
+    Log("training net: the game's own recording start (kind %d, slot %d) left out", kind, slot);
     return true;
 }
 
@@ -262,8 +249,6 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::
     g_local = localPlayer;
     g_startWas = false;
     g_characterSelect = false;
-    g_recordQueued = false;
-    if (std::exchange(g_screenOpen, false)) TrainingRedirectRecordWrites(nullptr);
     TrainingSetRecordStartHandler(&OnRecordStart);
     {
         std::lock_guard lock(g_outboxMutex);
@@ -292,7 +277,6 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::
 
 void TrainingNetEnd() {
     if (!g_active.exchange(false)) return;
-    if (std::exchange(g_screenOpen, false)) TrainingRedirectRecordWrites(nullptr);
     TrainingSetRecordStartHandler(nullptr);
     TrainingIgnoreGamePauses(false);
     TrainingSetPauseLeftOutHandler(nullptr);
@@ -407,10 +391,18 @@ bool TrainingNetOwnsMenu() { return g_active && g_local == Owner(); }
 
 bool TrainingNetHeldByOther() { return g_active && g_shared.held && g_local != Owner(); }
 
-void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action) {
+void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action, const TrainingNetEdits& edits) {
     for (int i = 0; i < kTrainingOptionCount; i++) {
         if (before[i] == after[i]) continue;
         Queue(static_cast<uint8_t>(kSetOptionFirst + i * kValuesPerSlot + std::clamp(after[i], 0, kValuesPerSlot - 1)));
+    }
+    for (int i = 0; edits.recordBefore && edits.recordAfter && i < kTrainingRecordOptionCount; i++) {
+        if (edits.recordBefore[i] == edits.recordAfter[i]) continue;
+        Queue(static_cast<uint8_t>(kRecordOptionFirst + i), static_cast<uint16_t>(std::clamp<int32_t>(edits.recordAfter[i], 0, kValueMask)));
+    }
+    if (edits.recordSlot >= 0) {
+        Queue(kRecord, static_cast<uint16_t>(edits.recordKind << kRecordKindShift | (edits.recordSlot & kRecordSlotMask)));
+        return;
     }
     Queue(action == TrainingNetAction::Restart      ? kRestart
           : action == TrainingNetAction::Swap       ? kSwap
@@ -433,36 +425,6 @@ void TrainingNetSendForTest(const char* what, int slot, int value) {
     }
 }
 
-void TrainingNetScreenOpened() {
-    const int32_t* live = TrainingLiveRecordOptions();
-    if (!g_active || !live) return;
-    std::memcpy(g_screenEdits.data(), live, sizeof(g_screenEdits));
-    g_screenStart = g_screenEdits;
-    g_screenOpen = true;
-    TrainingRedirectRecordWrites(g_screenEdits.data());
-}
-
-void TrainingNetScreenClosed() {
-    if (!std::exchange(g_screenOpen, false)) return;
-    TrainingRedirectRecordWrites(nullptr);
-    const int32_t* live = TrainingLiveRecordOptions();
-    if (!live) return;
-    if (std::memcmp(live, g_screenStart.data(), sizeof(g_screenStart)) != 0) Log("training net: the live record options changed under the game's screen");
-    int changed = 0;
-    for (int i = 0; i < kTrainingRecordOptionCount; i++) {
-        if (live[i] == g_screenEdits[i]) continue;
-        Queue(static_cast<uint8_t>(kRecordOptionFirst + i), static_cast<uint16_t>(std::clamp<int32_t>(g_screenEdits[i], 0, kValueMask)));
-        Log("training net: record option %d goes from %d to %d", i, live[i], g_screenEdits[i]);
-        changed++;
-    }
-    Log("training net: the game's screen closed, %d record options changed", changed);
-}
-
-void TrainingNetScreenGone() {
-    TrainingNetScreenClosed();
-    if (!std::exchange(g_recordQueued, false)) Queue(kResume);
-}
-
 bool TrainingNetGamePause() {
     if (!g_active) return false;
     const bool confirmed = TrainingAiTickConfirmed();
@@ -473,11 +435,6 @@ bool TrainingNetGamePause() {
         Queue(kHold);
     }
     return true;
-}
-
-bool TrainingNetSent() {
-    std::lock_guard lock(g_outboxMutex);
-    return g_outbox.empty();
 }
 
 } // namespace sfv::mod

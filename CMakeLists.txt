@@ -317,6 +317,11 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/ui_sound.cpp
     src/mod/training_game.cpp
     src/mod/training_menu.cpp
+    src/mod/command_list.cpp
+    src/mod/training_extras.cpp
+    src/mod/training_pages.cpp
+    src/mod/training_commands.cpp
+    src/mod/training_select.cpp
     src/mod/training_ai.cpp
     src/mod/training_dummy.cpp
     src/mod/training_records.cpp

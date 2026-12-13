@@ -119,7 +119,7 @@ DtorFn g_origDtor = nullptr;
 OpenPauseFn g_origOpenPause = nullptr;
 ApplyFn g_apply = nullptr;
 SetOptionFn g_setOption = nullptr;
-SetRecordOptionFn g_origSetRecordOption = nullptr;
+SetRecordOptionFn g_setRecordOption = nullptr;
 std::atomic<uint8_t*> g_settings{nullptr};
 std::atomic<uint8_t*> g_state{nullptr};
 std::atomic<int> g_player{0};
@@ -128,13 +128,10 @@ DecideFn g_decide = nullptr;
 DecideFn g_closeMenu = nullptr;
 CursorItemFn g_origCursorItem = nullptr;
 std::atomic<int> g_forcedItem{-1};
-std::atomic<int32_t*> g_recordWrites{nullptr};
 std::atomic<bool> g_ignorePauses{false};
 std::atomic<void (*)(bool)> g_pauseLeftOutHandler{nullptr};
 RecordStartFn g_origRecordStart = nullptr;
 std::atomic<bool (*)(int, int)> g_recordStartHandler{nullptr};
-std::atomic<void (*)()> g_screenGoneHandler{nullptr};
-std::atomic<bool> g_watchOver{false}; // the screen being watched handed its start over
 // The players a Start press paused for (a bit each, P1's 2), as the battle
 // keeps them; the game's menu clears only those as it closes.
 std::atomic<uint32_t> g_startPausedFor{2};
@@ -158,26 +155,11 @@ void BroadcastDetour(uint8_t* battle, const void* event) {
     g_broadcast(battle, event);
 }
 
-// The game's record screens set the record options through this, step by step.
-void SetRecordOptionDetour(uint8_t* options, const uint8_t* index, int32_t value) {
-    int32_t* to = g_recordWrites;
-    uint8_t* s = g_settings;
-    if (to && s && options == s + kOptionsOff && *index < kTrainingRecordOptionCount) {
-        to[*index] = value;
-        return;
-    }
-    g_origSetRecordOption(options, index, value);
-}
-
-void FinishRecordScreen();
-
 void RecordStartDetour(uint8_t* settings) {
     auto* handler = g_recordStartHandler.load();
     if (handler && settings == g_settings &&
         handler(*reinterpret_cast<int32_t*>(settings + kRecordKindOff), *reinterpret_cast<int32_t*>(settings + kRecordSlotOff))) {
         settings[kRecordRequestOff] = 0;
-        g_watchOver = true;
-        FlowRunOnGameThread([] { FinishRecordScreen(); });
         return;
     }
     g_origRecordStart(settings);
@@ -316,15 +298,12 @@ void PauseAgain(int framesLeft) {
 }
 
 // While one of the game's screens is up: once the player backs out to the
-// game's menu, it closes and the Polarity menu opens in its place. A screen
-// that closes the menu itself (Start Recording) ends the watch.
+// game's menu, it closes and the Polarity menu opens in its place.
 void WatchGameMenu() {
-    if (g_watchOver) return;
     uint8_t* state = LiveState();
     uint8_t* menu = state ? FindGameMenu(state) : nullptr;
     if (!menu) {
         Log("training: the game's menu closed itself (battle flags %x)", PauseFlags());
-        if (auto* handler = g_screenGoneHandler.load()) handler();
         return;
     }
     if (MenuStep(menu) > kGameMenuIdleStep) {
@@ -336,16 +315,6 @@ void WatchGameMenu() {
     // Online the battle stays held and the menu's pause requests are left out.
     if (g_ignorePauses) OpenPauseDetour(state, g_player);
     else PauseAgain(kPauseAgainFrames);
-}
-
-// A recording's start went to the session instead: the game's menu, which
-// waits for its own unpause (left out online), closes now.
-void FinishRecordScreen() {
-    uint8_t* state = LiveState();
-    uint8_t* menu = state ? FindGameMenu(state) : nullptr;
-    if (menu) g_closeMenu(menu);
-    Log("training: the game's menu %s after Start Recording (battle flags %x)", menu ? "closed" : "already gone", PauseFlags());
-    if (auto* handler = g_screenGoneHandler.load()) handler();
 }
 
 // After an item ran: a screen of the game's own is up, or the item acted and
@@ -406,11 +375,11 @@ bool TrainingGameInstall(const GameImage& image, const SfvGame* game) {
     g_setOption = image.At<SetOptionFn>(kSetOption.rva);
     g_decide = image.At<DecideFn>(kMenuDecide.rva);
     g_closeMenu = image.At<DecideFn>(kMenuClose.rva);
+    g_setRecordOption = image.At<SetRecordOptionFn>(kSetRecordOption.rva);
     if (!Hook(image, kSettingsCtor, reinterpret_cast<void*>(&CtorDetour), reinterpret_cast<void**>(&g_origCtor)) ||
         !Hook(image, kSettingsDtor, reinterpret_cast<void*>(&DtorDetour), reinterpret_cast<void**>(&g_origDtor)) ||
         !Hook(image, kOpenPauseMenu, reinterpret_cast<void*>(&OpenPauseDetour), reinterpret_cast<void**>(&g_origOpenPause)) ||
         !Hook(image, kMenuCursorItem, reinterpret_cast<void*>(&CursorItemDetour), reinterpret_cast<void**>(&g_origCursorItem)) ||
-        !Hook(image, kSetRecordOption, reinterpret_cast<void*>(&SetRecordOptionDetour), reinterpret_cast<void**>(&g_origSetRecordOption)) ||
         !Hook(image, kRecordStart, reinterpret_cast<void*>(&RecordStartDetour), reinterpret_cast<void**>(&g_origRecordStart)) ||
         !Hook(image, kBattleBroadcast, reinterpret_cast<void*>(&BroadcastDetour), reinterpret_cast<void**>(&g_broadcast))) {
         Log("training: hook failed: the game's own training menu stays");
@@ -421,15 +390,11 @@ bool TrainingGameInstall(const GameImage& image, const SfvGame* game) {
 
 void TrainingSetPauseHandler(bool (*handler)()) { g_pauseHandler = handler; }
 
-void TrainingRedirectRecordWrites(int32_t* to) { g_recordWrites = to; }
-
 void TrainingIgnoreGamePauses(bool on) { g_ignorePauses = on; }
 
 void TrainingSetPauseLeftOutHandler(void (*handler)(bool on)) { g_pauseLeftOutHandler = handler; }
 
 void TrainingSetRecordStartHandler(bool (*handler)(int kind, int slot)) { g_recordStartHandler = handler; }
-
-void TrainingSetScreenGoneHandler(void (*handler)()) { g_screenGoneHandler = handler; }
 
 bool TrainingStartRecording(int kind, int slot) {
     if (!LiveOptions()) return false;
@@ -496,7 +461,6 @@ void TrainingOpenGameMenu(int item, int player) {
         return;
     }
     if (player >= 0) g_player = player;
-    g_watchOver = false;
     const uint32_t flags = PauseFlags();
     g_origOpenPause(state, g_player);
     FollowNewGameMenu();
@@ -527,6 +491,20 @@ int32_t* TrainingLiveRecordOptions() {
     auto* a = reinterpret_cast<GameArray*>(g_settings + kRecordOptionsOff);
     if (a->count != kTrainingRecordOptionCount || !IsReadable(a->data, sizeof(int32_t) * kTrainingRecordOptionCount)) return nullptr;
     return a->data;
+}
+
+bool TrainingWriteRecordOptions(const int32_t* values) {
+    int32_t* live = TrainingLiveRecordOptions();
+    if (!live) return false;
+    int changed = 0;
+    for (int i = 0; i < kTrainingRecordOptionCount; i++) {
+        if (live[i] == values[i]) continue;
+        const uint8_t index = static_cast<uint8_t>(i);
+        g_setRecordOption(g_settings.load() + kOptionsOff, &index, values[i]);
+        changed++;
+    }
+    Log("training: %d record options set", changed);
+    return true;
 }
 
 void TrainingApplyLive() {

@@ -116,7 +116,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `named <name>`, `uobj <name> [dump]` | every object with that name, with its outer (and class) |
 | `ofclass <class> [max]` | live objects of that class or a subclass |
 | `classes <text>` | classes whose name contains the text, with their live object counts |
-| `classinfo <class>` | its fields, with the raw words that hold each property's offset (+0x4C) and size. A struct's fields start at its +0x38 (UField chain), its size is at +0x40, and an array or struct property's inner property or struct is at +0x70 |
+| `classinfo <class or struct>` | its fields, with the raw words that hold each property's offset (+0x4C) and size. A struct's fields start at its +0x38 (UField chain), its size is at +0x40, and an array or struct property's inner property or struct is at +0x70 |
 | `enuminfo <enum>` | its names and values |
 | `ufunc <name>`, `functrace <name> <owner\|-> <hex offset>` | a UFunction's owner and native code; logs its native calls |
 | `relocate` | finds the object array again |
@@ -184,6 +184,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `training records [load <id> \| option <i> <v> \| entry <id> \| id <codes...>]` | the recorder's 15 slots and the live record options (docs/online-training.md); `load` plays character `id`'s saved recordings, `option` sets saved record option `i`, `entry` logs character `id`'s save entry, `id` logs the characters' unique ids |
 | `framemeter 0\|1`, `fmlog <ticks>` | the frame meter in any battle; each tick's classification |
 | `hitboxes 0\|1`, `boxlog <ticks>` | the box display in any battle; logs the boxes |
+| `commandlist <CODE> [version]`, `commandlist ID_...` | logs a character's command list (the provider for that balance version); the localized text for an id |
 | `battledata [dump]` | the loaded move data against the game's own; `dump` writes their hashes |
 | `dumpbac <name>` | a loaded move file to `Polarity\research` |
 | `inputlog <ticks>`, `mappedlog <updates>` | the game's inputs per tick; the input manager's mapped value on change |

@@ -580,6 +580,7 @@ select.not_owned	You don't own %s
 select.not_owned_dot	You don't own %s.
 select.both_ready_starting	Both ready. Starting...
 select.both_ready_loading	Both ready. Loading...
+select.training_loading	Loading Training...
 select.ready_waiting	Ready. Waiting for your opponent...
 select.watching	WATCHING
 select.watching_ping	%u ms to the host  ·  %d watching
@@ -984,6 +985,33 @@ training.row.health_2p	2P Health Gauge
 training.row.critical_2p	2P Critical Gauge
 training.row.vgauge_2p	2P V-Gauge
 training.row.vtimer_2p	2P V-Timer
+training.row.start_mode	Start Recording Settings
+training.row.interval	Interval Setting
+training.row.guard_slowdown	Guard Slowdown
+training.row.wakeup_slowdown	Wake-Up Slowdown
+training.row.replay_interval	Replay Interval
+training.row.slot	Recording Slot %d
+training.row.dummy_cpu	Dummy CPU Controls
+training.row.p1_vskill	1P V-Skill
+training.row.p1_vtrigger	1P V-Trigger
+training.row.p2_vskill	2P V-Skill
+training.row.p2_vtrigger	2P V-Trigger
+training.row.controller_type	Controller Type
+training.key.lp	LP
+training.key.mp	MP
+training.key.hp	HP
+training.key.lk	LK
+training.key.mk	MK
+training.key.hk	HK
+training.key.3p	3P
+training.key.3k	3K
+training.key.throw	LP + LK (Throw)
+training.key.vskill	MP + MK (V-Skill)
+training.key.vtrigger	HP + HK (V-Trigger)
+training.key.lp_mp	LP + MP
+training.key.lk_mk	LK + MK
+training.key.mk_hp	MK + HP
+training.key.mp_lk	MP + LK
 training.value.left_corner	Left Corner
 training.value.center	Center
 training.value.right_corner	Right Corner
@@ -1020,13 +1048,29 @@ training.value.min_start	Minimum Start
 training.value.stocks_2	Start with 2 Stocks
 training.value.stocks_1	Start with 1 Stock
 training.value.level	%d
+training.value.button_input	Button Input
+training.value.automatic	Automatic
+training.value.empty	Empty
+training.value.type_a	TYPE A
+training.value.type_b	TYPE B
+training.value.type_c	TYPE C
+training.value.custom	CUSTOM
+training.value.unassigned	None
 training.hint.restart	Applies the settings and restarts the battle.
-training.hint.game_menu	Opens the game's own screen.
 training.hint.save_status	Saves both characters as they are now.
 training.hint.replay_status	Puts both characters back as they were saved.
 training.hint.defaults	Puts this page's settings back to the game's defaults.
 training.hint.swap	The other player takes P1 and this menu.
 training.hint.characters	Both players pick again, then Training starts over.
+training.hint.chara_select	Pick the stage and both characters, then Training starts over.
+training.hint.record_slot	Starts recording into this slot.
+training.hint.versions	The battle restarts with these when the menu closes.
+training.hint.controller	Left and right change the button.
+training.select.dummy	Dummy
+training.cmd.side_1p	1P %s
+training.cmd.side_2p	2P %s
+training.cmd.loading	Loading the command list...
+training.cmd.none	This character has no command list.
 training.net.held	The other player is in the training menu.
 training.prompt.page	Page
 training.leave.kicker	LEAVE TRAINING

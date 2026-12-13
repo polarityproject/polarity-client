@@ -70,7 +70,7 @@ void DrawLoadout(ImDrawList* d, const SelectFonts& f, bool right, const SelectSi
     const float x0 = right ? 980.0f : 0.0f, top = 108, rowH = 42, gap = 4, w = 620;
     ImFont* font = f.title ? f.title : f.text;
     ImFont* bold = f.bold ? f.bold : font;
-    for (int r = 0; r < kSelectRows; r++) {
+    for (int r = 0; r < g_loadoutRows; r++) {
         const SelectRow& row = side.rows[r];
         const float y = top + r * (rowH + gap);
         const ImVec2 a = g_v.P(x0, y), b = g_v.P(x0 + w, y + rowH);
@@ -116,7 +116,7 @@ void DrawLoadout(ImDrawList* d, const SelectFonts& f, bool right, const SelectSi
         }
         if (interactive && Clicked() && MouseIn(a, b) && in->row < 0) g_ui.row = r;
     }
-    const float y = top + kSelectRows * (rowH + gap);
+    const float y = top + g_loadoutRows * (rowH + gap);
     const ImVec2 a = g_v.P(x0, y), b = g_v.P(x0 + w, y + 32);
     if (side.ready) {
         const ImU32 g1 = Rgba(217, 166, 50), g2 = Rgba(150, 108, 28, 230);

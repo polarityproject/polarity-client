@@ -61,6 +61,9 @@ void TrainingRecordsEnd();
 // Research and tests (`training records [load <chara id> | option <i> <v>]`):
 // the recorder's slots and the live record options; `load` plays that
 // character's saved recordings, `option` sets a saved record option.
+// The frames recorded in the recorder's slot (0 to 14: Playback Recording,
+// guard recovery, wake-up, five each); 0 when it is empty. Any thread.
+int TrainingRecordsSlotFrames(int slot);
 void TrainingRecordsLog();
 bool TrainingRecordsLoadSaved(int charaId);
 bool TrainingRecordsSetSavedOption(int index, int value);

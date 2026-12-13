@@ -132,6 +132,8 @@ namespace selectui {
 
 void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectInput* in) {
     g_myCharacter = live.myCharacter;
+    g_loadoutRows = live.training ? kRowDelay : kSelectRows;
+    if (g_ui.row >= g_loadoutRows) g_ui.row = 0;
     if (g_gridFor != g_draw) BuildGrid(*g_draw);
     const bool watching = live.you < 0;
     const SelectSide* me = watching ? nullptr : &live.sides[live.you];
@@ -167,7 +169,7 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
         const bool onRandomStage = live.myCharacter && (in->stage >= 0 ? in->stage : live.stage) >= static_cast<int>(g_draw->stages.size());
         if (onRandomStage) prompts.push_back({"button_x", TR(Str::select_prompt_random_stages), 2});
         if (live.host && !watching) prompts.push_back({"button_a", TR(Str::select_prompt_confirm_stage), 0});
-        prompts.push_back({"button_b", TR(live.myCharacter ? Str::common_prompt_back : Str::common_prompt_leave), 1});
+        prompts.push_back({"button_b", TR(live.myCharacter || live.training ? Str::common_prompt_back : Str::common_prompt_leave), 1});
         if (onRandomStage && Pressed({ImGuiKey_GamepadFaceLeft}, false)) {
             g_ui.randomList = true;
             g_ui.variantsOf = -1;
@@ -175,6 +177,7 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
         }
         if (Back()) {
             if (live.myCharacter) in->closeStage = true;
+            else if (live.training) in->cancel = true;
             else OpenLeave();
         }
     } else {
@@ -213,8 +216,8 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
         in->hoverRandom = g_ui.onRandom;
         in->screenRow = g_ui.row;
         if (loadout) {
-            if (Up()) g_ui.row = (g_ui.row + kSelectRows - 1) % kSelectRows;
-            if (Down()) g_ui.row = (g_ui.row + 1) % kSelectRows;
+            if (Up()) g_ui.row = (g_ui.row + g_loadoutRows - 1) % g_loadoutRows;
+            if (Down()) g_ui.row = (g_ui.row + 1) % g_loadoutRows;
             if (!me->rows[g_ui.row].fixed) {
                 if (Left()) in->row = g_ui.row, in->delta = -1;
                 if (Right()) in->row = g_ui.row, in->delta = 1;
@@ -265,8 +268,10 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
             prompts.push_back({"button_y", TR(Str::select_prompt_random), 3});
             prompts.push_back({"button_b", live.keepLabel.empty() ? std::string(TR(Str::common_prompt_back)) : live.keepLabel, 1});
         } else if (grid) {
+            const Str back = live.training && live.you == 1 ? Str::common_prompt_back : live.host ? Str::select_prompt_stage
+                                                                                                  : Str::common_prompt_leave;
             prompts.push_back({"button_a", TR(Str::common_prompt_select), 0});
-            prompts.push_back({"button_b", TR(live.host ? Str::select_prompt_stage : Str::common_prompt_leave), 1});
+            prompts.push_back({"button_b", TR(back), 1});
         } else if (watching) {
             prompts.push_back({"button_b", TR(Str::common_prompt_leave), 1});
         } else if (loadout && live.myCharacter) {
@@ -274,12 +279,14 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
             prompts.push_back({"button_x", TR(Str::select_prompt_preferred_stage), 2});
             prompts.push_back({"button_b", TR(Str::select_prompt_characters), 1});
         } else if (loadout) {
-            prompts.push_back({"button_a", TR(Str::common_prompt_ready), 0});
+            prompts.push_back({"button_a", TR(live.training ? Str::common_prompt_confirm : Str::common_prompt_ready), 0});
             prompts.push_back({"button_b", TR(Str::common_prompt_back), 1});
         }
         const SelectChara* under = !g_ui.onRandom && hover >= 0 ? Chara(hover) : nullptr;
         if (grid && under && under->locked) StatusPill(d, f, TRF(Str::select_not_owned, under->name.c_str()).c_str());
-        if (ready && live.myCharacter) {
+        if (ready && live.training) {
+            StatusPill(d, f, TR(Str::select_training_loading));
+        } else if (ready && live.myCharacter) {
             prompts.push_back({"button_a", TR(Str::select_prompt_back_to_room), 0});
             prompts.push_back({"button_b", TR(Str::select_prompt_change_again), 1});
         } else if (ready) {
@@ -314,7 +321,7 @@ void Render(ImDrawList* d, const SelectFonts& f, const SelectLive& live, SelectI
             g_ui.lastChara = Ui::kNoChara;
             g_ui.row = 0;
         }
-        if (Back()) {
+        if (Back() && !(ready && live.training)) {
             if (grid && live.myCharacter) in->cancel = true;
             else if (ready && !live.bothReady) in->unready = true, UiSoundPlay(UiSound::ReadyOff);
             else if (loadout) g_ui.loadout = false;

@@ -3,6 +3,7 @@
 #include "mod/local_input.h"
 #include "mod/battle_data.h"
 #include "mod/battle_driver.h"
+#include "mod/command_list.h"
 #include "mod/frame_meter.h"
 #include "mod/hitbox_display.h"
 #include "mod/flow.h"
@@ -145,6 +146,17 @@ void FreezeCommand(const std::string&, std::stringstream& ss) {
     int on = 1;
     ss >> on;
     BattleSetFreeze(on != 0);
+}
+
+void CommandListCommand(const std::string&, std::stringstream& ss) {
+    std::string code;
+    int version = -1;
+    ss >> code >> version;
+    if (code.rfind("ID_", 0) == 0) {
+        FlowRunOnGameThread([code] { Log("command list: %s is \"%s\"", code.c_str(), CommandListText(code).c_str()); });
+        return;
+    }
+    FlowRunOnGameThread([code, version] { CommandListLog(code, version); });
 }
 
 void TrainingCommand(const std::string&, std::stringstream& ss) {
@@ -518,6 +530,7 @@ constexpr Command kCommands[] = {
     {"ftrace", FtraceCommand},
     {"freeze", FreezeCommand},
     {"training", TrainingCommand},
+    {"commandlist", CommandListCommand},
     {"framemeter", FramemeterCommand},
     {"battledata", BattledataCommand},
     {"fmlog", FmlogCommand},

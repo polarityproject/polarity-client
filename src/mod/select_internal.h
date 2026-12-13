@@ -16,6 +16,8 @@ namespace sfv::mod::selectui {
 inline std::mutex g_dataMutex;
 inline const SelectData* g_draw = nullptr;
 inline bool g_myCharacter = false;
+// The loadout rows this screen shows (Training's leave out the delay).
+inline int g_loadoutRows = kSelectRows;
 
 struct Ui {
     bool loadout = false;

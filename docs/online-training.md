@@ -34,10 +34,11 @@ stays Player Controlled.
 ## The menu
 
 P1 holds the training menu first. Its Start pauses both games; the other
-game shows "The other player is in the training menu." Online, the menu has
-Restart Battle, Swap Players and Character Select on the Basic page and no
-rows for the game's own screens. Closing it sends the options that changed,
-then Resume, Restart, Swap or Character Select.
+game shows "The other player is in the training menu." Online, the Basic
+page has Restart Battle, Swap Players, Character Select, Command List and
+Controller Setting (each player's own Button Settings), and the Dummy page
+has the recording pages. Closing it sends the options that changed, then
+Resume, Restart, Swap, Character Select or a recording's start.
 
 Swap Players swaps the fighters' inputs and hands the menu to the other
 player. Leave the Session ends the session. At a table the keeper then
@@ -145,9 +146,9 @@ the dummy plays the menu owner's.
 
 ### Recording online
 
-The player who owns the menu opens the game's recording screens from it, as
-offline. The screen's edits go to a copy of the record options; on close
-each changed option goes to both games as an action, on one tick.
+The player who owns the menu changes the record options on its recording
+pages, as offline. On close each changed option goes to both games as an
+action, on one tick.
 
 Start Recording sends the kind and slot as an action. Both games start the
 recording on the same tick, from the game's own start (the settings'

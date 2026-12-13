@@ -61,24 +61,22 @@ bool TrainingNetHeldByOther();
 // Once, after a confirmed tick applied Characters: the session goes to the
 // character select over the held battle, then into Training again.
 bool TrainingNetTakeCharacterSelect();
-// The menu closed: sends the options that changed, then the action.
-void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action);
-// Game thread, the menu owner: one of the game's record screens opens over
-// the held battle. Its writes of the record options (when it closes) land in
-// a copy: the live ones are rollback state.
-void TrainingNetScreenOpened();
-// Game thread: the screen closed. Each change in the copy goes to both games
-// as an action.
-void TrainingNetScreenClosed();
-// Game thread: the game's screen closed the game's menu itself. Without a
-// recording asked, the battle resumes.
-void TrainingNetScreenGone();
+
+// What else the menu's sub-menus send when it closes.
+struct TrainingNetEdits {
+    const int32_t* recordBefore = nullptr; // the record options (24 each); nullptr: none edited
+    const int32_t* recordAfter = nullptr;
+    int recordKind = 0, recordSlot = -1; // a recording that starts instead of the action
+};
+
+// The menu closed: sends the options that changed, the sub-menus' edits,
+// then the action (or the recording's start).
+void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action,
+                           const TrainingNetEdits& edits = {});
 // Game thread: the game's Training asked for its pause menu (a recording
 // ended). Online it never opens: the recording joins the owner's set, and the
 // owner's Polarity menu opens instead. Returns false when no session is on.
 bool TrainingNetGamePause();
-// No action waits to be sent.
-bool TrainingNetSent();
 // Tests (`nettraining hold|resume|restart|swap|characters|set <slot> <value>|record <index> <value>|recordstart <slot> <kind>`).
 void TrainingNetSendForTest(const char* what, int slot, int value);
 

@@ -13,8 +13,11 @@
 #include "mod/netplay_driver.h"
 #include "mod/overlay_internal.h"
 #include "mod/rooms_client.h"
+#include "mod/training_commands.h"
 #include "mod/training_game.h"
 #include "mod/training_net.h"
+#include "mod/training_pages.h"
+#include "mod/training_select.h"
 #include "mod/ui_kit.h"
 #include "mod/ui_sound.h"
 
@@ -22,6 +25,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <mutex>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -48,7 +52,8 @@ enum class Action { None,
                     Leave,
                     Swap,
                     FrameMeter,
-                    Hitboxes };
+                    Hitboxes,
+                    Sub };
 
 // What closing the menu leads to: the game's menu opens once the pads are let go.
 enum class After { Nothing,
@@ -61,6 +66,11 @@ struct Row {
     Action action = Action::None;
     int item = -1; // GameMenu: the game's menu item to open
     bool gapBefore = false;
+    TrainingSub sub = TrainingSub::None; // Sub: the sub-menu it opens; in a sub-menu, the one it is in
+    int subId = 0;                       // in a sub-menu: the row's id there
+    bool subSteps = false;
+    bool dim = false;
+    const char* glyph = nullptr;
 };
 
 struct OptionSpec {
@@ -146,31 +156,23 @@ struct State {
     bool waitUp = false; // the press that opened it is still down
     After after = After::Nothing;
     int gameItem = -1;
-    std::atomic<bool> gameScreen{false}; // online: the game's record screen is up
-    bool reopen = false;                 // online: back from it, with the edits so far
+    TrainingSub sub = TrainingSub::None; // the sub-menu shown
+    int subFocus[static_cast<int>(TrainingSub::Count)] = {};
+    float first = 0; // the first row shown when a list is longer than the pane
+    TrainingEdits edits;
+    std::mutex editsMutex;
+    TrainingEdits editsRead; // from the game thread
+    std::atomic<bool> editsArrived{false};
+    bool launching = false; // the character select's picks are loading
+    // A recording started from this sub-menu: the menu opens on it again.
+    TrainingSub afterRecording = TrainingSub::None;
 } g;
 
 std::atomic<int> g_enabled{-1};
 
 bool InRoom() { return RoomsSnapshot().state == RoomsView::State::Room; }
 
-// Online, a game screen that closed the game's menu itself (Start Recording):
-// the battle goes on without the menu.
-void OnScreenGone() {
-    if (!g.gameScreen.exchange(false)) return;
-    if (TrainingNetActive()) InputIsolatePads(true);
-    TrainingNetScreenGone();
-    Log("training menu: the game's screen closed its menu");
-}
-
 bool OnPause() {
-    if (g.gameScreen.exchange(false)) {
-        if (TrainingNetActive()) InputIsolatePads(true);
-        TrainingNetScreenClosed();
-        g.reopen = true;
-        g.ask = true;
-        return true;
-    }
     if (g.open) return true;
     if (TrainingNetGamePause()) return true;
     if (!TrainingMenuEnabled() || BattleCurrentFrameDriver()) return false;
@@ -198,10 +200,33 @@ Row ActionRow(Str label, Action a, std::string hint = {}) {
     return r;
 }
 
-Row GameRow(Str label, int item, Str hint = Str::training_hint_game_menu) {
+Row GameRow(Str label, int item, Str hint) {
     Row r = ActionRow(label, Action::GameMenu, TR(hint));
     r.item = item;
     return r;
+}
+
+Row SubRow(Str label, TrainingSub sub) {
+    Row r = ActionRow(label, Action::Sub);
+    r.sub = sub;
+    return r;
+}
+
+std::vector<Row> SubRowsOf(TrainingSub sub) {
+    std::vector<Row> rows;
+    for (const TrainingSubRow& s : TrainingSubRows(sub, g.edits)) {
+        Row& r = rows.emplace_back();
+        r.label = s.label;
+        r.value = s.value;
+        r.hint = s.hint;
+        r.glyph = s.glyph;
+        r.subSteps = s.steps;
+        r.dim = s.dim;
+        r.gapBefore = s.gapBefore;
+        r.sub = sub;
+        r.subId = s.id;
+    }
+    return rows;
 }
 
 std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool online) {
@@ -216,14 +241,14 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
                 rows.push_back(ActionRow(Str::training_row_characters, Action::CharaSelect, TR(Str::training_hint_characters)));
             }
             if (!online) {
-                rows.push_back(GameRow(Str::training_row_version, item::kVersionSelect));
-                rows.push_back(ActionRow(Str::training_row_chara_select, Action::CharaSelect));
+                rows.push_back(SubRow(Str::training_row_version, TrainingSub::Versions));
+                rows.push_back(ActionRow(Str::training_row_chara_select, Action::CharaSelect, TR(Str::training_hint_chara_select)));
             }
             for (O v : {O::StartPosition, O::Side, O::AttackData, O::FrameColor, O::KeyDisplay}) rows.push_back(ValueRow(v, o));
+            rows.push_back(SubRow(Str::training_row_command_list, TrainingSub::CommandList));
+            rows.push_back(SubRow(Str::training_row_controller, TrainingSub::Controller));
             if (online) break;
-            rows.push_back(GameRow(Str::training_row_command_list, item::kCommandList));
-            rows.push_back(GameRow(Str::training_row_controller, item::kKeyConfig));
-            rows.push_back(GameRow(Str::training_row_shortcuts, item::kShortcuts));
+            rows.push_back(SubRow(Str::training_row_shortcuts, TrainingSub::Shortcuts));
             rows.push_back(GameRow(Str::training_row_save_status, item::kSaveState, Str::training_hint_save_status));
             rows.push_back(GameRow(Str::training_row_replay_status, item::kReplayState, Str::training_hint_replay_status));
             break;
@@ -232,15 +257,15 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
             switch (static_cast<TrainingStatus>(o[static_cast<size_t>(O::Status)])) {
                 case TrainingStatus::Dummy:
                     for (O v : {O::State, O::Guard, O::GuardSwitch, O::Recovery, O::Counter, O::Stun}) rows.push_back(ValueRow(v, o));
-                    rows.push_back(GameRow(Str::training_row_record_wakeup, item::kRecordWakeup));
-                    rows.push_back(GameRow(Str::training_row_record_guard, item::kRecordGuard));
-                    rows.push_back(GameRow(Str::training_row_set_wakeup, item::kSetWakeup));
-                    rows.push_back(GameRow(Str::training_row_set_guard, item::kSetGuard));
+                    rows.push_back(SubRow(Str::training_row_record_wakeup, TrainingSub::RecordWakeup));
+                    rows.push_back(SubRow(Str::training_row_record_guard, TrainingSub::RecordGuard));
+                    rows.push_back(SubRow(Str::training_row_set_wakeup, TrainingSub::SetWakeup));
+                    rows.push_back(SubRow(Str::training_row_set_guard, TrainingSub::SetGuard));
                     break;
                 case TrainingStatus::Cpu: rows.push_back(ValueRow(O::CpuLevel, o)); break;
                 case TrainingStatus::Playback:
-                    rows.push_back(GameRow(Str::training_row_recording, item::kRecordSettings));
-                    rows.push_back(GameRow(Str::training_row_playback, item::kPlaySettings));
+                    rows.push_back(SubRow(Str::training_row_recording, TrainingSub::Recording));
+                    rows.push_back(SubRow(Str::training_row_playback, TrainingSub::Playback));
                     rows.push_back(ValueRow(O::PlaybackInfo, o));
                     break;
                 default: break;
@@ -265,7 +290,18 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
     return rows;
 }
 
-bool Steps(const Row& r) { return r.option != TrainingOption::Count || r.action == Action::FrameMeter || r.action == Action::Hitboxes; }
+bool Steps(const Row& r) { return r.option != TrainingOption::Count || r.action == Action::FrameMeter || r.action == Action::Hitboxes || r.subSteps; }
+
+// What closing online sends of the sub-menus' edits.
+TrainingNetEdits NetEdits() {
+    TrainingNetEdits n;
+    if (!g.edits.ready) return n;
+    n.recordBefore = g.edits.recordBefore.data();
+    n.recordAfter = g.edits.record.data();
+    n.recordKind = g.edits.recordKind;
+    n.recordSlot = g.edits.recordSlot;
+    return n;
+}
 
 // Online: the changes and the action go to both games through netplay; leaving
 // ends the session.
@@ -274,7 +310,10 @@ void CloseOnline(TrainingNetAction action, bool leave) {
     g.leaving = false;
     g.releasing = true;
     g.after = After::Nothing;
-    TrainingNetMenuClosed(g.before, g.options, action);
+    g.afterRecording = g.edits.ready && g.edits.recordSlot >= 0 && !leave ? g.sub : TrainingSub::None;
+    g.sub = TrainingSub::None;
+    TrainingNetMenuClosed(g.before, g.options, action, leave ? TrainingNetEdits{} : NetEdits());
+    if (g.edits.ready) FlowRunOnGameThread([e = g.edits] { TrainingEditsApply(e, true); });
     Log("training menu: closed online (%s)", leave ? "leaving the session" : action == TrainingNetAction::Restart  ? "restart"
                                                                          : action == TrainingNetAction::Swap       ? "swap"
                                                                          : action == TrainingNetAction::Characters ? "character select"
@@ -286,11 +325,7 @@ void CloseOnline(TrainingNetAction action, bool leave) {
 // and the game's menu opens over the battle as it stays paused.
 void Close(After after, std::optional<TrainingEvent> exit = std::nullopt) {
     if (g.online && after == After::GameMenu) {
-        g.open = false;
-        g.leaving = false;
-        g.releasing = true;
-        g.after = After::GameMenu;
-        Log("training menu: to the game's screen %d (online, the battle stays held)", g.gameItem);
+        Log("training menu: the game's screens are offline only");
         return;
     }
     if (g.online) {
@@ -301,11 +336,19 @@ void Close(After after, std::optional<TrainingEvent> exit = std::nullopt) {
     g.leaving = false;
     g.releasing = true;
     g.after = exit ? After::Nothing : after;
+    g.afterRecording = g.edits.ready && g.edits.recordSlot >= 0 && !exit ? g.sub : TrainingSub::None;
+    g.sub = TrainingSub::None;
     const TrainingOptions o = g.options;
-    Log("training menu: closed%s", !exit ? "" : *exit == TrainingEvent::Exit ? ", leaving Training"
-                                                                             : ", to character select");
-    FlowRunOnGameThread([o, exit, after] {
+    const TrainingEdits e = g.edits;
+    const bool versions = !exit && TrainingEditsNewVersions(e);
+    Log("training menu: closed%s", versions                       ? ", Training starts over with the new versions"
+                                   : !exit                        ? ""
+                                   : *exit == TrainingEvent::Exit ? ", leaving Training"
+                                                                  : ", to character select");
+    if (versions) FlowStartTraining(TrainingEditsSetup(e), "new versions");
+    FlowRunOnGameThread([o, e, exit, after] {
         TrainingWriteOptions(o);
+        TrainingEditsApply(e, false);
         if (exit) {
             TrainingSendEvent(*exit);
             return;
@@ -313,12 +356,40 @@ void Close(After after, std::optional<TrainingEvent> exit = std::nullopt) {
         if (after == After::GameMenu) return;
         if (after == After::Restart) TrainingRestart();
         TrainingRequestPause(false);
+        if (e.ready && e.recordSlot >= 0) TrainingStartRecording(e.recordKind, e.recordSlot);
     });
+}
+
+// The character select's picks are loading: the menu's edits are stored,
+// the battle stays paused under the select screen.
+void StartLaunch() {
+    g.launching = true;
+    const TrainingOptions o = g.options;
+    TrainingEdits e = g.edits;
+    e.recordSlot = -1;
+    Log("training menu: Training starts over from the character select");
+    FlowRunOnGameThread([o, e] {
+        TrainingWriteOptions(o);
+        TrainingEditsApply(e, false);
+    });
+}
+
+// The new battle is made (or the launch gave up: the old one goes on).
+void EndLaunch(bool loaded) {
+    g.open = false;
+    g.leaving = false;
+    g.launching = false;
+    g.sub = TrainingSub::None;
+    g.after = After::Nothing;
+    g.releasing = true;
+    Log("training menu: closed (%s)", loaded ? "the new battle" : "no new battle");
+    if (!loaded) FlowRunOnGameThread([] { TrainingRequestPause(false); });
 }
 
 void Step(const Row& r, int delta) {
     if (r.action == Action::FrameMeter) FrameMeterSetInTraining(!FrameMeterInTraining());
     else if (r.action == Action::Hitboxes) HitboxesSetInTraining(!HitboxesInTraining());
+    else if (r.subSteps) TrainingSubStep(r.sub, &g.edits, r.subId, delta);
     else {
         const auto i = static_cast<size_t>(r.option);
         const int n = ValueCount(r.option);
@@ -328,7 +399,20 @@ void Step(const Row& r, int delta) {
 }
 
 void Choose(const Row& r) {
+    if (r.action == Action::None && r.sub != TrainingSub::None && !r.subSteps) {
+        if (r.dim) return;
+        UiSoundPlay(UiSound::Decide);
+        if (TrainingSubChoose(r.sub, &g.edits, r.subId)) Close(After::Nothing);
+        return;
+    }
     switch (r.action) {
+        case Action::Sub:
+            if (!g.edits.ready) return;
+            g.sub = r.sub;
+            g.first = 0;
+            if (g.sub == TrainingSub::CommandList) TrainingCommandsOpen(g.edits.charas, g.edits.charaVersions);
+            Log("training menu: sub-menu %d", static_cast<int>(g.sub));
+            break;
         case Action::Restart: Close(After::Restart); break;
         case Action::GameMenu:
             g.gameItem = r.item;
@@ -336,7 +420,11 @@ void Choose(const Row& r) {
             break;
         case Action::CharaSelect:
             if (g.online) CloseOnline(TrainingNetAction::Characters, false);
-            else Close(After::Nothing, TrainingEvent::CharacterSelect);
+            else if (g.edits.ready && g.edits.haveVersions) {
+                TrainingSelectOpen(TrainingEditsSetup(g.edits));
+                g.sub = TrainingSub::Characters;
+                UiSoundPlay(UiSound::Open);
+            }
             break;
         case Action::Swap: CloseOnline(TrainingNetAction::Swap, false); break;
         case Action::Defaults: {
@@ -371,22 +459,8 @@ bool PadsUp() {
 // that closed the menu does not reach it.
 void StepRelease() {
     if (!g.releasing || !PadsUp()) return;
-    if (g.online && g.after == After::GameMenu && !TrainingNetSent()) return;
     g.releasing = false;
-    if (g.online) {
-        if (std::exchange(g.after, After::Nothing) != After::GameMenu) return;
-        const int item = std::exchange(g.gameItem, -1);
-        g.gameScreen = true;
-        // The game's screens read its input manager, which netplay clears.
-        // The battle is held and this game's netplay input stays empty meanwhile.
-        InputIsolatePads(false);
-        FlowRunOnGameThread([item] {
-            TrainingNetScreenOpened();
-            TrainingOpenGameMenu(item, 0);
-        });
-        Log("training menu: the game's screen %d (online)", item);
-        return;
-    }
+    if (g.online) return;
     InputIsolatePads(false);
     if (std::exchange(g.after, After::Nothing) == After::GameMenu) {
         const int item = std::exchange(g.gameItem, -1);
@@ -436,32 +510,33 @@ void DrawLeave(const HubFonts& f, ImDrawList* d, bool inRoom) {
 constexpr float kX0 = 470, kX1 = 1130, kY0 = 96, kRowH = 40, kHeadH = 56, kGap = 14, kValueX = 958, kValueHalf = 150;
 constexpr int kMostRows = 15;
 
-void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bool inRoom) {
-    ImFont* bold = f.bold ? f.bold : f.strong;
-    int& focus = g.focus[static_cast<int>(g.page)];
-    const int count = static_cast<int>(rows.size());
-    const bool leaving = g.leaving; // the press that opens the leave modal does not answer it
-    focus = std::clamp(focus, 0, count - 1);
-    if (!g.leaving && !g.waitUp) {
-        if (Up()) focus = (focus + count - 1) % count, UiSoundPlay(UiSound::Cursor);
-        if (Down()) focus = (focus + 1) % count, UiSoundPlay(UiSound::Cursor);
-        const int turn = Pressed({ImGuiKey_GamepadR1}, false) ? 1 : Pressed({ImGuiKey_GamepadL1}, false) ? -1
-                                                                                                         : 0;
-        if (turn) {
-            g.page = static_cast<Page>((static_cast<int>(g.page) + turn + kPageCount) % kPageCount);
-            UiSoundPlay(UiSound::Step);
-        } else if (Steps(rows[focus]) && (Left() || Right())) {
-            Step(rows[focus], Left() ? -1 : 1);
-        } else if (Confirm()) {
-            Choose(rows[focus]);
-        } else if (Back() || Pressed({ImGuiKey_GamepadStart}, false)) {
-            UiSoundPlay(UiSound::Cancel);
-            Close(After::Nothing);
+// The rows from `first` that fit the pane (gaps included); moves `first` so
+// the focused row is among them. Returns the row after the last shown.
+int FitRows(const std::vector<Row>& rows, int focus, float* first) {
+    const float room = kMostRows * kRowH + 2 * kGap;
+    const auto lastShown = [&rows, room](int from) {
+        float h = 0;
+        int i = from;
+        for (; i < static_cast<int>(rows.size()); i++) {
+            h += (rows[i].gapBefore && i > from ? kGap : 0) + kRowH;
+            if (h > room) break;
         }
-    }
-    const float y1 = kY0 + kHeadH + kMostRows * kRowH + 2 * kGap + 14;
-    Pane(d, kX0, kY0, kX1, y1, Glass::Fight);
+        return i;
+    };
+    int from = std::clamp(static_cast<int>(*first), 0, std::max(0, static_cast<int>(rows.size()) - 1));
+    if (focus < from) from = focus;
+    while (focus >= lastShown(from)) from++;
+    *first = static_cast<float>(from);
+    return lastShown(from);
+}
+
+void DrawHeader(const HubFonts& f, ImDrawList* d) {
+    ImFont* bold = f.bold ? f.bold : f.strong;
     Strip(d, kX0 + 2, kY0 + 2, kX1 - 2, kY0 + 44, false);
+    if (g.sub != TrainingSub::None) {
+        Text(d, bold, g_v.L(16), g_v.P(kX0 + 28, kY0 + 13), look::kGold, TrainingSubTitle(g.sub));
+        return;
+    }
     Text(d, bold, g_v.L(16), g_v.P(kX0 + 28, kY0 + 13), look::kGold, TR(Str::training_kicker));
     const Str pages[kPageCount] = {Str::training_page_basic, Str::training_page_dummy, Str::training_page_gauges};
     float tx = kX1 - 52;
@@ -472,23 +547,78 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
         Text(d, bold, g_v.L(18), g_v.P(tx, kY0 + 12), i == static_cast<int>(g.page) ? look::kGold : look::kMuted, t);
     }
     Glyph(d, "button_lb", g_v.P(tx - 40, kY0 + 8), g_v.P(tx - 10, kY0 + 38));
+}
+
+void LeaveSub() {
+    g.sub = TrainingSub::None;
+    g.first = 0;
+    UiSoundPlay(UiSound::Close);
+}
+
+void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bool inRoom) {
+    ImFont* bold = f.bold ? f.bold : f.strong;
+    const bool inSub = g.sub != TrainingSub::None;
+    int& focus = inSub ? g.subFocus[static_cast<int>(g.sub)] : g.focus[static_cast<int>(g.page)];
+    const float y1 = kY0 + kHeadH + kMostRows * kRowH + 2 * kGap + 14;
+    if (g.sub == TrainingSub::CommandList) {
+        if (TrainingCommandsDraw(f, d, kX0, kY0, kX1, y1)) LeaveSub();
+        int clicked = -1;
+        PromptLine(d, f.body, bold, "", look::kGold, "", {{"button_b", TR(Str::common_prompt_back)}}, &clicked);
+        if (clicked == 0) LeaveSub();
+        return;
+    }
+    const int count = static_cast<int>(rows.size());
+    Pane(d, kX0, kY0, kX1, y1, Glass::Fight);
+    DrawHeader(f, d);
+    if (!count) {
+        if (Back()) LeaveSub();
+        return;
+    }
+    const bool leaving = g.leaving; // the press that opens the leave modal does not answer it
+    focus = std::clamp(focus, 0, count - 1);
+    if (!g.leaving && !g.waitUp) {
+        if (Up()) focus = (focus + count - 1) % count, UiSoundPlay(UiSound::Cursor);
+        if (Down()) focus = (focus + 1) % count, UiSoundPlay(UiSound::Cursor);
+        const int turn = inSub                                  ? 0
+                         : Pressed({ImGuiKey_GamepadR1}, false) ? 1
+                         : Pressed({ImGuiKey_GamepadL1}, false) ? -1
+                                                                : 0;
+        if (turn) {
+            g.page = static_cast<Page>((static_cast<int>(g.page) + turn + kPageCount) % kPageCount);
+            g.first = 0;
+            UiSoundPlay(UiSound::Step);
+        } else if (Steps(rows[focus]) && (Left() || Right())) {
+            Step(rows[focus], Left() ? -1 : 1);
+        } else if (Confirm()) {
+            Choose(rows[focus]);
+        } else if (Pressed({ImGuiKey_GamepadStart}, false) || (Back() && !inSub)) {
+            UiSoundPlay(UiSound::Cancel);
+            Close(After::Nothing);
+        } else if (Back()) {
+            LeaveSub();
+        }
+    }
+    if (!g.open || (g.sub != TrainingSub::None) != inSub) return;
+    const int end = FitRows(rows, focus, &g.first);
+    const int from = static_cast<int>(g.first);
     float y = kY0 + kHeadH;
-    for (int i = 0; i < count; i++) {
+    for (int i = from; i < end; i++) {
         const Row& r = rows[i];
-        if (r.gapBefore) y += kGap;
+        if (r.gapBefore && i > from) y += kGap;
         const bool focused = i == focus;
         const ImVec2 a = g_v.P(kX0 + 2, y), b = g_v.P(kX1 - 2, y + kRowH);
         if (focused) d->AddRectFilled(a, b, look::kGold);
         else d->AddLine(g_v.P(kX0 + 2, y + kRowH - 0.5f), g_v.P(kX1 - 2, y + kRowH - 0.5f), look::kHairline, std::max(1.0f, g_v.L(1)));
         ImFont* font = focused ? bold : f.strong;
-        Text(d, font, g_v.L(20), g_v.P(kX0 + 30, y + 8), focused ? look::kInk : look::kCream, r.label);
-        if (!r.value.empty()) {
-            Text(d, font, g_v.L(20), g_v.P(kValueX, y + 8), focused ? look::kInk : look::kCream, r.value, 0.5f);
-            if (focused && Steps(r)) {
-                const ImU32 c = look::kInk;
-                d->AddTriangleFilled(g_v.P(kValueX - kValueHalf, y + 14), g_v.P(kValueX - kValueHalf, y + 26), g_v.P(kValueX - kValueHalf - 10, y + 20), c);
-                d->AddTriangleFilled(g_v.P(kValueX + kValueHalf, y + 14), g_v.P(kValueX + kValueHalf + 10, y + 20), g_v.P(kValueX + kValueHalf, y + 26), c);
-            }
+        const ImU32 c = focused ? look::kInk : r.dim ? look::kMuted
+                                                     : look::kCream;
+        Text(d, font, g_v.L(20), g_v.P(kX0 + 30, y + 8), c, r.label);
+        if (r.glyph) Glyph(d, r.glyph, g_v.P(kValueX - 15, y + 5), g_v.P(kValueX + 15, y + 35), IM_COL32_WHITE, !focused);
+        else if (!r.value.empty()) Text(d, font, g_v.L(20), g_v.P(kValueX, y + 8), c, r.value, 0.5f);
+        if (focused && Steps(r)) {
+            const ImU32 ink = look::kInk;
+            d->AddTriangleFilled(g_v.P(kValueX - kValueHalf, y + 14), g_v.P(kValueX - kValueHalf, y + 26), g_v.P(kValueX - kValueHalf - 10, y + 20), ink);
+            d->AddTriangleFilled(g_v.P(kValueX + kValueHalf, y + 14), g_v.P(kValueX + kValueHalf + 10, y + 20), g_v.P(kValueX + kValueHalf, y + 26), ink);
         }
         if (!g.leaving && !g.waitUp && Clicked() && MouseIn(a, b)) {
             if (focus == i) {
@@ -499,14 +629,17 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
         }
         y += kRowH;
     }
-    const Row& on = rows[focus];
-    const bool select = !Steps(on);
+    if (from > 0 || end < count) ScrollBar(d, kX1 - 8, kY0 + kHeadH, y1 - 14, static_cast<float>(from), static_cast<float>(end - from), static_cast<float>(count), false);
+    if (!g.open || (g.sub != TrainingSub::None) != inSub) return;
+    const Row& on = rows[std::clamp(focus, 0, count - 1)];
+    const bool select = !Steps(on) && !on.dim;
     PromptList prompts;
     if (select) prompts.push_back({"button_a", TR(Str::common_prompt_select)});
-    prompts.push_back({"button_b", TR(Str::common_prompt_close)});
+    prompts.push_back({"button_b", TR(inSub ? Str::common_prompt_back : Str::common_prompt_close)});
     int clicked = -1;
     if (!g.leaving) PromptLine(d, f.body, bold, "", look::kGold, on.hint, prompts, &clicked);
     if (select && clicked == 0) Choose(on);
+    else if (clicked >= 0 && inSub) LeaveSub();
     else if (clicked >= 0) Close(After::Nothing);
     if (leaving && g.leaving) DrawLeave(f, d, inRoom);
 }
@@ -525,7 +658,6 @@ void DrawHeldNotice(const HubFonts& f) {
 
 void TrainingMenuInstall() {
     TrainingSetPauseHandler(&OnPause);
-    TrainingSetScreenGoneHandler(&OnScreenGone);
 }
 
 bool TrainingMenuEnabled() {
@@ -542,7 +674,7 @@ void TrainingMenuSetEnabled(bool on) {
 
 bool TrainingMenuOpen() { return g.open; }
 
-bool TrainingMenuBusy() { return g.open || g.ask || g.releasing || g.gameScreen; }
+bool TrainingMenuBusy() { return g.open || g.ask || g.releasing; }
 
 void TrainingMenuAskOnline() {
     g.online = true;
@@ -561,14 +693,19 @@ void TrainingMenuScreenForTest(int item) { g.askScreen = item; }
 
 void TrainingMenuFrame(const HubFonts& f) {
     StepRelease();
-    if (g.gameScreen && !TrainingNetActive()) {
-        g.gameScreen = false;
-        Log("training menu: the session ended during the game's screen");
-    }
     if (g.ask.exchange(false)) {
-        const bool reopen = std::exchange(g.reopen, false);
-        if (reopen || TrainingReadOptions(&g.options)) {
-            if (!reopen) g.before = g.options;
+        if (TrainingReadOptions(&g.options)) {
+            g.before = g.options;
+            g.sub = std::exchange(g.afterRecording, TrainingSub::None);
+            g.first = 0;
+            g.edits = TrainingEdits{};
+            FlowRunOnGameThread([] {
+                TrainingEdits e;
+                TrainingEditsRead(&e);
+                std::lock_guard lock(g.editsMutex);
+                g.editsRead = e;
+                g.editsArrived = true;
+            });
             g.open = true;
             g.leaving = false;
             g.waitUp = true;
@@ -594,6 +731,10 @@ void TrainingMenuFrame(const HubFonts& f) {
         Log("training menu: the session ended while open");
         return;
     }
+    if (g.launching && (TrainingSelectLoaded() || !InTrainingScene())) {
+        EndLaunch(true);
+        return;
+    }
     if (!InTrainingScene()) {
         Log("training menu: Training ended while open");
         Close(After::Nothing);
@@ -612,7 +753,18 @@ void TrainingMenuFrame(const HubFonts& f) {
     ImDrawList* d = ImGui::GetForegroundDrawList();
     g_inputOn = !g_visible;
     const bool inRoom = InRoom();
-    DrawPage(f, d, RowsOf(g.page, g.options, inRoom, g.online), inRoom);
+    if (g.editsArrived.exchange(false)) {
+        std::lock_guard lock(g.editsMutex);
+        g.edits = g.editsRead;
+    }
+    if (g.sub == TrainingSub::Characters) {
+        g_inputOn = false;
+        const TrainingSelectState state = TrainingSelectDraw(f, !g_visible);
+        if (state == TrainingSelectState::Cancelled) LeaveSub();
+        else if (state == TrainingSelectState::Started && !g.launching) StartLaunch();
+        return;
+    }
+    DrawPage(f, d, g.sub != TrainingSub::None ? SubRowsOf(g.sub) : RowsOf(g.page, g.options, inRoom, g.online), inRoom);
     g_inputOn = false;
 }
 

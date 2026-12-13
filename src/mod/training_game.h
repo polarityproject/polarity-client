@@ -91,18 +91,16 @@ bool TrainingSendEvent(TrainingEvent event);
 int32_t* TrainingLiveOptions();
 // The live record options' 24 values, or nullptr outside Training.
 int32_t* TrainingLiveRecordOptions();
-// Game thread: the game's own sets of the record options (its screens set
-// them step by step) go to `to` instead of the live ones (24 values;
-// nullptr: to the live ones again).
-void TrainingRedirectRecordWrites(int32_t* to);
-// The game's start of a recording (Start Recording on its screens): the
-// handler gets the kind and slot and returns true to leave the start out.
+// The game's own start of a recording: the handler gets the kind and slot
+// and returns true to leave the start out (TrainingStartRecording does not
+// go through it).
 void TrainingSetRecordStartHandler(bool (*handler)(int kind, int slot));
-// Called when one of the game's screens closed the game's menu itself.
-void TrainingSetScreenGoneHandler(void (*handler)());
 // Game thread: starts the recording of that kind (1 Playback Recording, 2
-// wake-up, 3 guard recovery) and slot, as the game's screens do.
+// guard recovery, 3 wake-up) and slot (0 to 4), as the game's screens do.
 bool TrainingStartRecording(int kind, int slot);
+// Game thread: sets the live record options that differ, through the
+// game's own setter (as its screens do). False outside Training.
+bool TrainingWriteRecordOptions(const int32_t* values);
 // Applies the live options to the battle, as the game's menu does on close.
 void TrainingApplyLive();
 // Sets the live options that differ, without the save; false outside Training.

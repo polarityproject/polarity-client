@@ -1,0 +1,302 @@
+// The training menu's sub-menus as rows (training_pages.h).
+
+#include "mod/training_pages.h"
+
+#include "core/game.h"
+#include "core/text.h"
+#include "mod/battle_setup.h"
+#include "mod/log.h"
+#include "mod/overlay_internal.h"
+#include "mod/training_records.h"
+#include "mod/ui_kit.h"
+
+#include <algorithm>
+#include <cstring>
+#include <iterator>
+
+namespace sfv::mod {
+
+using overlay::SkillText;
+using ui::Upper;
+
+namespace {
+
+// The record options (TrainingMenuSettingsSave.RecordOptions), as the game's
+// screens set them.
+namespace opt {
+constexpr int kPlaybackSlots = 0, kGuardSlots = 5, kWakeupSlots = 10, kStartMode = 15, kRecordInterval = 16, kGuardInterval = 17,
+              kGuardSlowdown = 18, kWakeupInterval = 19, kWakeupSlowdown = 20, kPlaybackReplay = 21, kGuardReplay = 22, kWakeupReplay = 23;
+} // namespace opt
+
+constexpr int kSlots = 5;
+// Recording kinds as the game's recording start takes them.
+constexpr int kKindPlayback = 1, kKindGuard = 2, kKindWakeup = 3;
+// The interval steps each record screen offers (its option holds the step).
+constexpr int kRecordIntervals[] = {0, 1, 3};
+constexpr int kActionIntervals[] = {1, 3, 5};
+constexpr int kMostPlaybackReplay = 9, kMostActionReplay = 20;
+
+// Row ids.
+constexpr int kIdStartMode = 1, kIdInterval = 2, kIdSlowdown = 3, kIdReplay = 4, kIdSlot = 10, kIdDefaults = 100, kIdType = 101;
+
+struct RecordPage {
+    int kind;         // the recording kind its slots record (0: its slots play)
+    int slots;        // its slots' first ON/OFF option and recorder slot
+    int interval;     // its interval option (-1 none)
+    int slowdown;     // its slowdown option (-1 none)
+    int replay;       // its replay interval option (-1 none)
+    int mostReplay;   // the replay interval's largest value
+    Str slowdownName; // the slowdown row's label
+};
+
+const RecordPage* PageOf(TrainingSub sub) {
+    static const RecordPage kRecording{kKindPlayback, opt::kPlaybackSlots, opt::kRecordInterval, -1, -1, 0, Str::common_off};
+    static const RecordPage kRecordGuard{kKindGuard, opt::kGuardSlots, opt::kGuardInterval, opt::kGuardSlowdown, -1, 0, Str::training_row_guard_slowdown};
+    static const RecordPage kRecordWakeup{kKindWakeup, opt::kWakeupSlots, opt::kWakeupInterval, opt::kWakeupSlowdown, -1, 0,
+                                          Str::training_row_wakeup_slowdown};
+    static const RecordPage kPlayback{0, opt::kPlaybackSlots, -1, -1, opt::kPlaybackReplay, kMostPlaybackReplay, Str::common_off};
+    static const RecordPage kSetGuard{0, opt::kGuardSlots, -1, -1, opt::kGuardReplay, kMostActionReplay, Str::common_off};
+    static const RecordPage kSetWakeup{0, opt::kWakeupSlots, -1, -1, opt::kWakeupReplay, kMostActionReplay, Str::common_off};
+    switch (sub) {
+        case TrainingSub::Recording: return &kRecording;
+        case TrainingSub::RecordGuard: return &kRecordGuard;
+        case TrainingSub::RecordWakeup: return &kRecordWakeup;
+        case TrainingSub::Playback: return &kPlayback;
+        case TrainingSub::SetGuard: return &kSetGuard;
+        case TrainingSub::SetWakeup: return &kSetWakeup;
+        default: return nullptr;
+    }
+}
+
+int Wrap(int v, int delta, int n) { return ((v + delta) % n + n) % n; }
+
+TrainingSubRow ValueRow(Str label, std::string value, int id) {
+    TrainingSubRow r;
+    r.label = TR(label);
+    r.value = std::move(value);
+    r.steps = true;
+    r.id = id;
+    return r;
+}
+
+void RecordRows(const RecordPage& p, const TrainingEdits& e, std::vector<TrainingSubRow>* rows) {
+    const auto& o = e.record;
+    if (p.kind == kKindPlayback) {
+        rows->push_back(ValueRow(Str::training_row_start_mode, TR(o[opt::kStartMode] ? Str::training_value_automatic : Str::training_value_button_input),
+                                 kIdStartMode));
+    }
+    if (p.interval >= 0) {
+        const int* steps = p.kind == kKindPlayback ? kRecordIntervals : kActionIntervals;
+        rows->push_back(ValueRow(Str::training_row_interval, std::to_string(steps[std::clamp(o[p.interval], 0, 2)]), kIdInterval));
+    }
+    if (p.slowdown >= 0) rows->push_back(ValueRow(p.slowdownName, TR(o[p.slowdown] ? Str::common_on : Str::common_off), kIdSlowdown));
+    if (p.replay >= 0) rows->push_back(ValueRow(Str::training_row_replay_interval, std::to_string(o[p.replay]), kIdReplay));
+    for (int s = 0; s < kSlots; s++) {
+        const int frames = e.frames[static_cast<size_t>(p.slots + s)];
+        TrainingSubRow r;
+        r.label = TRF(Str::training_row_slot, s + 1);
+        r.id = kIdSlot + s;
+        r.gapBefore = s == 0;
+        if (p.kind) {
+            r.value = frames ? TRF(frames == 1 ? Str::common_frame : Str::common_frames, frames) : TR(Str::training_value_empty);
+            r.hint = TR(Str::training_hint_record_slot);
+        } else if (!frames) {
+            r.value = TR(Str::training_value_empty);
+            r.dim = true;
+        } else {
+            r.value = TR(o[p.slots + s] ? Str::common_on : Str::common_off);
+            r.steps = true;
+        }
+        rows->push_back(std::move(r));
+    }
+}
+
+struct ShortcutRow {
+    int index;
+    Str label;
+};
+
+constexpr ShortcutRow kShortcutRows[] = {
+    {shortcut::kRestart, Str::training_row_restart}, {shortcut::kStatus, Str::training_row_status}, {shortcut::kState, Str::training_row_state}, {shortcut::kGuard, Str::training_row_guard}, {shortcut::kRecovery, Str::training_row_recovery}, {shortcut::kCounter, Str::training_row_counter}, {shortcut::kDummyCpu, Str::training_row_dummy_cpu}, {shortcut::kSaveStatus, Str::training_row_save_status}, {shortcut::kReplayStatus, Str::training_row_replay_status}};
+
+// The Button Settings rows in the game's order: functions by index.
+struct KeyRow {
+    int function;
+    Str label;
+};
+
+constexpr KeyRow kKeyRows[] = {{0, Str::training_key_lp}, {1, Str::training_key_mp}, {5, Str::training_key_hp}, {2, Str::training_key_lk}, {3, Str::training_key_mk}, {7, Str::training_key_hk}, {4, Str::training_key_3p}, {6, Str::training_key_3k}, {8, Str::training_key_throw}, {9, Str::training_key_vskill}, {10, Str::training_key_vtrigger}, {11, Str::training_key_lp_mp}, {12, Str::training_key_lk_mk}, {13, Str::training_key_mk_hp}, {14, Str::training_key_mp_lk}};
+// The pad keys a function can be on, in the order left and right step them.
+constexpr uint8_t kPadKeys[] = {4, 5, 6, 7, 8, 9, 10, 11, kKeyNone};
+constexpr const char* kPadGlyphs[] = {"button_x", "button_y", "button_a", "button_b", "button_lb", "button_rb", "button_lt", "button_rt"};
+constexpr Str kTypeNames[] = {Str::training_value_type_a, Str::training_value_type_b, Str::training_value_type_c, Str::training_value_custom};
+
+void StepKey(KeyConfig* k, int function, int delta) {
+    const uint8_t now = (*k)[static_cast<size_t>(function)];
+    const auto* at = std::find(std::begin(kPadKeys), std::end(kPadKeys), now);
+    const int i = at == std::end(kPadKeys) ? static_cast<int>(std::size(kPadKeys)) - 1 : static_cast<int>(at - std::begin(kPadKeys));
+    const uint8_t next = kPadKeys[Wrap(i, delta, static_cast<int>(std::size(kPadKeys)))];
+    // A key is on one function: the function that had it takes this one's.
+    for (int f = 0; f < kKeyFunctions; f++) {
+        if (f != function && next != kKeyNone && (*k)[static_cast<size_t>(f)] == next) (*k)[static_cast<size_t>(f)] = now;
+    }
+    (*k)[static_cast<size_t>(function)] = next;
+    (*k)[kKeyTypeAt] = kKeyCustom;
+}
+
+} // namespace
+
+void TrainingEditsRead(TrainingEdits* e) {
+    const int32_t* record = TrainingLiveRecordOptions();
+    if (!record) {
+        e->ready = false;
+        return;
+    }
+    std::memcpy(e->record.data(), record, sizeof(e->record));
+    e->recordBefore = e->record;
+    for (int s = 0; s < kTrainingRecorderSlots; s++) e->frames[static_cast<size_t>(s)] = TrainingRecordsSlotFrames(s);
+    e->haveShortcuts = TrainingReadShortcuts(&e->shortcuts);
+    e->shortcutsBefore = e->shortcuts;
+    e->haveVersions = BattleSetupRead(&e->setup);
+    for (int i = 0; e->haveVersions && i < kNumPlayers; i++) {
+        const PlayerSetup& p = e->setup.players[i];
+        e->charas[static_cast<size_t>(i)] = UnpackCode(p.character);
+        e->charaVersions[static_cast<size_t>(i)] = p.version;
+        e->versions.vskill[static_cast<size_t>(i)] = p.vskill;
+        e->versions.vtrigger[static_cast<size_t>(i)] = p.vtrigger;
+    }
+    e->versionsBefore = e->versions;
+    e->haveKeys = KeyConfigRead(&e->keys);
+    if (e->haveKeys && e->keys[kKeyTypeAt] < kKeyCustom) e->keys = KeyConfigOfType(e->keys[kKeyTypeAt], e->keys);
+    e->keysBefore = e->keys;
+    e->recordKind = 0;
+    e->recordSlot = -1;
+    e->ready = true;
+}
+
+bool TrainingEditsNewVersions(const TrainingEdits& e) { return e.ready && e.haveVersions && !(e.versions == e.versionsBefore); }
+
+void TrainingEditsApply(const TrainingEdits& e, bool online) {
+    if (!e.ready) return;
+    if (e.haveKeys && e.keys != e.keysBefore) KeyConfigWrite(e.keys);
+    if (online) return;
+    if (e.record != e.recordBefore) TrainingWriteRecordOptions(e.record.data());
+    if (e.haveShortcuts && e.shortcuts != e.shortcutsBefore) TrainingWriteShortcuts(e.shortcuts);
+}
+
+MatchSetup TrainingEditsSetup(const TrainingEdits& e) {
+    MatchSetup setup = e.setup;
+    for (int i = 0; i < kNumPlayers; i++) {
+        setup.players[i].vskill = e.versions.vskill[static_cast<size_t>(i)];
+        setup.players[i].vtrigger = e.versions.vtrigger[static_cast<size_t>(i)];
+    }
+    return setup;
+}
+
+std::string TrainingSubTitle(TrainingSub sub) {
+    switch (sub) {
+        case TrainingSub::Recording: return Upper(TR(Str::training_row_recording));
+        case TrainingSub::Playback: return Upper(TR(Str::training_row_playback));
+        case TrainingSub::RecordGuard: return Upper(TR(Str::training_row_record_guard));
+        case TrainingSub::RecordWakeup: return Upper(TR(Str::training_row_record_wakeup));
+        case TrainingSub::SetGuard: return Upper(TR(Str::training_row_set_guard));
+        case TrainingSub::SetWakeup: return Upper(TR(Str::training_row_set_wakeup));
+        case TrainingSub::Shortcuts: return Upper(TR(Str::training_row_shortcuts));
+        case TrainingSub::Versions: return Upper(TR(Str::training_row_version));
+        case TrainingSub::Controller: return Upper(TR(Str::training_row_controller));
+        case TrainingSub::CommandList: return Upper(TR(Str::training_row_command_list));
+        default: return {};
+    }
+}
+
+std::vector<TrainingSubRow> TrainingSubRows(TrainingSub sub, const TrainingEdits& e) {
+    std::vector<TrainingSubRow> rows;
+    if (!e.ready) return rows;
+    if (const RecordPage* p = PageOf(sub)) {
+        RecordRows(*p, e, &rows);
+        return rows;
+    }
+    switch (sub) {
+        case TrainingSub::Shortcuts:
+            if (!e.haveShortcuts) break;
+            for (const ShortcutRow& s : kShortcutRows) {
+                rows.push_back(ValueRow(s.label, TR(e.shortcuts[static_cast<size_t>(s.index)] ? Str::common_on : Str::common_off), s.index));
+            }
+            rows.push_back(ValueRow(Str::training_row_defaults, {}, kIdDefaults));
+            rows.back().steps = false;
+            rows.back().gapBefore = true;
+            break;
+        case TrainingSub::Versions: {
+            if (!e.haveVersions) break;
+            const Str labels[] = {Str::training_row_p1_vskill, Str::training_row_p1_vtrigger, Str::training_row_p2_vskill, Str::training_row_p2_vtrigger};
+            for (int id = 0; id < 4; id++) {
+                const size_t player = static_cast<size_t>(id / 2);
+                const bool trigger = id % 2 != 0;
+                const int v = trigger ? e.versions.vtrigger[player] : e.versions.vskill[player];
+                TrainingSubRow& r = rows.emplace_back(ValueRow(labels[id], SkillText(e.charas[player], trigger, static_cast<unsigned>(v)), id));
+                r.hint = TR(Str::training_hint_versions);
+                r.gapBefore = id == 2;
+            }
+            break;
+        }
+        case TrainingSub::Controller: {
+            if (!e.haveKeys) break;
+            const int type = std::min<int>(e.keys[kKeyTypeAt], kKeyCustom);
+            rows.push_back(ValueRow(Str::training_row_controller_type, TR(kTypeNames[type]), kIdType));
+            for (const KeyRow& k : kKeyRows) {
+                const uint8_t key = e.keys[static_cast<size_t>(k.function)];
+                TrainingSubRow& r = rows.emplace_back(ValueRow(k.label, {}, k.function));
+                if (key >= kPadKeys[0] && key < kPadKeys[0] + std::size(kPadGlyphs)) r.glyph = kPadGlyphs[key - kPadKeys[0]];
+                else r.value = TR(Str::training_value_unassigned);
+                r.hint = TR(Str::training_hint_controller);
+                r.gapBefore = k.function == 0;
+            }
+            break;
+        }
+        default: break;
+    }
+    return rows;
+}
+
+void TrainingSubStep(TrainingSub sub, TrainingEdits* e, int id, int delta) {
+    auto& o = e->record;
+    if (const RecordPage* p = PageOf(sub)) {
+        if (id == kIdStartMode) o[opt::kStartMode] = Wrap(o[opt::kStartMode], delta, 2);
+        else if (id == kIdInterval) o[p->interval] = Wrap(o[p->interval], delta, 3);
+        else if (id == kIdSlowdown) o[p->slowdown] = Wrap(o[p->slowdown], delta, 2);
+        else if (id == kIdReplay) o[p->replay] = Wrap(o[p->replay], delta, p->mostReplay + 1);
+        else if (id >= kIdSlot && id < kIdSlot + kSlots && !p->kind) o[p->slots + id - kIdSlot] ^= 1;
+        return;
+    }
+    switch (sub) {
+        case TrainingSub::Shortcuts:
+            if (id >= 0 && id < kShortcutCount) e->shortcuts[static_cast<size_t>(id)] ^= 1;
+            break;
+        case TrainingSub::Versions: {
+            const size_t player = static_cast<size_t>(id / 2);
+            uint8_t& v = id % 2 ? e->versions.vtrigger[player] : e->versions.vskill[player];
+            v ^= 1;
+            break;
+        }
+        case TrainingSub::Controller:
+            if (id == kIdType) e->keys = KeyConfigOfType(Wrap(e->keys[kKeyTypeAt], delta, kKeyCustom + 1), e->keys);
+            else if (id >= 0 && id < kKeyFunctions) StepKey(&e->keys, id, delta);
+            break;
+        default: break;
+    }
+}
+
+bool TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id) {
+    if (const RecordPage* p = PageOf(sub); p && p->kind && id >= kIdSlot && id < kIdSlot + kSlots) {
+        e->recordKind = p->kind;
+        e->recordSlot = id - kIdSlot;
+        return true;
+    }
+    // The game's Restore Default Settings turns each shortcut off.
+    if (sub == TrainingSub::Shortcuts && id == kIdDefaults) {
+        for (const ShortcutRow& r : kShortcutRows) e->shortcuts[static_cast<size_t>(r.index)] = 0;
+    }
+    return false;
+}
+
+} // namespace sfv::mod
