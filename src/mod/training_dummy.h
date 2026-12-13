@@ -8,6 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace sfv::mod {
@@ -32,6 +33,11 @@ bool TrainingDummyRecording();
 // A recording runs from the player's press: offline the dummy takes its input
 // from the player's pad.
 bool TrainingDummyHasPad();
+// The controller's state (+0x11C), or -1 without a controller.
+int32_t TrainingDummyState();
+// A player's control type and pad in the battle data (each 0 without a
+// controller).
+std::pair<int32_t, int32_t> TrainingDummyControl(int player);
 
 // Runs the control check's phase 8 task, for a replayed tick that leaves
 // phase 8 out, when the tick's first run ran it. Game thread.

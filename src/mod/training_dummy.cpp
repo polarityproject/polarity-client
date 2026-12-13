@@ -324,6 +324,21 @@ bool TrainingDummyHasPad() {
     return state == kPlaybackRecordingState || state == kActionRecordingState;
 }
 
+int32_t TrainingDummyState() {
+    std::lock_guard lock(g_mutex);
+    if (!IsController(g_controller)) return -1;
+    return *reinterpret_cast<int32_t*>(g_controller + kStateAt);
+}
+
+std::pair<int32_t, int32_t> TrainingDummyControl(int player) {
+    std::lock_guard lock(g_mutex);
+    if (!IsController(g_controller) || player < 0 || player >= static_cast<int>(std::size(kControlNames))) return {0, 0};
+    const uint8_t* records = reinterpret_cast<PlayerRecordsFn>(g_base + kPlayerRecords)(g_controller + kComponentsAt);
+    if (!records) return {0, 0};
+    const auto* at = reinterpret_cast<const int32_t*>(records + player * battledata::kRecordStride + battledata::kCtrlType);
+    return {at[0], at[1]};
+}
+
 std::vector<TrainingDummyRegion> TrainingDummyRegions() {
     std::lock_guard lock(g_mutex);
     std::vector<TrainingDummyRegion> out;

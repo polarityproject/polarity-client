@@ -4,6 +4,7 @@
 
 #include "core/state.h"
 
+#include "mod/battle_driver.h"
 #include "mod/flow.h"
 #include "mod/log.h"
 #include "mod/training_ai.h"
@@ -86,6 +87,19 @@ bool g_haveRecords = false;
 int g_recordsOwner = 0;
 // Characters applied on a confirmed tick, for the driver (each game once).
 std::atomic<bool> g_characterSelect{false};
+// The dummy controller's state as the last tick began, and how that tick ran:
+// the controller is outside the snapshot, so its changes are logged.
+int32_t g_controllerSeen = -1;
+bool g_lastTickConfirmed = false, g_lastTickReplayed = false;
+// Whether the last confirmed tick gave the dummy the owner's input.
+bool g_copiedConfirmed = false;
+// Each player's control type and pad as the last confirmed tick began.
+std::pair<int32_t, int32_t> g_controlSeen[kNumPlayers];
+// The last tick run on confirmed inputs; a confirmed tick at or before it
+// runs again.
+uint32_t g_lastConfirmedTick = 0;
+// A confirmed tick count this far back is a new battle, not a repeat.
+constexpr uint32_t kNewBattleTicks = 600;
 // A tick since the last TrainingNetTakeNeedSeen needed confirmed ticks.
 std::atomic<bool> g_needSeen{false};
 
@@ -247,6 +261,10 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::
     g_shared.needTail = kNeedTailTicks;
     g_shared.needs = 1;
     g_local = localPlayer;
+    g_lastConfirmedTick = 0;
+    g_controllerSeen = -1;
+    g_copiedConfirmed = false;
+    for (auto& c : g_controlSeen) c = {};
     g_startWas = false;
     g_characterSelect = false;
     TrainingSetRecordStartHandler(&OnRecordStart);
@@ -337,6 +355,17 @@ PackedInput TrainingNetLocalInput(PackedInput raw) {
 
 void TrainingNetTick(FrameInputs* in) {
     if (!g_active) return;
+    if (const int32_t state = TrainingDummyState(); state != g_controllerSeen) {
+        Log("training net: dummy controller %d -> %d after tick %u (%s%s)", g_controllerSeen, state, FlowDrivenTicks(),
+            g_lastTickConfirmed ? "confirmed" : "predicted", g_lastTickReplayed ? ", replayed" : "");
+        g_controllerSeen = state;
+    }
+    g_lastTickConfirmed = TrainingAiTickConfirmed();
+    g_lastTickReplayed = BattleInReplayedTick();
+    if (const uint32_t tick = FlowDrivenTicks() + 1; g_lastTickConfirmed) {
+        if (tick <= g_lastConfirmedTick && tick + kNewBattleTicks > g_lastConfirmedTick) Log("training net: confirmed tick %u runs again (last confirmed %u)", tick, g_lastConfirmedTick);
+        g_lastConfirmedTick = tick;
+    }
     const auto action = static_cast<uint8_t>(in->p[Owner()] >> kActionShift);
     const auto seq = static_cast<uint8_t>(in->p[Owner()] >> kSeqShift);
     const auto value = static_cast<int32_t>(in->p[Owner()] & kValueMask);
@@ -362,7 +391,19 @@ void TrainingNetTick(FrameInputs* in) {
     // Online each side's input comes from its player, so the dummy (fighter
     // 1) takes the owner's, which is fighter 0's. The controller's state is a
     // confirmed tick's, the same on both games when a tick runs confirmed.
-    if (g_shared.recording && TrainingDummyHasPad()) in->p[1] = in->p[0];
+    const bool copy = g_shared.recording && TrainingDummyHasPad();
+    if (copy) in->p[1] = in->p[0];
+    for (int p = 0; p < kNumPlayers && TrainingAiTickConfirmed(); p++) {
+        if (const auto c = TrainingDummyControl(p); c != g_controlSeen[p]) {
+            Log("training net: P%d control %d pad %d -> %d pad %d before tick %u", p + 1, g_controlSeen[p].first, g_controlSeen[p].second, c.first, c.second,
+                FlowDrivenTicks() + 1);
+            g_controlSeen[p] = c;
+        }
+    }
+    if (TrainingAiTickConfirmed() && copy != g_copiedConfirmed) {
+        g_copiedConfirmed = copy;
+        Log("training net: the dummy %s the owner's input from tick %u", copy ? "takes" : "stops taking", FlowDrivenTicks() + 1);
+    }
     for (int i = 0; i < kNumPlayers; i++) {
         const auto keys = static_cast<uint16_t>(in->p[i] & kPadKeys);
         g_keysHeld[i] = keys;
