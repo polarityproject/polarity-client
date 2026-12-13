@@ -6,7 +6,9 @@
 #include "mod/command_list.h"
 #include "mod/frame_meter.h"
 #include "mod/hitbox_display.h"
+#include "mod/files.h"
 #include "mod/flow.h"
+#include "mod/image.h"
 
 #include "mod/battle_setup.h"
 #include "mod/camera_rollback.h"
@@ -234,6 +236,24 @@ void BattledataCommand(const std::string&, std::stringstream& ss) {
     if (what == "dump") FlowRunOnGameThread([] { BattleDataDumpLoaded(); });
     else BattleDataCheckSoon("asked");
     Log("battledata: mod paks: %s", BattleDataScanModPaks().Text().c_str());
+}
+
+// The battle data (rules, both players' records and the stage name) to
+// Polarity\research\<tag>.bin, for comparing one battle's setup with another's.
+void BddumpCommand(const std::string&, std::stringstream& ss) {
+    std::string tag = "battledata";
+    ss >> tag;
+    FlowRunOnGameThread([tag] {
+        constexpr size_t kBytes = 0x1800;
+        const uint8_t* data = BattleData();
+        if (!data || !IsReadable(data, kBytes)) return Log("bddump: no battle data");
+        const std::wstring path = FilesResearchDir() + L"\\" + std::wstring(tag.begin(), tag.end()) + L".bin";
+        FILE* f = _wfopen(path.c_str(), L"wb");
+        if (!f) return Log("bddump: cannot write %s.bin", tag.c_str());
+        std::fwrite(data, 1, kBytes, f);
+        std::fclose(f);
+        Log("bddump: battle data at %p to Polarity\\research\\%s.bin", static_cast<const void*>(data), tag.c_str());
+    });
 }
 
 void FmlogCommand(const std::string&, std::stringstream& ss) {
@@ -536,6 +556,7 @@ constexpr Command kCommands[] = {
     {"fmlog", FmlogCommand},
     {"hitboxes", HitboxesCommand},
     {"rdump", RdumpCommand},
+    {"bddump", BddumpCommand},
     {"rdiff", RdiffCommand},
     {"dumpbac", DumpbacCommand},
     {"rfind", RfindCommand},

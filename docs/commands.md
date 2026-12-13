@@ -148,6 +148,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `rsnap`, `rdiff side\|all [prefix]` | snapshots the regions; logs the words changed since |
 | `rpeek <region> <hex offset> [qwords]`, `rcmp <a> <b> <hex from> <hex to>` | a region's words; two regions compared (offsets may be negative) |
 | `rdump <region> <tag>` | a region's bytes to `Polarity\research\<tag>.bin` |
+| `bddump [tag]` | the battle data (rules, both players' records, the stage name) to `Polarity\research\<tag>.bin` |
 | `rfind f <float> \| i <int> \| bac <name>` | a value in the snapshot regions |
 | `ptrscan <from region> <hex before> <hex after> <to region>` | pointers from one region into another |
 | `regions <size>` | the snapshot regions of that size with their addresses and owners; 0: every owner with the sizes it holds |
