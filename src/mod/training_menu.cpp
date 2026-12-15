@@ -477,7 +477,7 @@ void DrawLeave(const HubFonts& f, ImDrawList* d, bool inRoom) {
     m.x0 = 520;
     m.y0 = (844 - m.h) / 2;
     m.kicker = TR(Str::training_leave_kicker);
-    m.glass = Glass::Fight;
+    m.glass = Glass::Solid;
     m.prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::training_leave_stay)}};
     int prompt = -1;
     float y = Modal(d, bold, f.body, m, &prompt) + 22;
@@ -563,13 +563,12 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     if (g.sub == TrainingSub::CommandList) {
         if (TrainingCommandsDraw(f, d, kX0, kY0, kX1, y1)) LeaveSub();
         int clicked = -1;
-        PromptStripe(d);
-        PromptLine(d, f.body, bold, "", look::kGold, "", {{"button_b", TR(Str::common_prompt_back)}}, &clicked);
+        StripeLine(d, f.body, bold, "", {{"button_b", TR(Str::common_prompt_back)}}, &clicked);
         if (clicked == 0) LeaveSub();
         return;
     }
     const int count = static_cast<int>(rows.size());
-    Pane(d, kX0, kY0, kX1, y1, Glass::Fight);
+    Pane(d, kX0, kY0, kX1, y1, Glass::Solid);
     DrawHeader(f, d);
     if (!count) {
         if (Back()) LeaveSub();
@@ -638,10 +637,7 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     if (select) prompts.push_back({"button_a", TR(Str::common_prompt_select)});
     prompts.push_back({"button_b", TR(inSub ? Str::common_prompt_back : Str::common_prompt_close)});
     int clicked = -1;
-    if (!g.leaving) {
-        PromptStripe(d);
-        PromptLine(d, f.body, bold, "", look::kGold, on.hint, prompts, &clicked);
-    }
+    if (!g.leaving) StripeLine(d, f.body, bold, on.hint, prompts, &clicked);
     if (select && clicked == 0) Choose(on);
     else if (clicked >= 0 && inSub) LeaveSub();
     else if (clicked >= 0) Close(After::Nothing);
@@ -654,7 +650,7 @@ void DrawHeldNotice(const HubFonts& f) {
     ImDrawList* d = ImGui::GetForegroundDrawList();
     const std::string t = TR(Str::training_net_held);
     const float w = TextW(bold, 20, t) + 64, x0 = (1600 - w) / 2, y0 = 150;
-    Pane(d, x0, y0, x0 + w, y0 + 48, Glass::Fight);
+    Pane(d, x0, y0, x0 + w, y0 + 48, Glass::Solid);
     Text(d, bold, g_v.L(20), g_v.P(x0 + 32, y0 + 12), look::kCream, t);
 }
 

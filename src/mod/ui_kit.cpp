@@ -529,6 +529,7 @@ constexpr float kStageX0 = -1000, kStageW = 3600;
 constexpr ImU32 kGlassPanel = IM_COL32(10, 12, 16, 140);
 constexpr ImU32 kGlassModal = IM_COL32(10, 12, 16, 214);
 constexpr ImU32 kGlassFight = IM_COL32(10, 12, 16, 184);
+constexpr ImU32 kGlassSolid = IM_COL32(10, 12, 16, 255);
 constexpr ImU32 kEdge = IM_COL32(236, 228, 206, 102);
 constexpr ImU32 kEdgeModal = IM_COL32(236, 228, 206, 115);
 constexpr ImU32 kHighlight = IM_COL32(255, 255, 255, 77);
@@ -649,14 +650,16 @@ void DropShadow(ImDrawList* d, float x0, float y0, float x1, float y1, float off
 }
 
 void Pane(ImDrawList* d, float x0, float y0, float x1, float y1, Glass kind, ImU32 edge) {
-    DropShadow(d, x0, y0, x1, y1, 6, 18, 0.32f, kind != Glass::Fight);
+    const bool overFight = kind == Glass::Fight || kind == Glass::Solid;
+    DropShadow(d, x0, y0, x1, y1, 6, 18, 0.32f, !overFight);
     const ImVec2 a = g_v.P(x0, y0), b = g_v.P(x1, y1);
-    if (kind != Glass::Fight) {
+    if (!overFight) {
         d->AddRectFilled(a, b, kGround);
         StageAt(d, x0, y0, x1, y1, 512, 18, 1.25f, kStageTint);
         d->AddRectFilled(a, b, kScrim);
     }
     d->AddRectFilled(a, b, kind == Glass::Modal ? kGlassModal : kind == Glass::Fight ? kGlassFight
+                                                            : kind == Glass::Solid   ? kGlassSolid
                                                                                      : kGlassPanel);
     const float e = g_v.L(2);
     d->AddRect(ImVec2(a.x - 1, a.y - 1), ImVec2(b.x + 1, b.y + 1), kOutline, 0.0f, 0, 1.0f);
@@ -780,10 +783,20 @@ void PromptLine(ImDrawList* d, ImFont* /*body*/, ImFont* bold, const std::string
     StageTextFit(d, bold, 20, 17, x, 855, left - 36 - x, kCream, text);
 }
 
-void PromptStripe(ImDrawList* d) {
-    const float y0 = 836, y1 = 900;
+float StripeBand(ImDrawList* d) {
+    const float y0 = 856, y1 = 900;
     d->AddRectFilled(g_v.P(0, y0), g_v.P(1600, y1), Rgba(10, 12, 16, 184));
     d->AddLine(g_v.P(0, y0), g_v.P(1600, y0), Rgba(236, 228, 206, 115), std::max(1.0f, g_v.L(1)));
+    return y0;
+}
+
+void StripeLine(ImDrawList* d, ImFont* body, ImFont* bold, const std::string& text, const PromptList& prompts, int* clicked) {
+    const float y0 = StripeBand(d);
+    const float left = PromptRow(d, body, 17, prompts, 1564, y0 + 8, 28, false, clicked);
+    const float x = 48, room = left - 24 - x;
+    // A long line steps down a size before it is cut.
+    const float size = TextW(bold, 18, text) <= room ? 18.0f : 16.0f;
+    Text(d, bold, g_v.L(size), g_v.P(x, y0 + 11 + (18 - size) / 2), kCream, Ellipsize(bold, size, text, room));
 }
 
 float Modal(ImDrawList* d, ImFont* bold, ImFont* body, const ModalSpec& m, int* clicked) {

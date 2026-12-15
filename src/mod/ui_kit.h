@@ -198,6 +198,7 @@ enum class Glass {
     Panel, // a screen's panes: 55% glass over the blurred stage
     Modal, // modals and toasts: 84%
     Fight, // over a fight (nothing to blur): 72% glass, no stage copy
+    Solid, // over a fight, opaque: for menus with a lot to read
 };
 // A glass pane: its light drop shadow, the stage's blurred copy inside it,
 // the tint, the 2 px warm edge, the lit top line, a dark hairline outside.
@@ -231,9 +232,12 @@ int StageTextFit(ImDrawList* d, ImFont* f, float size, float smallest, float x, 
 // enough to read on a Deck (16 px there), in cream.
 void PromptLine(ImDrawList* d, ImFont* body, ImFont* bold, const std::string& lead, ImU32 leadCol, const std::string& text,
                 const PromptList& prompts, int* clicked);
-// A dark band across the bottom under PromptLine, as the replay viewer's
-// stripe: for screens over a live battle.
-void PromptStripe(ImDrawList* d);
+// The stripe across the bottom over a live battle or a replay: a dark band
+// with a cream top line (design units 856 to 900). Returns its top.
+float StripeBand(ImDrawList* d);
+// The stripe with a line of text on the left and the prompts on the right,
+// as the replay viewer's.
+void StripeLine(ImDrawList* d, ImFont* body, ImFont* bold, const std::string& text, const PromptList& prompts, int* clicked);
 
 // A modal: the screen dimmed, a glass pane with a header strip (a kicker in
 // gold, or red when `danger`; `aside` on the right) and a footer strip (a

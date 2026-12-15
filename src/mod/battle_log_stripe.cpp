@@ -84,9 +84,7 @@ void BattleLogDrawStripe(const HubFonts& f, bool takeInput) {
     if (v.benchmark) {
         if (takeInput && Back()) ReplayApplyControl(ReplayControl::Leave);
         g_inputOn = false;
-        const float y0 = 856, y1 = 900;
-        d->AddRectFilled(g_v.P(0, y0), g_v.P(1600, y1), Rgba(10, 12, 16, 184));
-        d->AddLine(g_v.P(0, y0), g_v.P(1600, y0), Rgba(236, 228, 206, 115), std::max(1.0f, g_v.L(1)));
+        const float y0 = StripeBand(d);
         if (v.frames > 0) d->AddRectFilled(g_v.P(0, y0 - 1), g_v.P(1600.0f * (v.frame + 1) / v.frames, y0 + 2), look::kGold);
         Text(d, bold, g_v.L(16), g_v.P(48, y0 + 13), look::kGold, TR(Str::stripe_benchmark));
         const int left = std::max(0, (v.frames - v.frame) / 60);
@@ -110,9 +108,7 @@ void BattleLogDrawStripe(const HubFonts& f, bool takeInput) {
             StageText(d, f.display, 220, 800, 300, look::kCream, std::to_string(n), 0.5f);
             StageText(d, bold, 26, 800, 560, look::kGold, TR(v.takeover == 0 ? Str::stripe_you_p1 : Str::stripe_you_p2), 0.5f);
         }
-        const float y0 = 856, y1 = 900;
-        d->AddRectFilled(g_v.P(0, y0), g_v.P(1600, y1), Rgba(10, 12, 16, 184));
-        d->AddLine(g_v.P(0, y0), g_v.P(1600, y0), Rgba(236, 228, 206, 115), std::max(1.0f, g_v.L(1)));
+        const float y0 = StripeBand(d);
         if (v.roundProgress > 0) d->AddRectFilled(g_v.P(0, y0 - 1), g_v.P(1600 * v.roundProgress, y0 + 2), look::kGold);
         const char* state = TR(v.takeover == 0 ? Str::stripe_control_p1 : Str::stripe_control_p2);
         Text(d, bold, g_v.L(16), g_v.P(48, y0 + 13), look::kGold, state);
@@ -182,9 +178,7 @@ void BattleLogDrawStripe(const HubFonts& f, bool takeInput) {
     }
     g_inputOn = false;
     RoundJumpFade(d, v);
-    const float y0 = 856, y1 = 900;
-    d->AddRectFilled(g_v.P(0, y0), g_v.P(1600, y1), Rgba(10, 12, 16, 184));
-    d->AddLine(g_v.P(0, y0), g_v.P(1600, y0), Rgba(236, 228, 206, 115), std::max(1.0f, g_v.L(1)));
+    const float y0 = StripeBand(d);
     if (v.roundProgress > 0) d->AddRectFilled(g_v.P(0, y0 - 1), g_v.P(1600 * v.roundProgress, y0 + 2), look::kGold);
     const bool action = v.roundFrame >= 0 && !fading;
     const char* state = TR(v.seeking ? Str::stripe_seeking : v.paused           ? Str::stripe_paused

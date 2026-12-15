@@ -170,7 +170,7 @@ bool TrainingCommandsDraw(const HubFonts& f, ImDrawList* d, float x0, float y0, 
     }
     const bool back = Back() || Pressed({ImGuiKey_GamepadStart}, false);
 
-    Pane(d, x0, y0, x1, y1, Glass::Fight);
+    Pane(d, x0, y0, x1, y1, Glass::Solid);
     Strip(d, x0 + 2, y0 + 2, x1 - 2, y0 + 44, false);
     Text(d, bold, g_v.L(16), g_v.P(x0 + kPadX, y0 + 13), look::kGold, Upper(TR(Str::training_row_command_list)));
     float tx = x1 - 52;
