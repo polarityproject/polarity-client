@@ -687,7 +687,7 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
 void DrawHeldNotice(const HubFonts& f) {
     ImFont* bold = f.bold ? f.bold : f.strong;
     ImDrawList* d = ImGui::GetForegroundDrawList();
-    const std::string t = TR(Str::training_net_held);
+    const std::string t = TrainingNetWatching() ? TRF(Str::training_net_held_watching, TrainingNetMenuOwner() + 1) : TR(Str::training_net_held);
     const float w = TextW(bold, 20, t) + 64, x0 = (1600 - w) / 2, y0 = 150;
     Pane(d, x0, y0, x0 + w, y0 + 48, Glass::Solid);
     Text(d, bold, g_v.L(20), g_v.P(x0 + 32, y0 + 12), look::kCream, t);

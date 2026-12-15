@@ -30,6 +30,8 @@ struct TrainingNetRegion {
 // options and nobody holds the battle. `localPlayer` is this game's netplay
 // player (0 the host). `records`: each player's recordings for the dummy's
 // character; the menu owner's play (nullptr: each game keeps its own).
+// `localPlayer` -1: a spectator, which never holds the menu or keeps the
+// players' recordings as its own.
 void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::array<TrainingRecordSet, kNumPlayers>* records);
 void TrainingNetEnd();
 bool TrainingNetActive();
@@ -56,8 +58,12 @@ bool TrainingNetNeedsConfirmed();
 bool TrainingNetTakeNeedSeen();
 // This game holds the menu: P1's player, or P2's after a swap.
 bool TrainingNetOwnsMenu();
-// The battle is held by the other player's menu.
+// The battle is held by the other player's menu (any player's, watching).
 bool TrainingNetHeldByOther();
+// The player who holds the menu (0 P1, 1 P2).
+int TrainingNetMenuOwner();
+// This game watches the session: it holds no seat.
+bool TrainingNetWatching();
 // Once, after a confirmed tick applied Characters: the session goes to the
 // character select over the held battle, then into Training again.
 bool TrainingNetTakeCharacterSelect();

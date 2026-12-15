@@ -146,7 +146,9 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
             return true;
         }
         objectsReady_ = true;
-        if (TrainingSession()) TrainingNetBegin(host_ ? 0 : 1, OnlineTrainingStart(recordSets_[0]), &recordSets_);
+        if (TrainingSession()) TrainingNetBegin(role_ == Role::Spectator ? -1 : host_ ? 0
+                                                                                      : 1,
+                                                OnlineTrainingStart(recordSets_[0]), &recordSets_);
         InputIsolatePads(true);
         game.exclusiveTicks = true;
         FlowSetRoundDirectorPerTick(true, options_.roundEndRollback);

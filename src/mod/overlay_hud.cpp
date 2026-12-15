@@ -142,7 +142,7 @@ void DrawPlayerBars(const NetView& v) {
         std::string name = s.name.empty() ? std::string(TR(Str::common_player)) : s.name;
         const std::string you = v.you == i ? TR(Str::hud_bar_you) : "";
         parts.push_back({name + you, big, color(Rgb(242, 240, 230))});
-        parts.push_back({TRF(Str::hud_bar_score, static_cast<int>(s.wins), v.played), big, color(detail)});
+        if (!v.training) parts.push_back({TRF(Str::hud_bar_score, static_cast<int>(s.wins), v.played), big, color(detail)});
         if (s.link != lobby::Link::Unknown) parts.push_back({"", text, color(detail), Kind::Link});
         const bool relayed = v.linkPath == NetView::Path::Relayed;
         if (v.spectator) {

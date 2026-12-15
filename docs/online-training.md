@@ -47,6 +47,14 @@ Controller Setting (each player's own Button Settings), and the Dummy page
 has the recording pages. Closing it sends the options that changed, then
 Resume, Restart, Swap, Character Select or a recording's start.
 
+Spectators watch the battle and never hold the menu: their games begin
+Training as neither player (`TrainingNetBegin` with -1) and show "P1 is in
+the training menu." (or P2) while the owner has it open. Their Start does
+nothing. A spectator plays the owner's recordings like the players, but its
+save keeps its own: the recordings and record options it holds are never
+stored as its own when the session ends. Training counts no games: a table
+playing it shows VS in the room, and the bar over the fight shows no score.
+
 Swap Players swaps the fighters' inputs and hands the menu to the other
 player. Leave the Session ends the session. At a table the keeper then
 stands the player who left; the other keeps the seat and nobody wins.

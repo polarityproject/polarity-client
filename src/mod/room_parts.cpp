@@ -146,7 +146,8 @@ void Table(ImDrawList* d, const HubFonts& f, const RoomsView& v, float y, int in
         Seat(d, f, i ? 522.0f : 64.0f, y + 48, s.seat[i] ? Member(v, s.seat[i]) : nullptr, s.ready[i] && s.phase == TablePhase::Call,
              sitHere == i, i, dim);
     }
-    const bool live = s.phase == TablePhase::Playing || s.phase == TablePhase::Connecting;
+    // Training has no score: its table keeps VS while it plays.
+    const bool live = (s.phase == TablePhase::Playing || s.phase == TablePhase::Connecting) && !(tv && rules.training);
     if (live) StageText(d, f.display, 40, 458, y + 78, Dim(Rgba(255, 255, 255), dim), std::to_string(s.wins[0]) + " - " + std::to_string(s.wins[1]), 0.5f);
     else Text(d, f.display, g_v.L(30), g_v.P(458, y + 88), Dim(Rgba(138, 129, 112), dim), TR(Str::common_vs), 0.5f);
     const char* doing = s.phase == TablePhase::Call         ? TR(mine ? Str::room_table_your_turn : Str::room_table_getting_ready)

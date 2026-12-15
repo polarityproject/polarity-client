@@ -300,7 +300,8 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::
     TrainingAiSetTickNeedsConfirmed(true);
     g_needSeen = true;
     g_active = true;
-    Log("training net: on, this game is P%d%s", localPlayer + 1, set ? "" : " (no live options yet)");
+    if (localPlayer < 0) Log("training net: on, this game watches%s", set ? "" : " (no live options yet)");
+    else Log("training net: on, this game is P%d%s", localPlayer + 1, set ? "" : " (no live options yet)");
 }
 
 void TrainingNetEnd() {
@@ -442,6 +443,10 @@ bool TrainingNetTakeCharacterSelect() { return g_characterSelect.exchange(false)
 bool TrainingNetOwnsMenu() { return g_active && g_local == Owner(); }
 
 bool TrainingNetHeldByOther() { return g_active && g_shared.held && g_local != Owner(); }
+
+int TrainingNetMenuOwner() { return Owner(); }
+
+bool TrainingNetWatching() { return g_active && g_local < 0; }
 
 void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action, const TrainingNetEdits& edits) {
     for (int i = 0; i < kTrainingOptionCount; i++) {

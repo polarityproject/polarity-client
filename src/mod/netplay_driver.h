@@ -212,6 +212,7 @@ struct NetView {
     lobby::Seat seats[kNumPlayers];
     int you = -1;
     bool setPlay = false;     // a table's set (AfterMatch::Set): a vote after each game, a timer on it
+    bool training = false;    // the session plays online Training: no games are counted
     int voteSecondsLeft = -1; // a table set's vote: seconds until no choice counts as rematch (-1 none)
     // The set is won and nobody else waits for the table (the keeper's again
     // mark): the vote as between games, Rematch the next set (rooms_client).

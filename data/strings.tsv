@@ -1146,6 +1146,7 @@ training.cmd.side_2p	2P %s
 training.cmd.loading	Loading the command list...
 training.cmd.none	This character has no command list.
 training.net.held	The other player is in the training menu.
+training.net.held_watching	P%d is in the training menu.
 training.prompt.page	Page
 training.leave.kicker	LEAVE TRAINING
 training.leave.title_menu	Go to the main menu?
