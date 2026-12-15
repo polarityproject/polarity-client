@@ -22,15 +22,15 @@ The menu is still in testing: it is off unless `polarity.ini` has
 go in, and Start opens the game's menu). With it on, Polarity settings →
 TRAINING → Training menu chooses between the two menus, kept as
 `[training] menu=1`. With the menu on, the frame meter and hitbox toggles are
-on its Gauges page. With it off, they are in Polarity settings.
+on its Basic page. With it off, they are in Polarity settings.
 
 ## Pages
 
 | Page | Rows |
 | --- | --- |
-| Basic | Restart Battle, Version Select, Character / Stage Select, Start Position, Side, Attack Data, Frame Adv in Color, Key Display, Command List, Controller Setting, Shortcut Settings, Save Status, Replay Saved Status |
+| Basic | Restart Battle, Version Select, Character / Stage Select, Start Position, Side, Attack Data, Frame Adv in Color, Key Display, Frame meter, Hitboxes, Command List, Controller Setting, Shortcut Settings, Save Status, Replay Saved Status |
 | Dummy | Status, then by Status: Dummy has State, Guard, Switch Guard Direction, Recovery, Counter, Stun and the four wake-up and guard recovery recording rows; CPU has CPU Difficulty; Playback Recording has Action Recording Settings, Action Playback Settings, Display Recording Playback Info; Player Controlled has nothing more |
-| Gauges | Health, Critical, V-Gauge, V-Timer for 1P and 2P; Frame meter; Hitboxes |
+| Gauges | Health, Critical, V-Gauge, V-Timer for 1P and 2P |
 
 Every page ends with Restore Defaults (that page's options only) and Go to
 Main Menu, which reads Go to Custom Room in a room. The game's Network Match
@@ -39,7 +39,8 @@ rows are left out.
 Online (docs/online-training.md) the dummy is the other player and the menu
 has no Dummy page. The Basic page has Restart Battle, Swap Players,
 Character Select, Start Position, Side, Attack Data, Frame Adv in Color, Key
-Display, Command List, Controller Setting and Shortcut Settings. The Gauges
+Display, Frame meter, Hitboxes, Command List, Controller Setting and
+Shortcut Settings. The Gauges
 page is as offline. Each page ends with Restore Defaults and Leave the
 Session.
 

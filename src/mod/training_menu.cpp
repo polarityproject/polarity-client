@@ -254,6 +254,12 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
                 rows.push_back(ActionRow(Str::training_row_chara_select, Action::CharaSelect, TR(Str::training_hint_chara_select)));
             }
             for (O v : {O::StartPosition, O::Side, O::AttackData, O::FrameColor, O::KeyDisplay}) rows.push_back(ValueRow(v, o));
+            {
+                Row& m = rows.emplace_back(ActionRow(Str::settings_meter_label, Action::FrameMeter, TR(Str::settings_meter_line)));
+                m.value = TR(FrameMeterInTraining() ? Str::common_shown : Str::common_hidden);
+                Row& h = rows.emplace_back(ActionRow(Str::settings_hitboxes_label, Action::Hitboxes, TR(Str::settings_hitboxes_line)));
+                h.value = TR(HitboxesInTraining() ? Str::common_shown : Str::common_hidden);
+            }
             rows.push_back(SubRow(Str::training_row_command_list, TrainingSub::CommandList, Str::training_hint_command_list));
             rows.push_back(SubRow(Str::training_row_controller, TrainingSub::Controller, Str::training_hint_controller_menu));
             rows.push_back(SubRow(Str::training_row_shortcuts, TrainingSub::Shortcuts, Str::training_hint_shortcuts));
@@ -282,13 +288,6 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
             break;
         default:
             for (O v : {O::Health1P, O::Critical1P, O::VGauge1P, O::VTimer1P, O::Health2P, O::Critical2P, O::VGauge2P, O::VTimer2P}) rows.push_back(ValueRow(v, o));
-            {
-                Row& m = rows.emplace_back(ActionRow(Str::settings_meter_label, Action::FrameMeter, TR(Str::settings_meter_line)));
-                m.value = TR(FrameMeterInTraining() ? Str::common_shown : Str::common_hidden);
-                m.gapBefore = true;
-                Row& h = rows.emplace_back(ActionRow(Str::settings_hitboxes_label, Action::Hitboxes, TR(Str::settings_hitboxes_line)));
-                h.value = TR(HitboxesInTraining() ? Str::common_shown : Str::common_hidden);
-            }
             break;
     }
     rows.push_back(ActionRow(Str::training_row_defaults, Action::Defaults, TR(Str::training_hint_defaults)));
