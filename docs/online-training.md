@@ -338,7 +338,7 @@ What the save holds:
   confirmed ticks only, the games' recordings differed in length; before the
   phase event did, the games desynced on a fighter's control flag as a
   recording ended.
-- This PC hosting and the Steam Deck joining (delay 0), 40 ms simulated
+- This PC hosting and the Steam Deck joining (delay 2), 40 ms simulated
   latency with 10 ms jitter, both mashing, the host's wake-up and guard
   recovery recordings on with Status Dummy and Guard All: 4 minutes, 14 to
   16 actions played, 0 desyncs, with the recording slowdown on and off.
