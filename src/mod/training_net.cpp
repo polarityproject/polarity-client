@@ -4,18 +4,14 @@
 
 #include "core/state.h"
 
-#include "mod/battle_driver.h"
 #include "mod/flow.h"
 #include "mod/log.h"
-#include "mod/training_ai.h"
-#include "mod/training_dummy.h"
 #include "mod/training_menu.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <deque>
-#include <iterator>
 #include <mutex>
 #include <string_view>
 #include <utility>
@@ -46,26 +42,17 @@ struct alignas(8) Shared {
 
     uint32_t restarts = 0;
     uint32_t actions = 0;
-    uint16_t lastKeys[kNumPlayers] = {}; // each battle pad's directions and buttons on the tick before
-    uint8_t needTail = 0;                // ticks that still need confirmed ticks after the last that did
-    uint8_t needs = 0;                   // this tick needs confirmed ticks (NeedsConfirmedTicks)
-    uint8_t applyPending = 0;            // the live options go to the battle on the next confirmed tick
-    uint8_t unused[5] = {};              // the region's bytes are all set, padding included
+    uint8_t needs = 0;        // this tick needs confirmed ticks (NeedsConfirmedTicks)
+    uint8_t applyPending = 0; // the live options go to the battle on the next confirmed tick
+    uint8_t unused[2] = {};   // the region's bytes are all set, padding included
 };
 
 static_assert(sizeof(Shared) % 8 == 0);
 
-// Leaving CPU or Dummy, the game resets the dummy's CPU part and controller on
-// the ticks after the change (seen: the CPU's think timer on the first tick).
-// Those must still run confirmed only.
-constexpr uint8_t kNeedTailTicks = 60;
-
 Shared g_shared;
-// This tick's directions and buttons per battle pad: held, and new since the tick before.
-uint16_t g_keysHeld[kNumPlayers] = {};
-uint16_t g_keysPressed[kNumPlayers] = {};
-constexpr PackedInput kPadKeys = kUp | kDown | kLeft | kRight | kLP | kMP | kHP | kLK | kMK | kHK;
 std::atomic<bool> g_active{false};
+// Whether every player's input for the tick being driven is known.
+std::atomic<bool> g_tickConfirmed{true};
 std::atomic<int> g_local{0};
 bool g_startWas = false;
 std::mutex g_outboxMutex;
@@ -74,12 +61,6 @@ uint8_t g_sendingSeq = 0;
 uint8_t g_loggedSeq = 0; // the log names each action once, replays aside
 // Characters applied on a confirmed tick, for the driver (each game once).
 std::atomic<bool> g_characterSelect{false};
-// The dummy controller's state as the last tick began, and how that tick ran:
-// the controller is outside the snapshot, so its changes are logged.
-int32_t g_controllerSeen = -1;
-bool g_lastTickConfirmed = false, g_lastTickReplayed = false;
-// Each player's control type and pad as the last confirmed tick began.
-std::pair<int32_t, int32_t> g_controlSeen[kNumPlayers];
 // The last tick run on confirmed inputs; a confirmed tick at or before it
 // runs again.
 uint32_t g_lastConfirmedTick = 0;
@@ -129,16 +110,10 @@ bool DummyOption(int slot) {
 }
 
 // Whether this tick's state has something that runs on confirmed ticks only:
-// the dummy as Dummy, CPU or Playback Recording (the CPU's think and the
-// dummy controller), the held menu (its options and actions), or a restart
-// waiting for a confirmed tick. Player Controlled with the menu closed has
-// none: its ticks run as in versus, once the tail after the last tick that
-// had some has run out (TrainingNetTick).
-bool NeedsConfirmedTicks() {
-    if (g_shared.held || g_shared.restartPending || g_shared.applyPending) return true;
-    const int32_t* live = TrainingLiveOptions();
-    return !live || live[static_cast<int>(TrainingOption::Status)] != static_cast<int>(TrainingStatus::Player);
-}
+// the held menu (its options and actions), or options or a restart waiting
+// for a confirmed tick. With the menu closed a tick has none and runs as in
+// versus.
+bool NeedsConfirmedTicks() { return g_shared.held || g_shared.restartPending || g_shared.applyPending; }
 
 void Apply(uint8_t action, uint8_t seq) {
     const auto ahead = static_cast<uint8_t>(seq - g_loggedSeq);
@@ -176,7 +151,7 @@ void Apply(uint8_t action, uint8_t seq) {
             g_shared.applyPending = 1;
             g_shared.held = 1;
             TrainingHoldBattle(true);
-            if (TrainingAiTickConfirmed()) g_characterSelect = true;
+            if (g_tickConfirmed) g_characterSelect = true;
             break;
         default:
             if (!replayed) Log("training net: unknown action %u", action);
@@ -192,12 +167,8 @@ void Apply(uint8_t action, uint8_t seq) {
 
 void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
     g_shared = Shared{};
-    g_shared.needTail = kNeedTailTicks;
-    g_shared.needs = 1;
     g_local = localPlayer;
     g_lastConfirmedTick = 0;
-    g_controllerSeen = -1;
-    for (auto& c : g_controlSeen) c = {};
     g_startWas = false;
     g_characterSelect = false;
     {
@@ -209,9 +180,6 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
     const bool set = TrainingSetLive(start);
     TrainingHoldBattle(false);
     TrainingIgnoreGamePauses(true);
-    TrainingAiThinkConfirmedOnly(true);
-    TrainingAiSetTickNeedsConfirmed(true);
-    g_needSeen = true;
     g_active = true;
     if (localPlayer < 0) Log("training net: on, this game watches%s", set ? "" : " (no live options yet)");
     else Log("training net: on, this game is P%d%s", localPlayer + 1, set ? "" : " (no live options yet)");
@@ -220,7 +188,7 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
 void TrainingNetEnd() {
     if (!g_active.exchange(false)) return;
     TrainingIgnoreGamePauses(false);
-    TrainingAiThinkConfirmedOnly(false);
+    g_tickConfirmed = true;
     std::lock_guard lock(g_outboxMutex);
     g_outbox.clear();
     Log("training net: off");
@@ -233,18 +201,9 @@ std::vector<TrainingNetRegion> TrainingNetRegions() {
     if (!g_active) return out;
     out.push_back({"training.net", reinterpret_cast<uint8_t*>(&g_shared), sizeof(g_shared)});
     if (int32_t* live = TrainingLiveOptions()) out.push_back({"training.options", reinterpret_cast<uint8_t*>(live), sizeof(int32_t) * kTrainingOptionCount});
-    for (const TrainingDummyRegion& r : TrainingDummyRegions()) out.push_back({r.name, r.ptr, r.size});
     // After a KO, Training's phases pick the next one from the round's
     // result, and the phase after that clears it.
     if (uint8_t* result = FlowRoundResult()) out.push_back({"training.result", result, kRoundResultBytes});
-    // Names last the session: the region list holds the pointers.
-    static const char* const kPartNames[] = {"training.ai.0", "training.ai.1", "training.ai.2", "training.ai.3"};
-    static const char* const kValueNames[] = {"training.cpu.0", "training.cpu.1", "training.cpu.2", "training.cpu.3", "training.cpu.4", "training.cpu.5", "training.cpu.6", "training.cpu.7"};
-    size_t parts = 0, values = 0;
-    for (const TrainingAiRegion& r : TrainingAiRegions()) {
-        if (r.checked && values < std::size(kValueNames)) out.push_back({kValueNames[values++], r.ptr, r.size});
-        else if (!r.checked && parts < std::size(kPartNames)) out.push_back({kPartNames[parts++], r.ptr, r.size});
-    }
     return out;
 }
 
@@ -266,14 +225,7 @@ PackedInput TrainingNetLocalInput(PackedInput raw) {
 
 void TrainingNetTick(FrameInputs* in) {
     if (!g_active) return;
-    if (const int32_t state = TrainingDummyState(); state != g_controllerSeen) {
-        Log("training net: dummy controller %d -> %d after tick %u (%s%s)", g_controllerSeen, state, FlowDrivenTicks(),
-            g_lastTickConfirmed ? "confirmed" : "predicted", g_lastTickReplayed ? ", replayed" : "");
-        g_controllerSeen = state;
-    }
-    g_lastTickConfirmed = TrainingAiTickConfirmed();
-    g_lastTickReplayed = BattleInReplayedTick();
-    if (const uint32_t tick = FlowDrivenTicks() + 1; g_lastTickConfirmed) {
+    if (const uint32_t tick = FlowDrivenTicks() + 1; g_tickConfirmed) {
         if (tick <= g_lastConfirmedTick && tick + kNewBattleTicks > g_lastConfirmedTick) Log("training net: confirmed tick %u runs again (last confirmed %u)", tick, g_lastConfirmedTick);
         g_lastConfirmedTick = tick;
     }
@@ -287,34 +239,18 @@ void TrainingNetTick(FrameInputs* in) {
     // Applying the options also writes outside the snapshot (the training
     // settings, the dummy controller's mode), so it runs once, on the
     // confirmed run.
-    if (g_shared.applyPending && TrainingAiTickConfirmed()) {
+    if (g_shared.applyPending && g_tickConfirmed) {
         g_shared.applyPending = 0;
         TrainingApplyLive();
     }
     // The game's restart resets the round outside the snapshot.
-    if (g_shared.restartPending && TrainingAiTickConfirmed()) {
+    if (g_shared.restartPending && g_tickConfirmed) {
         g_shared.restartPending = 0;
         TrainingRestartBattle();
     }
     if (g_shared.held) in->p[0] = in->p[1] = 0;
     if (g_shared.swapped) std::swap(in->p[0], in->p[1]);
-    for (int p = 0; p < kNumPlayers && TrainingAiTickConfirmed(); p++) {
-        if (const auto c = TrainingDummyControl(p); c != g_controlSeen[p]) {
-            Log("training net: P%d control %d pad %d -> %d pad %d before tick %u", p + 1, g_controlSeen[p].first, g_controlSeen[p].second, c.first, c.second,
-                FlowDrivenTicks() + 1);
-            g_controlSeen[p] = c;
-        }
-    }
-    for (int i = 0; i < kNumPlayers; i++) {
-        const auto keys = static_cast<uint16_t>(in->p[i] & kPadKeys);
-        g_keysHeld[i] = keys;
-        g_keysPressed[i] = keys & ~g_shared.lastKeys[i];
-        g_shared.lastKeys[i] = keys;
-    }
-    if (NeedsConfirmedTicks()) g_shared.needTail = kNeedTailTicks;
-    else if (g_shared.needTail) g_shared.needTail--;
-    g_shared.needs = g_shared.needTail ? 1 : 0;
-    TrainingAiSetTickNeedsConfirmed(g_shared.needs);
+    g_shared.needs = NeedsConfirmedTicks() ? 1 : 0;
     if (g_shared.needs) g_needSeen = true;
 }
 
@@ -322,10 +258,7 @@ bool TrainingNetNeedsConfirmed() { return g_active && g_shared.needs; }
 
 bool TrainingNetTakeNeedSeen() { return g_needSeen.exchange(false); }
 
-uint32_t TrainingNetPadKeys(int pad, bool pressed) {
-    if (pad < 0 || pad >= kNumPlayers) return 0;
-    return pressed ? g_keysPressed[pad] : g_keysHeld[pad];
-}
+void TrainingNetSetTickConfirmed(bool confirmed) { g_tickConfirmed = confirmed; }
 
 bool TrainingNetTakeCharacterSelect() { return g_characterSelect.exchange(false); }
 

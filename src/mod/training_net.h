@@ -30,9 +30,6 @@ struct TrainingNetRegion {
 void TrainingNetBegin(int localPlayer, const TrainingOptions& start);
 void TrainingNetEnd();
 bool TrainingNetActive();
-// The battle pad's directions and buttons this tick (pressed: only those new
-// since the tick before), from the tick's inputs: the same on both games.
-uint32_t TrainingNetPadKeys(int pad, bool pressed);
 // What the rollback state adds while the session is in Training.
 std::vector<TrainingNetRegion> TrainingNetRegions();
 // The local input netplay sends this tick: the owner's Start opens the menu,
@@ -41,10 +38,12 @@ PackedInput TrainingNetLocalInput(PackedInput raw);
 // Before every tick, replayed ones too: applies the owner's action, clears the
 // byte from both inputs and gives each fighter its player's input.
 void TrainingNetTick(FrameInputs* inputs);
+// Before each driven tick: whether every player's input for it is known.
+// Options and restarts apply on confirmed ticks only.
+void TrainingNetSetTickConfirmed(bool confirmed);
 // Whether the last tick run has something that runs on confirmed ticks only
-// (the dummy as Dummy, CPU or Playback Recording, the held menu, a restart
-// waiting). False with the dummy Player Controlled and the menu closed: those
-// ticks run as in versus.
+// (the held menu, options or a restart waiting). False with the menu closed:
+// those ticks run as in versus.
 bool TrainingNetNeedsConfirmed();
 // Whether any tick run since the last call needed confirmed ticks; clears it.
 bool TrainingNetTakeNeedSeen();

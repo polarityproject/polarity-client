@@ -1,7 +1,6 @@
 // SfvGame: a driven tick, the inputs, warm-up and loading a snapshot.
 
 #include "mod/sfv_game_internal.h"
-#include "mod/training_dummy.h"
 
 namespace sfv::mod {
 
@@ -183,7 +182,7 @@ PackedInput SfvGame::ReadLocalInput(int player) {
     return sampled_[bothPadsLocal ? std::clamp(player, 0, 3) : localPadSlot];
 }
 
-void SfvGame::SetTickConfirmed(bool confirmed) { TrainingAiSetTickConfirmed(confirmed); }
+void SfvGame::SetTickConfirmed(bool confirmed) { TrainingNetSetTickConfirmed(confirmed); }
 
 void SfvGame::Advance(const FrameInputs& given, bool rollingBack) {
     if (!CanRunTicks()) return;
@@ -278,7 +277,6 @@ void SfvGame::RunBattleTick(bool replayed) {
         float& clock = *reinterpret_cast<float*>(frame + bf::kFrameClock);
         clock = add + clock;
     }
-    if (TrainingNetActive()) TrainingDummyRunCheck();
     u32(bf::kUpdates)++;
     *reinterpret_cast<uint64_t*>(frame + bf::kExtraTicks) = 0;
 }

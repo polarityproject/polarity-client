@@ -13,7 +13,6 @@
 #include "mod/battle_setup.h"
 #include "mod/camera_rollback.h"
 #include "mod/hud_step.h"
-#include "mod/training_ai.h"
 #include "mod/training_extras.h"
 #include "mod/training_records.h"
 #include "mod/training_game.h"
@@ -170,10 +169,6 @@ void TrainingCommand(const std::string&, std::stringstream& ss) {
         int page = 0;
         ss >> page;
         TrainingMenuPage(page);
-    } else if (what == "ai") {
-        int qwords = 0;
-        ss >> qwords;
-        FlowRunOnGameThread([qwords] { TrainingAiLog(qwords); });
     } else if (what == "records") {
         std::string sub;
         int a = -1, b = 0;

@@ -39,9 +39,6 @@
 #include "mod/rooms_client.h"
 #include "mod/rooms_screen.h"
 #include "mod/weyve_service.h"
-#include "mod/training_ai.h"
-#include "mod/training_dummy.h"
-#include "mod/training_records.h"
 #include "mod/training_extras.h"
 #include "mod/training_game.h"
 #include "mod/training_menu.h"
@@ -212,10 +209,6 @@ DWORD WINAPI ModMain(LPVOID self) {
     if ((ConfigOnlineTraining() || ConfigTrainingMenu()) && TrainingGameInstall(image, &game)) {
         TrainingMenuInstall();
         TrainingExtrasInstall(image);
-    }
-    if (ConfigOnlineTraining()) {
-        TrainingAiInstall(image);
-        TrainingDummyInstall(image);
     }
     CameraSetRollback(config.netplay.cameraRollback);
     if (config.netplay.skipLoadCallbacks) GameSetSkippedLoadCallbacks(GameDefaultSkippedLoadCallbacks());
