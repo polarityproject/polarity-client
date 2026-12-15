@@ -879,7 +879,6 @@ net.end.differ_start_theirs	Differing battle data detected. The other player's m
 net.end.differ_start_both	Differing battle data detected. Both of you have mod paks that change fights.
 net.differ.unreadable_pak	a mod pak Polarity can't read
 net.differ.and	%s and %s
-net.training_off	Training tables are off in this version
 net.end.could_not_start	could not start
 net.end.no_server	cannot reach the server %s (a firewall, antivirus or this network may block its port: allow StreetFighterV.exe, or try another network)
 net.end.no_room_answer	no answer from the room
@@ -1158,4 +1157,4 @@ settings.training_menu.label	Training menu
 settings.training_menu.polarity	Polarity
 settings.training_menu.game	Game
 settings.training_menu.line	Start in Training opens the Polarity menu. Turn it off for the game's own menu.
-settings.training_menu.moved	The frame meter and hitboxes are on the Polarity menu's Gauges page.
+settings.training_menu.moved	The frame meter and hitboxes are on the Polarity menu's Basic page.

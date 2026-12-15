@@ -147,11 +147,6 @@ NetplayDriver::NetplayDriver(SfvGame& game, std::wstring reportDir, std::string 
 NetplayDriver::~NetplayDriver() { Stop(); }
 
 bool NetplayDriver::Open(const NetplayOptions& o, const MatchTicket& ticket, std::string* error) {
-    if (ticket.rules.training && !ConfigOnlineTraining()) {
-        if (error) *error = TR(Str::net_training_off);
-        Log("netplay: a Training table, and online Training is off ([debug] online_training)");
-        return false;
-    }
     options_ = o;
     options_.predictionWindow = kPredictionWindow;
     ticket_ = ticket;
@@ -802,13 +797,7 @@ void NetSkewNextStartForTest() { g_skewStart = true; }
 
 void NetGapNextStartForTest() { g_gapStart = 1; }
 
-void NetSetOnlineTrainingForTest(bool on) {
-    if (on && !ConfigOnlineTraining()) {
-        Log("nettraining: online Training is off ([debug] online_training)");
-        return;
-    }
-    g_onlineTraining = on;
-}
+void NetSetOnlineTrainingForTest(bool on) { g_onlineTraining = on; }
 
 bool NetOnlineTrainingForTest() { return g_onlineTraining; }
 

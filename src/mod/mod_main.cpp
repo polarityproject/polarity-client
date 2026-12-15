@@ -205,8 +205,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     HudStepInstall(image);
     HudMarksInstall(image);
     KabActorsInstall(image);
-    // Still in testing ([debug]): with both off none of their hooks go in.
-    if ((ConfigOnlineTraining() || ConfigTrainingMenu()) && TrainingGameInstall(image, &game)) {
+    if (TrainingGameInstall(image, &game)) {
         TrainingMenuInstall();
         TrainingExtrasInstall(image);
     }

@@ -238,15 +238,11 @@ std::map<std::string, PlayerSetup> ConfigReadLoadouts(const std::wstring& path) 
 
 namespace {
 std::wstring g_mainIni;
-bool g_onlineTraining = false, g_trainingMenu = false, g_inputHints = false;
+bool g_inputHints = false;
 std::string g_hiddenCostumes;
 } // namespace
 
 std::wstring ConfigMainIniPath() { return g_mainIni; }
-
-bool ConfigOnlineTraining() { return g_onlineTraining; }
-
-bool ConfigTrainingMenu() { return g_trainingMenu; }
 
 bool ConfigInputHints() { return g_inputHints; }
 
@@ -276,8 +272,6 @@ Config ConfigLoad(const std::wstring& path, const std::wstring& dllDir, const st
     c.forceEnable = ReadInt(path, L"probe", L"force_enable", 0) != 0;
     c.includeSyncCounters = ReadInt(path, L"probe", L"include_sync_counters", 1) != 0;
     c.verbose = ReadInt(path, L"probe", L"verbose", 0) != 0;
-    g_onlineTraining = ReadInt(path, L"debug", L"online_training", 0) != 0;
-    g_trainingMenu = ReadInt(path, L"debug", L"training_menu", 0) != 0;
     g_hiddenCostumes = Ascii(ReadString(path, L"debug", L"hide_costumes", L""));
     g_inputHints = ReadInt(path, L"netplay", L"input_hints", 1) != 0;
 

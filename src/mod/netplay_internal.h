@@ -331,7 +331,7 @@ private:
     int ViewerSide() const;
 
     // The session plays online Training: a Training table, or `nettraining on`.
-    bool TrainingSession() const { return ConfigOnlineTraining() && (g_onlineTraining || ticket_.rules.training); }
+    bool TrainingSession() const { return g_onlineTraining || ticket_.rules.training; }
 
     void BeginJump();
 

@@ -706,7 +706,6 @@ void TrainingMenuInstall() {
 }
 
 bool TrainingMenuEnabled() {
-    if (!ConfigTrainingMenu()) return false;
     int v = g_enabled;
     if (v < 0) g_enabled = v = ConfigReadMainIni(L"training", L"menu", 1) ? 1 : 0;
     return v != 0;

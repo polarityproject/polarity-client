@@ -172,7 +172,7 @@ std::vector<SettingsRow> SettingsRows() {
         r.title = TR(Str::settings_autosave_label);
         r.lines = {TR(Str::settings_autosave_line), TR(Str::settings_autosave_off)};
     }
-    if (ConfigTrainingMenu()) {
+    {
         SettingsRow& r = row("trainingmenu", TR(Str::settings_section_training), TR(Str::settings_training_menu_label));
         r.arrows = true;
         r.value = TR(TrainingMenuEnabled() ? Str::settings_training_menu_polarity : Str::settings_training_menu_game);

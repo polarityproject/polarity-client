@@ -299,9 +299,8 @@ namespace {
 const Str kRuleRows[] = {Str::rules_row_mode, Str::rules_row_first_to, Str::rules_row_rounds, Str::rules_row_timer, Str::rules_row_rotation, Str::rules_row_stays};
 constexpr int kRuleRowCount = 6;
 
-// Row 0 is the table's mode, shown with online Training on ([debug]); the set
-// rows follow (none for a Training table).
-int FirstRuleRow() { return ConfigOnlineTraining() ? 0 : 1; }
+// Row 0 is the table's mode; the set rows follow (none for a Training table).
+constexpr int kFirstRuleRow = 0;
 
 std::string RuleValue(const Rules& r, int row) {
     if (row == 0) return TR(r.training ? Str::rules_value_training : Str::rules_value_versus);
@@ -371,7 +370,7 @@ void RoomStepTableRules(TableRulesEditor& e) {
     e.table = std::clamp(e.table, 0, tables - 1);
     if (Pressed({ImGuiKey_GamepadL1}, false)) e.table = (e.table + tables - 1) % tables;
     if (Pressed({ImGuiKey_GamepadR1}, false)) e.table = (e.table + 1) % tables;
-    const int first = FirstRuleRow();
+    const int first = kFirstRuleRow;
     e.row = std::clamp(e.row, first, kRuleRowCount - 1);
     if (Up()) e.row = std::max(first, e.row - 1);
     if (Down()) e.row = std::min(kRuleRowCount - 1, e.row + 1);
@@ -384,7 +383,7 @@ void RoomDrawTableRules(const HubFonts& f, const TableRulesEditor& e, const char
     if (e.rules.empty()) return;
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     ImFont* bold = f.bold ? f.bold : f.strong;
-    const int first = FirstRuleRow();
+    const int first = kFirstRuleRow;
     const float x0 = 350, w = 900, h = 528 - first * 58.0f, y0 = 158, x1 = x0 + w;
     const int at = std::clamp(e.table, 0, static_cast<int>(e.rules.size()) - 1);
     const Rules& r = e.rules[at];

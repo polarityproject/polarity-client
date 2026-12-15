@@ -8,11 +8,8 @@ TRAINING. Older clients cannot read version 2 rules, so they refuse the table
 instead of playing Versus. For tests, `nettraining on` on both games makes a
 Direct Match session jump into Training too.
 
-It is still in testing: off unless `polarity.ini` has
-`[debug] online_training=1` (read at start). Off, the table rules have no
-Mode row, a Training table refuses the join ("Training tables are off in this
-version"), and `nettraining on` does nothing. Online Training also turns on
-the Polarity training menu's hooks, which it uses online.
+Online the Polarity training menu is always the menu, whatever Polarity
+settings › TRAINING › Training menu says for offline Training.
 
 ## The start
 

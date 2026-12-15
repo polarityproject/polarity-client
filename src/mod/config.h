@@ -80,10 +80,6 @@ const char* ConfigModeName(Mode mode);
 std::wstring ConfigMainIniPath();
 void ConfigSaveMainIni(const wchar_t* section, const wchar_t* key, int value);
 int ConfigReadMainIni(const wchar_t* section, const wchar_t* key, int fallback);
-// [debug]: features still in testing, off for players, read once by ConfigLoad.
-// Online Training (Training tables, `nettraining`) and the Polarity training menu.
-bool ConfigOnlineTraining();
-bool ConfigTrainingMenu();
 // Costume folders that look missing from the paks (pak_hide.h); empty: none.
 std::string ConfigHiddenCostumes();
 // [netplay] input_hints: input hints in netplay fights, on unless 0

@@ -17,11 +17,9 @@ Command List), `src/mod/training_preview.{h,cpp}` (the Button Preview), `src/mod
 `src/mod/training_extras.{h,cpp}` (shortcuts and Button Settings) and
 `src/mod/training_game.{h,cpp}` (the game side).
 
-The menu is still in testing: it is off unless `polarity.ini` has
-`[debug] training_menu=1` (read at start; without it none of the menu's hooks
-go in, and Start opens the game's menu). With it on, Polarity settings →
-TRAINING → Training menu chooses between the two menus, kept as
-`[training] menu=1`. With the menu on, the frame meter and hitbox toggles are
+Polarity settings → TRAINING → Training menu chooses between this menu
+and the game's own for offline Training, kept as `[training] menu` (1, the
+default, is this menu). With the menu on, the frame meter and hitbox toggles are
 on its Basic page. With it off, they are in Polarity settings.
 
 ## Pages
