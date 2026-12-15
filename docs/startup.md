@@ -33,6 +33,10 @@ Without Polarity the proxy only forwards XInput. Nothing else in the game change
 
 A proxy that loads Polarity sets `POLARITY_LOADER` to its version, 2 since it knows the cases above. An update that could not replace a running `xinput1_3.dll` leaves an older proxy, which ignores `POLARITY_LOAD`.
 
+### Starting the game again
+
+An installed update starts the game again (`src/mod/game_restart.cpp`). The new process runs the same command line, with Steam's arguments, in this process's environment, which has Steam's app id, so the game doesn't relaunch through Steam. It gets this process's id to wait for under two names: `SFVR_WAIT_PID` is for a loader from before Polarity that an update could not replace. Its loader waits for this game to end, at most a minute, before the game's single-instance check. Then this game's window is asked to close, which counts as a clean exit.
+
 ### Hot reload
 
 The loader proxy asks before a hot reload. It is refused while a netplay session is on, since the reload would end it for both players. It is also refused while a frame driver still runs the battle's frames, from a leave until the game is back at the menus: the game thread can be inside the old driver's frame longer than the shutdown waits, and it went on in the freed driver after the reload (a crash, 2026-10-28).

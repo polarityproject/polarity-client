@@ -1,4 +1,4 @@
-// Updates from the site: the check, the download and the swap, and the restart (docs/updater.md).
+// Updates from the site: the check, the download and the swap (docs/updater.md).
 
 #include "mod/updater.h"
 
@@ -428,37 +428,6 @@ void UpdatePretendVersion(const std::string& version) {
     g_view.current = version;
     if (g_view.state != UpdateView::State::Off) g_view.state = UpdateView::State::Idle;
     g_view.checkedAtMs = -1;
-}
-
-bool UpdateRestartGame(void* window, std::string* error) {
-    wchar_t exe[MAX_PATH] = {};
-    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH)) {
-        if (error) *error = "cannot find the game's program";
-        return false;
-    }
-    std::wstring dir = exe;
-    dir = dir.substr(0, dir.find_last_of(L"\\/"));
-    std::wstring command = GetCommandLineW();
-    const std::wstring pid = std::to_wstring(GetCurrentProcessId());
-    SetEnvironmentVariableW(L"POLARITY_WAIT_PID", pid.c_str());
-    SetEnvironmentVariableW(L"SFVR_WAIT_PID", pid.c_str());
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    PROCESS_INFORMATION pi{};
-    const BOOL started = CreateProcessW(exe, command.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi);
-    const DWORD failure = started ? 0 : GetLastError();
-    SetEnvironmentVariableW(L"POLARITY_WAIT_PID", nullptr);
-    SetEnvironmentVariableW(L"SFVR_WAIT_PID", nullptr);
-    if (!started) {
-        Log("update: cannot start the game again (error %lu)", failure);
-        if (error) *error = "the game could not start again (error " + std::to_string(failure) + ")";
-        return false;
-    }
-    Log("update: started the game again (process %lu); closing this one", pi.dwProcessId);
-    CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
-    PostMessageW(static_cast<HWND>(window), WM_CLOSE, 0, 0);
-    return true;
 }
 
 void UpdateSetUrl(const std::string& url) {

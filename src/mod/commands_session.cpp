@@ -3,6 +3,7 @@
 #include "core/random_stage.h"
 #include "core/version.h"
 #include "mod/benchmark.h"
+#include "mod/game_restart.h"
 #include "mod/local_input.h"
 #include "mod/battle_log_screen.h"
 #include "mod/rooms_screen.h"
@@ -336,7 +337,7 @@ void UpdateCommand(const std::string&, std::stringstream& ss) {
     else if (what == "pretend" && !url.empty()) UpdatePretendVersion(url);
     else if (what == "restart") {
         std::string error;
-        if (!UpdateRestartGame(InputGameWindow(), &error)) Log("update: restart: %s", error.c_str());
+        if (!GameRestart(InputGameWindow(), RestartWith::Polarity, &error)) Log("update: restart: %s", error.c_str());
     }
     const UpdateView v = UpdateViewNow();
     Log("update: state %d, this build %s, site's %s, %llu of %llu bytes%s%s", static_cast<int>(v.state), v.current.c_str(),

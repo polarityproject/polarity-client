@@ -263,7 +263,7 @@ void ApplySetting(const SettingsInput& in) {
     if (in.row == "install" && in.confirm) {
         if (UpdateViewNow().state == UpdateView::State::Ready) {
             std::string error;
-            if (!UpdateRestartGame(g_window, &error)) g_packResult = TRF(Str::settings_restart_failed, error.c_str());
+            if (!GameRestart(g_window, RestartWith::Polarity, &error)) g_packResult = TRF(Str::settings_restart_failed, error.c_str());
         } else UpdateInstall();
     } else if (in.row == "check" && in.confirm) UpdateCheck();
     else if (in.row == "bench" && in.confirm) OpenBenchmarkModal(false);
@@ -934,7 +934,7 @@ void DrawHubScreens(bool takeInput) {
             break;
         case HubAction::UpdateRestart: {
             std::string error;
-            if (!UpdateRestartGame(g_window, &error)) g_restartError = error;
+            if (!GameRestart(g_window, RestartWith::Polarity, &error)) g_restartError = error;
             break;
         }
         case HubAction::UpdateRetry:

@@ -64,11 +64,5 @@ bool UpdatePending(const UpdateView& v);
 // For tests: this build reports `version` (the updater compares with it,
 // rooms show it).
 void UpdatePretendVersion(const std::string& version);
-// Once an update is installed: starts the game again (the new build). A new
-// game process is started with POLARITY_WAIT_PID (and SFVR_WAIT_PID) set (the loader waits for this
-// one to end first: the game allows one copy of itself), then `window` is
-// asked to close. False (and why) if the new process could not start; this
-// game then keeps running.
-bool UpdateRestartGame(void* window, std::string* error);
 
 } // namespace sfv::mod

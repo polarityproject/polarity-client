@@ -91,11 +91,8 @@ at once. Files that are there stay, so a build being worked on keeps its
 own. A start also removes what an earlier update left: the replaced files
 and the staging folder of a download that didn't finish.
 
-The restart runs the same command line, with Steam's arguments, in this
-process's environment, which has Steam's app id, so the game doesn't
-relaunch through Steam. The new process gets the pid to wait for under two
-names: `SFVR_WAIT_PID` is for a loader from before Polarity that an update
-could not replace.
+The restart is the one described in `docs/startup.md` ("Starting the game
+again").
 
 Players on different versions can't play each other. Custom rooms list only
 rooms of the player's own version, and a room joined by code from another

@@ -18,6 +18,7 @@
 #include "mod/local_input.h"
 #include "mod/entitlements.h"
 #include "mod/files.h"
+#include "mod/game_restart.h"
 #include "mod/font_resources.h"
 #include "mod/flow.h"
 #include "mod/hitch.h"

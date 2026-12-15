@@ -236,6 +236,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/battle_setup.cpp
     src/mod/boot.cpp
     src/mod/files.cpp
+    src/mod/game_restart.cpp
     src/mod/migrate.cpp
     src/mod/updater.cpp
     src/mod/pak_textures.cpp
