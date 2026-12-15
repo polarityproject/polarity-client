@@ -195,6 +195,10 @@ public:
 
     // A player's pause stops the battle (Start in Training): the game's pause menu is up.
     bool PausedByPlayer() const;
+    // Sets the battle frame's update count (+0x198) to 0. It counts the
+    // neutral warm-up ticks, which differ between games, and a slow motion
+    // (Training's recording slowdown) ticks only on the updates it divides.
+    void ZeroUpdateCount();
 
     bool includeSyncCounters = true;
 

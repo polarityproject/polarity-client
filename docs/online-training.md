@@ -201,6 +201,14 @@ kind and slot, then its start function). While it runs:
   ticks only, like the controller's tasks. Run on every tick, it set the wait
   after predicted ticks, and the confirmed replay of the same ticks then took
   it back.
+- The recording slowdown (record options 18 and 20) slows the battle: the
+  battle frame's update (`BattleFrame::Update`) then runs a tick only on the
+  updates whose count (+0x198) divides by the slowdown's step (+0x1A0) plus
+  one. The count includes the neutral warm-up ticks before the freeze, and
+  those differ between games (5 on this PC and 6 on the Deck in one start).
+  The checksum leaves the count out, so the games stayed in step until a
+  slowed recording began, and then one game ran a tick the other skipped.
+  Online Training sets the count to 0 at the freeze.
 
 At a recording's start the dummy's mode hands it to the second pad (rva
 0x3CAB90). The game then checks that pad (rva 0x4D1A30) and, on a machine
@@ -326,9 +334,12 @@ What the save holds:
   recording ended.
 - This PC hosting and the Steam Deck joining (delay 0), 40 ms simulated
   latency with 10 ms jitter, both mashing, the host's wake-up and guard
-  recovery recordings on with Status Dummy and Guard All, the recording
-  slowdown off: 4 minutes, 16 actions played, 0 desyncs. Before the
-  playback region, the first action or two desynced on `training.ctrl.1`.
+  recovery recordings on with Status Dummy and Guard All: 4 minutes, 14 to
+  16 actions played, 0 desyncs, with the recording slowdown on and off.
+  Before the playback region, the first action or two desynced on
+  `training.ctrl.1`; before the update count was set at the freeze, the
+  slowed wake-up recording desynced a tick after it began, whenever the
+  games' warm-up tick counts differed.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),

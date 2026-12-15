@@ -353,6 +353,11 @@ bool SfvGame::PausedByPlayer() const {
     return stopped != 0 && *reinterpret_cast<const uint32_t*>(battleFrame_ + bf::kStopReleased) == 0;
 }
 
+void SfvGame::ZeroUpdateCount() {
+    namespace bf = game::battleframe;
+    if (battleFrame_ && IsReadable(battleFrame_ + bf::kUpdates, sizeof(uint32_t))) *reinterpret_cast<uint32_t*>(battleFrame_ + bf::kUpdates) = 0;
+}
+
 uint32_t& SfvGame::DisplayMask() const { return *image_.At<uint32_t*>(game::display::kMask); }
 
 void SfvGame::ReapplyDisplay() {

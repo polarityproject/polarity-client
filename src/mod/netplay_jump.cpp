@@ -146,6 +146,9 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
             return true;
         }
         objectsReady_ = true;
+        // The recording slowdown reads the update count, which still holds
+        // this game's own number of warm-up ticks.
+        if (TrainingSession()) game.ZeroUpdateCount();
         if (TrainingSession()) TrainingNetBegin(role_ == Role::Spectator ? -1 : host_ ? 0
                                                                                       : 1,
                                                 OnlineTrainingStart(recordSets_[0]), &recordSets_);
