@@ -371,6 +371,18 @@ What the save holds:
 - The same pair, every option in turn (all 22, a random value each), the
   menu closed after each, under mashing: 8 minutes, 76 changes, 2 KOs, 0
   desyncs.
+- The same pair at 90 ms simulated latency with 25 ms jitter (delay 1), a
+  random menu action every 6 s under mashing: 10 minutes, 85 actions, 6
+  KOs, 0 desyncs.
+- The same pair (delay 2, 40 ms with 10 ms jitter) with Character Select
+  among the actions and a random pick on each side: 10 minutes, 60 actions,
+  7 Character Selects, 0 desyncs, and every start with the start options.
+- KOs with other dummies, the same pair: the CPU at level 8, 5 minutes, 19
+  KOs; Status Dummy with the wake-up and guard recovery recordings on, 5
+  minutes, 11 KOs and 9 recorded actions played. 0 desyncs in both.
+- Two games on the Steam Deck playing and this PC watching, both healths on
+  Normal 25%, both players mashing for 150 s: 6 KOs, on the same ticks on
+  the spectator as on both players, 0 desyncs.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),
