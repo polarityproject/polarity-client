@@ -60,6 +60,7 @@ struct alignas(8) Shared {
     uint16_t lastKeys[kNumPlayers] = {}; // each battle pad's directions and buttons on the tick before
     uint8_t needTail = 0;                // ticks that still need confirmed ticks after the last that did
     uint8_t needs = 0;                   // this tick needs confirmed ticks (NeedsConfirmedTicks)
+    uint8_t applyPending = 0;            // the live options go to the battle on the next confirmed tick
 };
 
 // Leaving CPU or Dummy, the game resets the dummy's CPU part and controller on
@@ -149,7 +150,7 @@ bool DummyTakesPad() {
 // with the menu closed has none: its ticks run as in versus, once the tail
 // after the last tick that had some has run out (TrainingNetTick).
 bool NeedsConfirmedTicks() {
-    if (g_shared.held || g_shared.restartPending || g_shared.recordStart || g_shared.recording || g_shared.recordStop) return true;
+    if (g_shared.held || g_shared.restartPending || g_shared.applyPending || g_shared.recordStart || g_shared.recording || g_shared.recordStop) return true;
     if (g_haveRecords && g_recordsOwner != Owner()) return true;
     const int32_t* live = TrainingLiveOptions();
     return !live || live[static_cast<int>(TrainingOption::Status)] != static_cast<int>(TrainingStatus::Player);
@@ -183,7 +184,7 @@ void Apply(uint8_t action, uint8_t seq, int32_t value) {
         case kResume:
         case kRestart:
         case kSwap:
-            TrainingApplyLive();
+            g_shared.applyPending = 1;
             if (action == kRestart) {
                 g_shared.restartPending = 1;
                 g_shared.restarts++;
@@ -196,13 +197,13 @@ void Apply(uint8_t action, uint8_t seq, int32_t value) {
             TrainingHoldBattle(false);
             break;
         case kRecord:
-            TrainingApplyLive();
+            g_shared.applyPending = 1;
             g_shared.recordStart = static_cast<uint16_t>(value);
             g_shared.held = 0;
             TrainingHoldBattle(false);
             break;
         case kCharacters:
-            TrainingApplyLive();
+            g_shared.applyPending = 1;
             g_shared.held = 1;
             TrainingHoldBattle(true);
             if (TrainingAiTickConfirmed()) g_characterSelect = true;
@@ -385,6 +386,13 @@ void TrainingNetTick(FrameInputs* in) {
     if (action && seq && seq != g_shared.lastSeq) {
         g_shared.lastSeq = seq;
         Apply(action, seq, value);
+    }
+    // Applying the options also writes outside the snapshot (the training
+    // settings, the dummy controller's mode), so it runs once, on the
+    // confirmed run.
+    if (g_shared.applyPending && TrainingAiTickConfirmed()) {
+        g_shared.applyPending = 0;
+        TrainingApplyLive();
     }
     // The game's restart reloads the recorder and resets the round outside the snapshot.
     if (g_shared.restartPending && TrainingAiTickConfirmed()) {

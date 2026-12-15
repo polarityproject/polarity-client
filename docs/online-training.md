@@ -87,6 +87,12 @@ The shared state (the hold, the swap, the last number, restarts) and the
 live options are rollback regions, `training.net` and `training.options`. A
 rollback across an action applies it again from the stored input.
 
+Resume, restart, swap, record and Character Select hand the live options
+to the game's training settings (rva 0x4A8B50). That call writes outside the
+snapshot. Run on a predicted tick and again on the replay, it desynced the
+games when Start Position changed. So the action marks it pending, and the
+next confirmed tick runs it once.
+
 ## The CPU dummy
 
 The CPU's thinking (`CharaAIPart`, 0x770 bytes per fighter) keeps a
@@ -340,6 +346,11 @@ What the save holds:
   `training.ctrl.1`; before the update count was set at the freeze, the
   slowed wake-up recording desynced a tick after it began, whenever the
   games' warm-up tick counts differed.
+- The same pair, Start Position changed and the menu closed every 6 s
+  under mashing: 150 s, 23 actions, 0 desyncs, and the fighters stand in
+  the same places on both games for Left Corner, Right Corner and Center.
+  Before the options were applied on a confirmed tick, the first change
+  desynced.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),
