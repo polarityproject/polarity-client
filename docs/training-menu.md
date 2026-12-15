@@ -36,10 +36,12 @@ Every page ends with Restore Defaults (that page's options only) and Go to
 Main Menu, which reads Go to Custom Room in a room. The game's Network Match
 rows are left out.
 
-Online (docs/online-training.md) the Basic page has Restart Battle, Swap
-Players, Character Select, the five options, Command List and Controller
-Setting. The Dummy page has all its rows, the recording pages too. The last
-row is Leave the Session.
+Online (docs/online-training.md) the dummy is the other player and the menu
+has no Dummy page. The Basic page has Restart Battle, Swap Players,
+Character Select, Start Position, Side, Attack Data, Frame Adv in Color, Key
+Display, Command List, Controller Setting and Shortcut Settings. The Gauges
+page is as offline. Each page ends with Restore Defaults and Leave the
+Session.
 
 ## Sub-menus
 
@@ -94,6 +96,23 @@ frame count at +0x20 of the slot's 0x30 bytes. Start Recording closes the
 menu, resumes the battle and starts the game's recording with the kind and
 slot. When the recording ends the menu opens on the same page.
 
+### Recordings in the save
+
+The dummy's recordings live in each player's save, per character: the 5
+Playback Recording slots, the wake-up and guard recovery actions, and their
+intervals.
+
+- `GameSystemSave.TrainingRecordSaveData` holds `TrainingRecordDataList`,
+  one entry per character: `{CharaID, Data[], Guard_delay_frame,
+  Rise_delay_frame}` (0x20 bytes).
+- `Data` is a byte blob: the magic `#BTR`, a 0x14-byte header, 15 slot
+  offsets, then one 32-bit input per frame. An empty set is 320 bytes.
+  Slots 0 to 4 are Playback Recording, then the wake-up and guard recovery
+  actions.
+- `TrainingMenuSettingsSave.RecordOptions` holds 24 ints: the slots' ON/OFF
+  and intervals; [22] and [23] hold the character's guard recovery and
+  wake-up intervals while Training runs (the entry's two delays).
+
 ### Shortcut Settings
 
 The shortcuts are a `TArray<int32>` of 14 at +0x110 of the options save
@@ -111,7 +130,9 @@ The menu stores them as the game's screen does: `0x7A1650(save, 1)` marks
 the options save changed (its +0xE3) so the game writes the file, then
 `0x7A1600(save, &array)` stores them and `0x4D8B90(0x4CF330())` has the pads
 take them at once. Without the mark a change lasted until the game closed.
-Restore Defaults turns them all off, as the game's does.
+Restore Defaults turns them all off, as the game's does. Online the
+sub-menu lists Restart Battle, the one shortcut a session lets through
+(docs/online-training.md), and Restore Defaults, which turns it off.
 
 ### Controller Setting
 
