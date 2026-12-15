@@ -93,6 +93,20 @@ snapshot. Run on a predicted tick and again on the replay, it desynced the
 games when Start Position changed. So the action marks it pending, and the
 next confirmed tick runs it once.
 
+## A KO
+
+With a health option on Normal, a fighter can be knocked out, and Training
+runs its own phases after the KO. One of them asks for the next phase by the
+round's result in the battle context (+0x78788, read at rva 0x40B612): with
+a result it goes to phase id 2 and then 4, without one straight to 4. Phase
+4's start clears the result (rva 0x482104). The round end's copies keep the
+result only around the round over, so a rollback across that clear left it
+at 0, and the replay skipped phase 2, whose start resets one of the round
+director's timers. Online Training adds the result as a rollback region,
+`training.result`. It is reached through the phase machine, which is there
+at the freeze: a region that appears after the freeze changes the region
+layout, and that ends the match.
+
 ## The CPU dummy
 
 The CPU's thinking (`CharaAIPart`, 0x770 bytes per fighter) keeps a
@@ -351,6 +365,12 @@ What the save holds:
   the same places on both games for Left Corner, Right Corner and Center.
   Before the options were applied on a confirmed tick, the first change
   desynced.
+- The same pair, both healths on Normal 25%, the dummy Player Controlled,
+  both mashing: 5 minutes, 9 KOs, 0 desyncs. Before the result region, the
+  second to fourth KO desynced on the director's timer.
+- The same pair, every option in turn (all 22, a random value each), the
+  menu closed after each, under mashing: 8 minutes, 76 changes, 2 KOs, 0
+  desyncs.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),

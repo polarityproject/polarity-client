@@ -314,6 +314,10 @@ uint8_t* FlowRoundFlowState();
 // kDisplayTask), once the battle has run that task, else nullptr.
 uint8_t* FlowDisplayRequests();
 constexpr size_t kDisplayRequestsSize = 0x110;
+// The round's result in the battle context (+0x78788), or nullptr. Training's
+// phases read it after a KO, and the phase they move on to clears it.
+uint8_t* FlowRoundResult();
+constexpr size_t kRoundResultBytes = 0x10;
 // The battle's round director task object (research: replay traps), or nullptr.
 uint8_t* FlowRoundDirector();
 // Start during a netplay match, for the tick about to run (from both

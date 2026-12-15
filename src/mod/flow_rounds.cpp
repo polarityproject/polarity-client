@@ -699,6 +699,15 @@ uint8_t* FlowRoundFlowState() {
 
 uint8_t* FlowRoundDirector() { return LiveRoundDirector(); }
 
+uint8_t* FlowRoundResult() {
+    static_assert(kRoundResultBytes == kRoundResultSize);
+    // The phase machine, which is there at the freeze, unlike the director:
+    // a region that appears later changes the layout and ends the match.
+    uint8_t* m = LivePhaseMachine();
+    uint8_t* context = m ? BattleContext(m) : nullptr;
+    return context && IsReadable(context + kRoundResult, kRoundResultSize) ? context + kRoundResult : nullptr;
+}
+
 uint8_t* FlowDisplayRequests() {
     uint8_t* task = g_displayTask;
     return task && IsReadable(task + kDisplayRequestsAt, kDisplayRequestsSize) ? task + kDisplayRequestsAt : nullptr;

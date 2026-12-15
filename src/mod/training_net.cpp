@@ -330,6 +330,9 @@ std::vector<TrainingNetRegion> TrainingNetRegions() {
         out.push_back({"training.record", reinterpret_cast<uint8_t*>(live), sizeof(int32_t) * kTrainingRecordOptionCount});
     }
     for (const TrainingDummyRegion& r : TrainingDummyRegions()) out.push_back({r.name, r.ptr, r.size});
+    // After a KO, Training's phases pick the next one from the round's
+    // result, and the phase after that clears it.
+    if (uint8_t* result = FlowRoundResult()) out.push_back({"training.result", result, kRoundResultBytes});
     if (g_haveRecords) {
         static const char* const kSlotNames[] = {"training.slot.0", "training.slot.1", "training.slot.2", "training.slot.3",
                                                  "training.slot.4", "training.slot.5", "training.slot.6", "training.slot.7",
