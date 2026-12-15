@@ -836,6 +836,7 @@ hud.toast.wants_select	%s wants character select
 hud.toast.spectator_joined	A spectator joined (%d watching)
 hud.toast.watching	%d watching
 hud.toast.session_over	Session over: %s
+hud.toast.control_p1	You are now in control of P1.
 hud.desync	DESYNC AT FRAME %d
 hud.desync_saving	saving the recording...
 hud.desync_saved	recording saved

@@ -378,6 +378,7 @@ NetView NetplayDriver::View() {
                                                   : 1;
     v.setPlay = ticket_.after == AfterMatch::Set;
     v.training = TrainingSession();
+    v.swapped = v.training && TrainingNetSwapped();
     v.build = Hex64(build_);
     v.againVote = v.setPlay && role_ == Role::Player && state_ == State::PostMatch && SetWinnerLocked() >= 0 &&
                   shared_.forfeitSeat < 0 && AgainOn();

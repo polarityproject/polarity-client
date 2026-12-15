@@ -69,6 +69,11 @@ void ToastChanges(const NetView& now) {
         AddToast(TRF(now.spectators > before.spectators ? Str::hud_toast_spectator_joined : Str::hud_toast_watching, now.spectators),
                  kDim);
     }
+    // Swap Players: the player who now plays the left fighter is told.
+    const int leftSeat = now.swapped ? 1 : 0;
+    if (now.swapped != before.swapped && now.phase == P::Running && before.phase == P::Running && now.you == leftSeat) {
+        AddToast(TR(Str::hud_toast_control_p1), kGold, 5);
+    }
     if (now.phase == P::Ended && before.phase != P::Ended && !now.result.empty() && !now.setPlay) AddToast(TRF(Str::hud_toast_session_over, now.result.c_str()), kRed, 6);
     before = now;
 }
@@ -116,9 +121,12 @@ void DrawPlayerBars(const NetView& v) {
     const float pad = 10 * g_uiScale, gap = 8 * g_uiScale;
     const float top = 0, bottom = bigSize + 6 * g_uiScale + rule;
     const unsigned ping = v.avgPingMs > 0 ? static_cast<unsigned>(v.avgPingMs + 0.5f) : v.pingMs;
-    for (int i = 0; i < kNumPlayers; i++) {
+    for (int side = 0; side < kNumPlayers; side++) {
+        // Each bar names the player of the fighter below it: after online
+        // Training's Swap Players, P2's player plays the left one.
+        const int i = v.swapped ? 1 - side : side;
         const lobby::Seat& s = v.seats[i];
-        const bool left = i == 0;
+        const bool left = side == 0;
         const float x0 = left ? screen.x * 0.085f : screen.x * 0.60f;
         const float x1 = left ? screen.x * 0.40f : screen.x * 0.915f;
         const ImU32 dark = color(Rgb(10, 10, 9), 0.82f), clear = color(Rgb(10, 10, 9), 0.0f);
@@ -146,7 +154,7 @@ void DrawPlayerBars(const NetView& v) {
         if (s.link != lobby::Link::Unknown) parts.push_back({"", text, color(detail), Kind::Link});
         const bool relayed = v.linkPath == NetView::Path::Relayed;
         if (v.spectator) {
-            if (i == 1) {
+            if (!left) {
                 if (relayed) parts.push_back({"", text, color(PathColor(v)), Kind::Relay});
                 parts.push_back({TRF(Str::hud_bar_watching, v.behind), text, color(detail)});
             }

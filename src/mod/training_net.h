@@ -53,6 +53,9 @@ bool TrainingNetNeedsConfirmed();
 bool TrainingNetTakeNeedSeen();
 // This game holds the menu: P1's player, or P2's after a swap.
 bool TrainingNetOwnsMenu();
+// Any thread: the players are swapped (P2's player plays the left fighter
+// and holds the menu), as of the last tick run.
+bool TrainingNetSwapped();
 // The battle is held by the other player's menu (any player's, watching).
 bool TrainingNetHeldByOther();
 // The player who holds the menu (0 P1, 1 P2).

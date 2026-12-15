@@ -65,7 +65,9 @@ nothing. Training counts no games: a table playing it shows VS in the room,
 and the bar over the fight shows no score.
 
 Swap Players swaps the fighters' inputs and hands the menu to the other
-player. Leave the Session ends the session. At a table the keeper then
+player. The player who now plays the left fighter sees "You are now in
+control of P1.", and the name bars over the fight follow the fighters, on
+the spectators' games too. Leave the Session ends the session. At a table the keeper then
 stands the player who left; the other keeps the seat and nobody wins.
 
 Character Select holds the battle and takes both players to the mod's

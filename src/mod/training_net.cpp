@@ -55,6 +55,8 @@ Shared g_shared;
 std::atomic<bool> g_active{false};
 // Whether every player's input for the tick being driven is known.
 std::atomic<bool> g_tickConfirmed{true};
+// The swap as of the last tick run, for the overlay's thread.
+std::atomic<bool> g_swappedShown{false};
 std::atomic<int> g_local{0};
 bool g_startWas = false;
 // The game's Restart Battle shortcut: LS, this player's own setting. The
@@ -174,6 +176,7 @@ void Apply(uint8_t action, uint8_t seq) {
 
 void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
     g_shared = Shared{};
+    g_swappedShown = false;
     g_local = localPlayer;
     g_lastConfirmedTick = 0;
     g_startWas = false;
@@ -265,6 +268,7 @@ void TrainingNetTick(FrameInputs* in) {
     }
     if (g_shared.held) in->p[0] = in->p[1] = 0;
     if (g_shared.swapped) std::swap(in->p[0], in->p[1]);
+    g_swappedShown = g_shared.swapped != 0;
     g_shared.needs = NeedsConfirmedTicks() ? 1 : 0;
     if (g_shared.needs) g_needSeen = true;
 }
@@ -284,6 +288,8 @@ void TrainingNetReadShortcuts() {
 bool TrainingNetTakeCharacterSelect() { return g_characterSelect.exchange(false); }
 
 bool TrainingNetOwnsMenu() { return g_active && g_local == Owner(); }
+
+bool TrainingNetSwapped() { return g_active && g_swappedShown; }
 
 bool TrainingNetHeldByOther() { return g_active && g_shared.held && g_local != Owner(); }
 
