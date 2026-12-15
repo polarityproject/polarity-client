@@ -56,15 +56,38 @@ void TestLoaderChoice() {
     CHECK(!HasArgument(L"", flag));
     CHECK(!HasArgument(nullptr, flag));
 
+    using proxy::ChooseLoad;
+    using proxy::LoadChoice;
+    const wchar_t* game = L"\"C:\\Game\\StreetFighterV.exe\"";
+    CHECK(ChooseLoad(game, false, nullptr, nullptr) == LoadChoice::Polarity);
+    CHECK(ChooseLoad(game, false, L"", L"polarity") == LoadChoice::Polarity);
+    CHECK(ChooseLoad(game, true, nullptr, nullptr) == LoadChoice::Ember);
+    CHECK(ChooseLoad(L"x.exe -sfve_loader=launcher -cfn", false, L"none", L"none") == LoadChoice::Ember);
+    CHECK(ChooseLoad(game, false, L"none", nullptr) == LoadChoice::OneRun);
+    CHECK(ChooseLoad(game, false, L"NONE", L"none") == LoadChoice::OneRun);
+    CHECK(ChooseLoad(L"x.exe -cfn", false, nullptr, nullptr) == LoadChoice::Argument);
+    CHECK(ChooseLoad(L"x.exe -cfn", false, nullptr, L"none") == LoadChoice::Argument);
+    CHECK(ChooseLoad(L"x.exe -cfnx", false, nullptr, nullptr) == LoadChoice::Polarity);
+    CHECK(ChooseLoad(game, false, nullptr, L"none") == LoadChoice::Setting);
+    CHECK(ChooseLoad(game, false, L"polarity", L"polarity") == LoadChoice::Polarity);
+
+    wchar_t value[16];
+    SetEnvironmentVariableW(L"POLARITY_LOAD", L"none");
+    proxy::TakeOneRunChoice(value, 16);
+    CHECK(lstrcmpW(value, L"none") == 0);
+    CHECK(GetEnvironmentVariableW(L"POLARITY_LOAD", nullptr, 0) == 0); // cleared once read
+    proxy::TakeOneRunChoice(value, 16);
+    CHECK(value[0] == 0);
+
     wchar_t ini[MAX_PATH];
     GetTempPathW(MAX_PATH, ini);
     lstrcatW(ini, L"sfvtests_loader.ini");
     DeleteFileW(ini);
-    CHECK(proxy::LoadsPolarity(ini)); // no file: the default
+    CHECK(proxy::ChooseLoadForThisGame(ini) == LoadChoice::Polarity); // no file: the default
     WritePrivateProfileStringW(L"loader", L"load", L"none", ini);
-    CHECK(!proxy::LoadsPolarity(ini));
+    CHECK(proxy::ChooseLoadForThisGame(ini) == LoadChoice::Setting);
     WritePrivateProfileStringW(L"loader", L"load", L"polarity", ini);
-    CHECK(proxy::LoadsPolarity(ini));
+    CHECK(proxy::ChooseLoadForThisGame(ini) == LoadChoice::Polarity);
     DeleteFileW(ini);
 }
 

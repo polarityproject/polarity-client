@@ -1,17 +1,21 @@
 #pragma once
-// Whether the loader proxy loads polarity.dll into this game. It loads
-// nothing, and only forwards XInput, in two cases:
-//
-// - SFV Ember's launcher started the game. It injects sfv_ember.dll and passes
-//   -sfve_loader=launcher. Ember hooks battle functions that polarity.dll
-//   checks before it hooks anything, so polarity.dll would go inert anyway,
-//   but its crash handler would still be in and would file Ember's crashes
-//   as Polarity's.
-// - The player chose plain SFV: [loader] load=none in polarity.ini.
+// Whether the loader proxy loads polarity.dll into this game (docs/startup.md
+// "Starting without Polarity"). When it doesn't, the proxy only forwards
+// XInput.
 
 #include <windows.h>
 
 namespace sfv::proxy {
+
+// Set by a proxy that knows every LoadChoice below, so the mod can tell an
+// older proxy that would ignore POLARITY_LOAD.
+constexpr wchar_t kLoaderVersion[] = L"2";
+
+enum class LoadChoice { Polarity,
+                        Ember,     // SFV Ember's launcher started the game
+                        OneRun,    // POLARITY_LOAD=none: the hub restarted the game for one run
+                        Argument,  // -cfn in the launch options
+                        Setting }; // [loader] load=none in polarity.ini
 
 // True when `word` is one whole argument of `line`, space- or tab-separated.
 inline bool HasArgument(const wchar_t* line, const wchar_t* word) {
@@ -26,16 +30,31 @@ inline bool HasArgument(const wchar_t* line, const wchar_t* word) {
     return false;
 }
 
-inline bool StartedByEmber() {
-    // The DLL check covers an Ember that renames its flag but not its DLL.
-    return HasArgument(GetCommandLineW(), L"-sfve_loader=launcher") || GetModuleHandleW(L"sfv_ember.dll");
+inline bool IsNone(const wchar_t* value) { return value && lstrcmpiW(value, L"none") == 0; }
+
+// `oneRun` is POLARITY_LOAD's value and `setting` [loader] load's (null or
+// empty when unset).
+inline LoadChoice ChooseLoad(const wchar_t* commandLine, bool emberLoaded, const wchar_t* oneRun, const wchar_t* setting) {
+    if (emberLoaded || HasArgument(commandLine, L"-sfve_loader=launcher")) return LoadChoice::Ember;
+    if (IsNone(oneRun)) return LoadChoice::OneRun;
+    if (HasArgument(commandLine, L"-cfn")) return LoadChoice::Argument;
+    if (IsNone(setting)) return LoadChoice::Setting;
+    return LoadChoice::Polarity;
 }
 
-inline bool LoadsPolarity(const wchar_t* ini) {
-    if (StartedByEmber()) return false;
-    wchar_t load[16];
-    GetPrivateProfileStringW(L"loader", L"load", L"polarity", load, 16, ini);
-    return lstrcmpiW(load, L"none") != 0;
+// Reads POLARITY_LOAD and clears it, so a game this one starts doesn't
+// inherit it.
+inline void TakeOneRunChoice(wchar_t* value, DWORD size) {
+    const DWORD n = GetEnvironmentVariableW(L"POLARITY_LOAD", value, size);
+    if (n == 0 || n >= size) value[0] = 0;
+    SetEnvironmentVariableW(L"POLARITY_LOAD", nullptr);
+}
+
+inline LoadChoice ChooseLoadForThisGame(const wchar_t* ini) {
+    wchar_t oneRun[16], setting[16];
+    TakeOneRunChoice(oneRun, 16);
+    GetPrivateProfileStringW(L"loader", L"load", L"polarity", setting, 16, ini);
+    return ChooseLoad(GetCommandLineW(), GetModuleHandleW(L"sfv_ember.dll") != nullptr, oneRun, setting);
 }
 
 } // namespace sfv::proxy

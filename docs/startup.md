@@ -20,6 +20,19 @@ The noise mask that desync checks apply is built in, so every copy of a build ma
 
 When the game exits or the DLL unloads, the run counts as ended well, unless a fault came just before.
 
+### Starting without Polarity
+
+The loader proxy decides first whether to load `polarity.dll` (`src/proxy/loader_choice.h`). It loads nothing, and the game runs as plain Street Fighter V, in four cases:
+
+- SFV Ember's launcher started the game: `-sfve_loader=launcher` on the command line, or `sfv_ember.dll` already loaded. Ember hooks battle functions that `polarity.dll` checks before it hooks anything, so `polarity.dll` would go inert anyway, but its crash handler would still be in and would file Ember's crashes as Polarity's.
+- `POLARITY_LOAD=none` in the environment, for one run. The proxy clears it once read, so a game this one starts loads Polarity again.
+- `-cfn` on the command line, from the game's Steam launch options.
+- `[loader] load=none` in `polarity.ini`.
+
+Without Polarity the proxy only forwards XInput. Nothing else in the game changes: no hooks, no log, no crash handler, no instance number. The game then logs in to Capcom's servers at its title as it does without the proxy. A restarted game still waits for the old one to close first (`POLARITY_WAIT_PID`), since that comes before the game's single-instance check either way.
+
+A proxy that loads Polarity sets `POLARITY_LOADER` to its version, 2 since it knows the cases above. An update that could not replace a running `xinput1_3.dll` leaves an older proxy, which ignores `POLARITY_LOAD`.
+
 ### Hot reload
 
 The loader proxy asks before a hot reload. It is refused while a netplay session is on, since the reload would end it for both players. It is also refused while a frame driver still runs the battle's frames, from a leave until the game is back at the menus: the game thread can be inside the old driver's frame longer than the shutdown waits, and it went on in the freed driver after the reload (a crash, 2026-10-28).

@@ -17,8 +17,7 @@
 // check (a mutex named "StreetFighterV") is made per process. Two instances
 // write the same save files, so this is for testing only.
 //
-// A game that SFV Ember's launcher started, or [loader] load=none, loads
-// nothing (loader_choice.h).
+// A game started without Polarity loads nothing (loader_choice.h).
 
 #include "proxy/loader_choice.h"
 
@@ -143,14 +142,14 @@ inline void Start(HMODULE self) {
     wchar_t ini[MAX_PATH];
     wsprintfW(ini, L"%spolarity.ini", g_dir);
     if (!Exists(ini)) wsprintfW(ini, L"%ssfv_rollback.ini", g_dir);
+    WaitForRestartedGame();
     // Before anything below changes the game: a game without Polarity is
     // left exactly as it would be without this proxy.
-    if (!LoadsPolarity(ini)) return;
+    if (ChooseLoadForThisGame(ini) != LoadChoice::Polarity) return;
 
-    // Tells the mod that Polarity's loader runs: only then does it delete
-    // SFVR's DLL (migrate.h). SFVR's loader loads nothing else.
-    SetEnvironmentVariableW(L"POLARITY_LOADER", L"1");
-    WaitForRestartedGame();
+    // Tells the mod that Polarity's loader runs, and which: only then does it
+    // delete SFVR's DLL (migrate.h) or offer Connect to CFN.
+    SetEnvironmentVariableW(L"POLARITY_LOADER", kLoaderVersion);
 
     for (g_instance = 0; g_instance < 8; g_instance++) {
         wchar_t name[64];
