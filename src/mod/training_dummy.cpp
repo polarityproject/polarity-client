@@ -123,6 +123,15 @@ constexpr size_t kCheckFieldsSize = 0xC;
 constexpr game::CodeSite kCheckTask{
     "control check task", 0x432080, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0xE8, 0xA2, 0x80, 0x01, 0x00, 0xC7, 0x43}};
 
+// The training reset's callback (rva 0x448B40, registered by the check's
+// vtable slot 5 on the battle's event bus) asks for the check: it sets
+// +0x58, and the next tick runs the task. That word rolls back with the
+// copy. A reset from outside a driven tick is one game's own, so online it
+// would clear one side's ring: online Training leaves it out.
+constexpr game::CodeSite kResetCallback{
+    "training reset callback", 0x448B40, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x57, 0x48, 0x83, 0xEC, 0x40, 0x33}};
+constexpr int kResetCallsLogged = 40;
+
 using CheckTaskFn = void (*)(uint8_t*);
 using CheckCtorFn = uint8_t* (*)(uint8_t*, void*);
 using CheckDtorFn = uint8_t* (*)(uint8_t*, uint32_t);
@@ -141,6 +150,9 @@ CheckDtorFn g_origCheckDtor = nullptr;
 uint8_t* g_check = nullptr;
 CheckTaskFn g_origCheckTask = nullptr;
 uint32_t g_checkRanAt[64] = {};
+using ResetCallbackFn = void (*)(uint8_t* check, void* a2, void* a3, void* a4);
+ResetCallbackFn g_origResetCallback = nullptr;
+int g_resetCallsLogged = 0;
 TaskFn g_origActionTask = nullptr;
 TaskFn g_origTimerTask = nullptr;
 TaskFn g_origRecordReady = nullptr;
@@ -245,6 +257,21 @@ void CheckTaskDetour(uint8_t* check) {
     g_origCheckTask(check);
 }
 
+void ResetCallbackDetour(uint8_t* check, void* a2, void* a3, void* a4) {
+    const bool online = TrainingNetActive();
+    const bool driven = BattleInDrivenTick();
+    if (online && g_resetCallsLogged < kResetCallsLogged) {
+        g_resetCallsLogged++;
+        Log("training dummy: reset callback at tick %u (%s, from rva 0x%llX)%s", FlowDrivenTicks(),
+            !driven ? "outside a driven tick" : BattleInReplayedTick()  ? "replayed"
+                                            : TrainingAiTickConfirmed() ? "confirmed"
+                                                                        : "predicted",
+            static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(_ReturnAddress()) - g_base), driven ? "" : ", left out");
+    }
+    if (online && !driven) return;
+    g_origResetCallback(check, a2, a3, a4);
+}
+
 bool Hook(const GameImage& image, const game::CodeSite& site, void* detour, void** original) {
     void* target = image.At<void*>(site.rva);
     if (std::memcmp(target, site.bytes, sizeof(site.bytes)) != 0) {
@@ -282,6 +309,8 @@ bool TrainingDummyInstall(const GameImage& image) {
         Log("training dummy: hook failed: replayed ticks run the control check on every tick");
         return false;
     }
+    if (!Hook(image, kResetCallback, reinterpret_cast<void*>(&ResetCallbackDetour), reinterpret_cast<void**>(&g_origResetCallback)))
+        Log("training dummy: hook failed: a reset outside the battle's ticks can clear one game's input ring");
     return true;
 }
 

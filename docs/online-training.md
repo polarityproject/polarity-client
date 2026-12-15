@@ -225,6 +225,21 @@ player's control type changes (rva 0x44A6E0). It keeps the type it last saw
 task alone. Without both, a clear made on a predicted tick was undone by the
 rollback and not made again, so only the other game cleared the ring.
 
+The task runs on the tick after a training reset: the reset's callback (rva
+0x448B40, on the battle's event bus) sets +0x58 of the same object, inside
+the region. A reset from outside a driven tick is one game's own, so online
+Training leaves that callback out. A hand test saw the copy go from 0 to 3
+on one game only, about 100 seconds after the dummy's Status changed, and
+the games desynced on P2's input ring. Each call is logged ("training
+dummy: reset callback"), so a report shows where a reset came from.
+
+The dummy (fighter 1) takes the session's input only while Status is
+Player Controlled: control type 0 with a pad. The session writes each
+player's input into its pad slot, and the battle reads that slot whatever
+the control type, so with Dummy set the other player could still move the
+dummy. Now fighter 1's input is empty unless a pad drives it or a recording
+hands it the owner's input.
+
 What the save holds:
 
 - `GameSystemSave.TrainingRecordSaveData` holds `TrainingRecordDataList`,

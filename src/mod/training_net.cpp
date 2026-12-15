@@ -132,6 +132,16 @@ PackedInput Sending(bool owner) {
 
 int Owner() { return g_shared.swapped ? 1 : 0; }
 
+// Offline the dummy (fighter 1) takes a pad only while Status is Player
+// Controlled: control type 0 with a pad. Online the other player's input
+// reaches its pad slot whatever the type, so with any other Status that
+// player could still move the dummy. The control words roll back, so both
+// games decide this alike on every tick.
+bool DummyTakesPad() {
+    const auto [type, pad] = TrainingDummyControl(1);
+    return type == 0 && pad >= 0;
+}
+
 // Whether this tick's state has something that runs on confirmed ticks only:
 // the dummy as Dummy, CPU or Playback Recording (the CPU's think and the
 // dummy controller), the held menu (its options and actions), or a restart,
@@ -393,6 +403,7 @@ void TrainingNetTick(FrameInputs* in) {
     // confirmed tick's, the same on both games when a tick runs confirmed.
     const bool copy = g_shared.recording && TrainingDummyHasPad();
     if (copy) in->p[1] = in->p[0];
+    else if (!DummyTakesPad()) in->p[1] = 0;
     for (int p = 0; p < kNumPlayers && TrainingAiTickConfirmed(); p++) {
         if (const auto c = TrainingDummyControl(p); c != g_controlSeen[p]) {
             Log("training net: P%d control %d pad %d -> %d pad %d before tick %u", p + 1, g_controlSeen[p].first, g_controlSeen[p].second, c.first, c.second,

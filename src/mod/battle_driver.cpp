@@ -122,6 +122,8 @@ void BattleSetReplayingTick(bool replaying) {
 
 bool BattleInReplayedTick() { return g_inDriver && g_replayingTick; }
 
+bool BattleInDrivenTick() { return g_inDriver; }
+
 void BattleDetachFrameDriver() {
     g_driver = nullptr;
     const DWORD self = GetCurrentThreadId();

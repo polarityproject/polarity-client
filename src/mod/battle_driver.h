@@ -28,6 +28,8 @@ void BattleSetFrameDriver(IFrameDriver* driver);
 void BattleSetReplayingTick(bool replaying);
 // Whether the tick being run is a resimulation (inside the frame driver).
 bool BattleInReplayedTick();
+// Whether a driven tick is running (first run or resimulation).
+bool BattleInDrivenTick();
 // Research (`phasecost 0|1`): logs the battle update's parts' cost per tick.
 void BattleSetPhaseTiming(bool on);
 // Experiment (`resimskip 0|1`): replayed ticks leave out the presentation phases.
