@@ -105,10 +105,11 @@ The shortcuts are a `TArray<int32>` of 14 at +0x110 of the options save
 | 8 | Dummy CPU Controls |
 | 12, 13 | Save Status, Replay Saved Status |
 
-The menu stores them as the game's screen does: `0x7A1600(save, &array)`,
-then `0x4D8B90(0x4CF330())` so the pads take them at once. Restore Defaults
-turns them all off, as the game's does. The file is written when Training
-is left, like the training options.
+The menu stores them as the game's screen does: `0x7A1650(save, 1)` marks
+the options save changed (its +0xE3) so the game writes the file, then
+`0x7A1600(save, &array)` stores them and `0x4D8B90(0x4CF330())` has the pads
+take them at once. Without the mark a change lasted until the game closed.
+Restore Defaults turns them all off, as the game's does.
 
 ### Controller Setting
 

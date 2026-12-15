@@ -17,6 +17,9 @@ namespace {
 // (rva 0x4CF330) read its keys again (rva 0x4D8B90).
 constexpr game::CodeSite kStoreShortcuts{
     "shortcuts store", 0x7A1600, {0x48, 0x81, 0xC1, 0x10, 0x01, 0x00, 0x00, 0x48, 0x3B, 0xCA, 0x74, 0x08, 0x45, 0x33, 0xC0, 0xE9}};
+// (options save, 1): marks the options save changed (its +0xE3), so the game
+// writes it to disk; the Shortcuts screen does this before it stores.
+constexpr game::CodeSite kMarkOptionsChanged{"options changed", 0x7A1650, {0x88, 0x91, 0xE3, 0x00, 0x00, 0x00, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
 constexpr game::CodeSite kInputManager{
     "input manager", 0x4CF330, {0x48, 0x83, 0xEC, 0x28, 0x8B, 0x05, 0x9E, 0x5D, 0x5A, 0x03, 0xA8, 0x01, 0x75, 0x4F, 0x83, 0xC8}};
 constexpr game::CodeSite kInputRefresh{
@@ -93,7 +96,7 @@ bool Matches(const GameImage& image, const game::CodeSite& site) {
 
 bool TrainingExtrasInstall(const GameImage& image) {
     g_base = image.base;
-    for (const game::CodeSite* site : {&kStoreShortcuts, &kInputManager, &kInputRefresh, &kSetKeyConfig, &kApplyKeyConfig}) {
+    for (const game::CodeSite* site : {&kStoreShortcuts, &kMarkOptionsChanged, &kInputManager, &kInputRefresh, &kSetKeyConfig, &kApplyKeyConfig}) {
         if (!Matches(image, *site)) {
             Log("training extras: signature mismatch at %s: the training menu's sub-menus stay off", site->name);
             return false;
@@ -115,6 +118,7 @@ bool TrainingWriteShortcuts(const TrainingShortcuts& values) {
     if (!save || !Shortcuts()) return false;
     TrainingShortcuts copy = values;
     const GameArray from{copy.data(), kShortcutCount, kShortcutCount};
+    At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(save, true);
     At<StoreShortcutsFn>(kStoreShortcuts.rva)(save, &from);
     using InputRefreshFn = void (*)(void*);
     if (void* input = At<GetFn>(kInputManager.rva)()) At<InputRefreshFn>(kInputRefresh.rva)(input);
