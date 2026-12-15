@@ -786,13 +786,12 @@ void StartgapCommand(const std::string&, std::stringstream&) {
 }
 
 void NettrainingCommand(const std::string&, std::stringstream& ss) {
-    std::string arg, dummy;
-    ss >> arg >> dummy;
-    if (arg == "hold" || arg == "resume" || arg == "restart" || arg == "swap" || arg == "characters" || arg == "set" || arg == "record" ||
-        arg == "recordstart") {
+    std::string arg;
+    ss >> arg;
+    if (arg == "hold" || arg == "resume" || arg == "restart" || arg == "swap" || arg == "characters" || arg == "set") {
         int slot = -1, value = 0;
-        if (arg == "set" || arg == "record" || arg == "recordstart") {
-            slot = std::atoi(dummy.c_str());
+        if (arg == "set") {
+            ss >> slot;
             ss >> value;
         }
         TrainingNetSendForTest(arg.c_str(), slot, value);

@@ -10,7 +10,6 @@
 #include "core/input_delay.h"
 #include "core/input_hints_model.h"
 #include "core/lobby.h"
-#include "core/lobby_records.h"
 #include "core/look.h"
 #include "core/pick_check.h"
 #include "core/bad_pick.h"

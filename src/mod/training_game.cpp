@@ -55,8 +55,8 @@ constexpr int kItemTries = 40, kItemEveryFrames = 3, kPauseAgainFrames = 60;
 
 constexpr uint32_t kSettingsVtable = 0x2C721F8, kTrainingStateVtable = 0x2DA8B70;
 constexpr size_t kOptionsOff = 0xF8, kRecordOptionsOff = 0x108, kSettingsSize = 0x178, kMenuEventSlotOff = 0x610;
-// The settings' recording request: the flag, the kind (1 Playback Recording, 2 wake-up, 3 guard recovery) and the slot.
-constexpr size_t kRecordRequestOff = 0x168, kRecordKindOff = 0x16C, kRecordSlotOff = 0x170;
+// The settings' recording request (its flag at +0x168): the kind (1 Playback Recording, 2 wake-up, 3 guard recovery) and the slot.
+constexpr size_t kRecordKindOff = 0x16C, kRecordSlotOff = 0x170;
 constexpr uint32_t kCharaSelectEventName = 0x3968F30, kExitEventName = 0x3968F50;
 constexpr size_t kEventNameOff = 0x28;
 constexpr uint32_t kPauseRequestVtable = 0x2C6DF18;
@@ -129,9 +129,7 @@ DecideFn g_closeMenu = nullptr;
 CursorItemFn g_origCursorItem = nullptr;
 std::atomic<int> g_forcedItem{-1};
 std::atomic<bool> g_ignorePauses{false};
-std::atomic<void (*)(bool)> g_pauseLeftOutHandler{nullptr};
-RecordStartFn g_origRecordStart = nullptr;
-std::atomic<bool (*)(int, int)> g_recordStartHandler{nullptr};
+RecordStartFn g_recordStart = nullptr;
 // The players a Start press paused for (a bit each, P1's 2), as the battle
 // keeps them; the game's menu clears only those as it closes.
 std::atomic<uint32_t> g_startPausedFor{2};
@@ -149,20 +147,9 @@ void BroadcastDetour(uint8_t* battle, const void* event) {
     if (g_ignorePauses && event && *static_cast<const uintptr_t*>(event) == g_base + kPauseRequestVtable) {
         const auto on = static_cast<const PauseRequest*>(event)->on;
         Log("training: the game's pause request (on %d) left out", on);
-        if (auto* handler = g_pauseLeftOutHandler.load()) handler(on != 0);
         return;
     }
     g_broadcast(battle, event);
-}
-
-void RecordStartDetour(uint8_t* settings) {
-    auto* handler = g_recordStartHandler.load();
-    if (handler && settings == g_settings &&
-        handler(*reinterpret_cast<int32_t*>(settings + kRecordKindOff), *reinterpret_cast<int32_t*>(settings + kRecordSlotOff))) {
-        settings[kRecordRequestOff] = 0;
-        return;
-    }
-    g_origRecordStart(settings);
 }
 
 int CursorItemDetour(uint8_t* menu) {
@@ -376,11 +363,11 @@ bool TrainingGameInstall(const GameImage& image, const SfvGame* game) {
     g_decide = image.At<DecideFn>(kMenuDecide.rva);
     g_closeMenu = image.At<DecideFn>(kMenuClose.rva);
     g_setRecordOption = image.At<SetRecordOptionFn>(kSetRecordOption.rva);
+    g_recordStart = image.At<RecordStartFn>(kRecordStart.rva);
     if (!Hook(image, kSettingsCtor, reinterpret_cast<void*>(&CtorDetour), reinterpret_cast<void**>(&g_origCtor)) ||
         !Hook(image, kSettingsDtor, reinterpret_cast<void*>(&DtorDetour), reinterpret_cast<void**>(&g_origDtor)) ||
         !Hook(image, kOpenPauseMenu, reinterpret_cast<void*>(&OpenPauseDetour), reinterpret_cast<void**>(&g_origOpenPause)) ||
         !Hook(image, kMenuCursorItem, reinterpret_cast<void*>(&CursorItemDetour), reinterpret_cast<void**>(&g_origCursorItem)) ||
-        !Hook(image, kRecordStart, reinterpret_cast<void*>(&RecordStartDetour), reinterpret_cast<void**>(&g_origRecordStart)) ||
         !Hook(image, kBattleBroadcast, reinterpret_cast<void*>(&BroadcastDetour), reinterpret_cast<void**>(&g_broadcast))) {
         Log("training: hook failed: the game's own training menu stays");
         return false;
@@ -392,16 +379,12 @@ void TrainingSetPauseHandler(bool (*handler)()) { g_pauseHandler = handler; }
 
 void TrainingIgnoreGamePauses(bool on) { g_ignorePauses = on; }
 
-void TrainingSetPauseLeftOutHandler(void (*handler)(bool on)) { g_pauseLeftOutHandler = handler; }
-
-void TrainingSetRecordStartHandler(bool (*handler)(int kind, int slot)) { g_recordStartHandler = handler; }
-
 bool TrainingStartRecording(int kind, int slot) {
     if (!LiveOptions()) return false;
     uint8_t* s = g_settings;
     *reinterpret_cast<int32_t*>(s + kRecordKindOff) = kind;
     *reinterpret_cast<int32_t*>(s + kRecordSlotOff) = slot;
-    g_origRecordStart(s);
+    g_recordStart(s);
     Log("training: recording started (kind %d, slot %d, battle flags %x)", kind, slot, PauseFlags());
     return true;
 }

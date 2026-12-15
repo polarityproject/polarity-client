@@ -179,7 +179,9 @@ bool InRoom() { return RoomsSnapshot().state == RoomsView::State::Room; }
 
 bool OnPause() {
     if (g.open) return true;
-    if (TrainingNetGamePause()) return true;
+    // Online the game's pause menu never opens: Start opens this menu
+    // through the session.
+    if (TrainingNetActive()) return true;
     if (!TrainingMenuEnabled() || BattleCurrentFrameDriver()) return false;
     TrainingOptions o;
     if (!TrainingReadOptions(&o)) return false;
@@ -302,17 +304,6 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
 
 bool Steps(const Row& r) { return r.option != TrainingOption::Count || r.action == Action::FrameMeter || r.action == Action::Hitboxes || r.subSteps; }
 
-// What closing online sends of the sub-menus' edits.
-TrainingNetEdits NetEdits() {
-    TrainingNetEdits n;
-    if (!g.edits.ready) return n;
-    n.recordBefore = g.edits.recordBefore.data();
-    n.recordAfter = g.edits.record.data();
-    n.recordKind = g.edits.recordKind;
-    n.recordSlot = g.edits.recordSlot;
-    return n;
-}
-
 // Online: the changes and the action go to both games through netplay; leaving
 // ends the session.
 void CloseOnline(TrainingNetAction action, bool leave) {
@@ -320,9 +311,8 @@ void CloseOnline(TrainingNetAction action, bool leave) {
     g.leaving = false;
     g.releasing = true;
     g.after = After::Nothing;
-    g.afterRecording = g.edits.ready && g.edits.recordSlot >= 0 && !leave ? g.sub : TrainingSub::None;
     g.sub = TrainingSub::None;
-    TrainingNetMenuClosed(g.before, g.options, action, leave ? TrainingNetEdits{} : NetEdits());
+    TrainingNetMenuClosed(g.before, g.options, action);
     if (g.edits.ready) FlowRunOnGameThread([e = g.edits] { TrainingEditsApply(e, true); });
     Log("training menu: closed online (%s)", leave ? "leaving the session" : action == TrainingNetAction::Restart  ? "restart"
                                                                          : action == TrainingNetAction::Swap       ? "swap"

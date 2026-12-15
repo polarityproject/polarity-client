@@ -172,7 +172,6 @@ add_library(sfvcore STATIC
   src/core/netplay.cpp
   src/core/gekko_bridge.cpp
   src/core/lobby.cpp
-  src/core/lobby_records.cpp
   src/core/match_code.cpp
   src/core/mux.cpp
   src/core/spectate.cpp
@@ -301,7 +300,6 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/mod_main.cpp
     src/mod/netplay_driver.cpp
     src/mod/netplay_lobby.cpp
-    src/mod/netplay_records.cpp
     src/mod/netplay_course.cpp
     src/mod/netplay_jump.cpp
     src/mod/netplay_match.cpp

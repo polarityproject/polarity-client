@@ -13,11 +13,11 @@ namespace {
 
 constexpr auto kStatusSlot = static_cast<size_t>(TrainingOption::Status);
 
-// Online Training: both games start from the host's saved options (they come
-// with its recordings), or the game's defaults, with the dummy Player
-// Controlled (P2 under the other player's control), whatever each save holds.
-TrainingOptions OnlineTrainingStart(const TrainingRecordSet& host) {
-    TrainingOptions start = host.haveTraining ? host.training : TrainingDefaults();
+// Online Training: both games start from the game's defaults with the dummy
+// Player Controlled (P2 under the other player's control), whatever each save
+// holds.
+TrainingOptions OnlineTrainingStart() {
+    TrainingOptions start = TrainingDefaults();
     start[kStatusSlot] = static_cast<int>(TrainingStatus::Player);
     return start;
 }
@@ -91,7 +91,6 @@ void NetplayDriver::BeginJump() {
     }
     watchingMatch_ = 0;
     liveMatch_ = matchId_.load();
-    recordsSentFrom_ = Clock::now();
     if (jump_.joinable()) jump_.join();
     matchLive_ = true;
     ReportsSetMatchRunning(true);
@@ -126,31 +125,25 @@ bool NetplayDriver::FrameWhileLoading(SfvGame& game) {
         warmedUp_ = true;
         objectsReady_ = false;
         game.BeginWarmup();
-        RecordsPrepare();
         SetState(State::Loading);
         InputBlockPause(true);
         Log("netplay: battle created");
     }
     if (!objectsReady_) {
-        if (RecordsWait()) return true;
         // The fighters take their places from the live options, which each
         // game read from its own save: both get the same ones first.
         if (TrainingSession() && !trainingPreset_ && TrainingLiveOptions()) {
-            trainingPreset_ = TrainingSetLive(OnlineTrainingStart(recordSets_[0]));
-            Log("netplay: online training: start options set at warmup tick %d (%s)", game.WarmupTicks(),
-                recordSets_[0].haveTraining ? "the host's" : "the game's defaults");
+            trainingPreset_ = TrainingSetLive(OnlineTrainingStart());
+            Log("netplay: online training: start options set at warmup tick %d", game.WarmupTicks());
         }
         if (game.WarmupStep()) {
             if (game.WarmupTicks() % kWarmupLogEvery == 0) Log("netplay: still no battle objects after %d ticks", game.WarmupTicks());
             return true;
         }
         objectsReady_ = true;
-        // The recording slowdown reads the update count, which still holds
-        // this game's own number of warm-up ticks.
-        if (TrainingSession()) game.ZeroUpdateCount();
         if (TrainingSession()) TrainingNetBegin(role_ == Role::Spectator ? -1 : host_ ? 0
                                                                                       : 1,
-                                                OnlineTrainingStart(recordSets_[0]), &recordSets_);
+                                                OnlineTrainingStart());
         InputIsolatePads(true);
         game.exclusiveTicks = true;
         FlowSetRoundDirectorPerTick(true, options_.roundEndRollback);

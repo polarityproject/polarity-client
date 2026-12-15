@@ -91,10 +91,6 @@ bool TrainingSendEvent(TrainingEvent event);
 int32_t* TrainingLiveOptions();
 // The live record options' 24 values, or nullptr outside Training.
 int32_t* TrainingLiveRecordOptions();
-// The game's own start of a recording: the handler gets the kind and slot
-// and returns true to leave the start out (TrainingStartRecording does not
-// go through it).
-void TrainingSetRecordStartHandler(bool (*handler)(int kind, int slot));
 // Game thread: starts the recording of that kind (1 Playback Recording, 2
 // guard recovery, 3 wake-up) and slot (0 to 4), as the game's screens do.
 bool TrainingStartRecording(int kind, int slot);
@@ -110,9 +106,6 @@ bool TrainingHoldBattle(bool on);
 // While on, the game's own pause requests are left out: online the hold
 // pauses both games on one tick (the game's pause menu sends them on one).
 void TrainingIgnoreGamePauses(bool on);
-// Called on the game thread with each pause request left out (a recording's
-// end sends one from the battle's tick).
-void TrainingSetPauseLeftOutHandler(void (*handler)(bool on));
 bool TrainingBattleHeld();
 // Restarts the battle without the training state's pause menu (Restart Battle's command).
 bool TrainingRestartBattle();

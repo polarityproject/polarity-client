@@ -244,7 +244,7 @@ bool GameLeanResimOn() { return g_leanResim; }
 void SfvGame::RunBattleTick(bool replayed) {
     namespace bf = game::battleframe;
     uint8_t* frame = battleFrame_;
-    if (!replayed || !g_leanResim || TrainingNetRecording()) {
+    if (!replayed || !g_leanResim) {
         *reinterpret_cast<int32_t*>(frame + bf::kExtraTicks) = 0;
         runFrame_(frame);
         return;
@@ -351,11 +351,6 @@ bool SfvGame::PausedByPlayer() const {
     if (!battleFrame_ || !IsReadable(battleFrame_ + bf::kStopped, 2 * sizeof(uint32_t))) return false;
     const uint32_t stopped = *reinterpret_cast<const uint32_t*>(battleFrame_ + bf::kStopped) & ~bf::kHoldStop;
     return stopped != 0 && *reinterpret_cast<const uint32_t*>(battleFrame_ + bf::kStopReleased) == 0;
-}
-
-void SfvGame::ZeroUpdateCount() {
-    namespace bf = game::battleframe;
-    if (battleFrame_ && IsReadable(battleFrame_ + bf::kUpdates, sizeof(uint32_t))) *reinterpret_cast<uint32_t*>(battleFrame_ + bf::kUpdates) = 0;
 }
 
 uint32_t& SfvGame::DisplayMask() const { return *image_.At<uint32_t*>(game::display::kMask); }

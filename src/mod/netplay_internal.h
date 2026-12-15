@@ -10,7 +10,6 @@
 #include "core/display_name.h"
 #include "core/text.h"
 #include "core/match_code.h"
-#include "core/lobby_records.h"
 #include "core/match_ticket.h"
 #include "core/netplay.h"
 #include "core/file_open.h"
@@ -35,7 +34,6 @@
 #include "mod/status.h"
 #include "mod/training_hud.h"
 #include "mod/training_net.h"
-#include "mod/training_records.h"
 #include "mod/sfv_offsets.h"
 #include "mod/udp_transport.h"
 #include "mod/weyve_service.h"
@@ -281,12 +279,6 @@ private:
 
     void MaybeStartMatch();
 
-    // Online Training's recordings (netplay_records.cpp).
-    void RecordsPrepare();
-    void RecordsBeat(State s);
-    void RecordsReceived(const lobby::Message& m);
-    bool RecordsWait();
-
     void StartMatch(bool rematch = false);
 
     void MaybeResolve();
@@ -491,22 +483,6 @@ private:
     int frozenFrames_ = 0;
     bool objectsReady_ = false;
     bool trainingPreset_ = false;
-
-    // Each player's recordings for the dummy's character (under mutex_), and
-    // the sets the battle plays once both are here.
-    struct HeldRecords {
-        std::vector<uint8_t> bytes;
-        uint32_t crc = 0;
-        uint64_t match = 0;
-    };
-
-    HeldRecords records_[kNumPlayers];
-    lobby::RecordsAssembly recordsIn_[kNumPlayers];
-    uint16_t recordsNext_[kNumPlayers] = {};
-    Clock::time_point recordsSentFrom_{};
-    Clock::time_point recordsWaitFrom_{};
-    bool recordsReady_ = false;
-    std::array<TrainingRecordSet, kNumPlayers> recordSets_{};
     MatchSetup loadedSetup_;
     static constexpr int kStartProbeFrames = 3;
     MatchTicket ticket_;

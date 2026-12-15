@@ -879,7 +879,6 @@ net.end.differ_start_both	Differing battle data detected. Both of you have mod p
 net.differ.unreadable_pak	a mod pak Polarity can't read
 net.differ.and	%s and %s
 net.training_off	Training tables are off in this version
-net.end.records	the Training recordings did not arrive
 net.end.could_not_start	could not start
 net.end.no_server	cannot reach the server %s (a firewall, antivirus or this network may block its port: allow StreetFighterV.exe, or try another network)
 net.end.no_room_answer	no answer from the room

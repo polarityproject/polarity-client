@@ -6,9 +6,7 @@
 
 #include "core/game.h"
 #include "mod/training_game.h"
-#include "mod/training_records.h"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -28,16 +26,10 @@ struct TrainingNetRegion {
 
 // Game thread, at the session's frozen start: both games set the same live
 // options and nobody holds the battle. `localPlayer` is this game's netplay
-// player (0 the host). `records`: each player's recordings for the dummy's
-// character; the menu owner's play (nullptr: each game keeps its own).
-// `localPlayer` -1: a spectator, which never holds the menu or keeps the
-// players' recordings as its own.
-void TrainingNetBegin(int localPlayer, const TrainingOptions& start, const std::array<TrainingRecordSet, kNumPlayers>* records);
+// player (0 the host), or -1 for a spectator, which never holds the menu.
+void TrainingNetBegin(int localPlayer, const TrainingOptions& start);
 void TrainingNetEnd();
 bool TrainingNetActive();
-// A recording runs (from Start Recording to its end). Replayed ticks then run
-// in full: its countdown and end run in a phase lean replays leave out.
-bool TrainingNetRecording();
 // The battle pad's directions and buttons this tick (pressed: only those new
 // since the tick before), from the tick's inputs: the same on both games.
 uint32_t TrainingNetPadKeys(int pad, bool pressed);
@@ -50,9 +42,9 @@ PackedInput TrainingNetLocalInput(PackedInput raw);
 // byte from both inputs and gives each fighter its player's input.
 void TrainingNetTick(FrameInputs* inputs);
 // Whether the last tick run has something that runs on confirmed ticks only
-// (the dummy as Dummy, CPU or Playback Recording, the held menu, a restart,
-// recording or recordings load waiting). False with the dummy Player
-// Controlled and the menu closed: those ticks run as in versus.
+// (the dummy as Dummy, CPU or Playback Recording, the held menu, a restart
+// waiting). False with the dummy Player Controlled and the menu closed: those
+// ticks run as in versus.
 bool TrainingNetNeedsConfirmed();
 // Whether any tick run since the last call needed confirmed ticks; clears it.
 bool TrainingNetTakeNeedSeen();
@@ -68,22 +60,9 @@ bool TrainingNetWatching();
 // character select over the held battle, then into Training again.
 bool TrainingNetTakeCharacterSelect();
 
-// What else the menu's sub-menus send when it closes.
-struct TrainingNetEdits {
-    const int32_t* recordBefore = nullptr; // the record options (24 each); nullptr: none edited
-    const int32_t* recordAfter = nullptr;
-    int recordKind = 0, recordSlot = -1; // a recording that starts instead of the action
-};
-
-// The menu closed: sends the options that changed, the sub-menus' edits,
-// then the action (or the recording's start).
-void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action,
-                           const TrainingNetEdits& edits = {});
-// Game thread: the game's Training asked for its pause menu (a recording
-// ended). Online it never opens: the recording joins the owner's set, and the
-// owner's Polarity menu opens instead. Returns false when no session is on.
-bool TrainingNetGamePause();
-// Tests (`nettraining hold|resume|restart|swap|characters|set <slot> <value>|record <index> <value>|recordstart <slot> <kind>`).
+// The menu closed: sends the options that changed, then the action.
+void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action);
+// Tests (`nettraining hold|resume|restart|swap|characters|set <slot> <value>`).
 void TrainingNetSendForTest(const char* what, int slot, int value);
 
 } // namespace sfv::mod

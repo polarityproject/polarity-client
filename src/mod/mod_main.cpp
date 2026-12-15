@@ -216,7 +216,6 @@ DWORD WINAPI ModMain(LPVOID self) {
     if (ConfigOnlineTraining()) {
         TrainingAiInstall(image);
         TrainingDummyInstall(image);
-        TrainingRecordsInstall(image);
     }
     CameraSetRollback(config.netplay.cameraRollback);
     if (config.netplay.skipLoadCallbacks) GameSetSkippedLoadCallbacks(GameDefaultSkippedLoadCallbacks());

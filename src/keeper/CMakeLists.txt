@@ -67,7 +67,6 @@ add_executable(polarity-keeper
   ${POLARITY_ROOT}/src/core/keeper_protocol.cpp
   ${POLARITY_ROOT}/src/core/keeper_words.cpp
   ${POLARITY_ROOT}/src/core/lobby.cpp
-  ${POLARITY_ROOT}/src/core/lobby_records.cpp
   ${POLARITY_ROOT}/src/core/spectate_relay.cpp
   ${POLARITY_ROOT}/src/core/state.cpp
   ${POLARITY_ROOT}/src/core/rules.cpp)
