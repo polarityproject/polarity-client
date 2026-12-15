@@ -464,7 +464,11 @@ Page TurnPage(Page from, int turn) {
     return static_cast<Page>(i);
 }
 
+// Every pad button and every keyboard key the game maps to one is up: the
+// press that opened the menu (Start, or Enter on a keyboard) does not also
+// close it.
 bool PadsUp() {
+    if (g_keyPad) return false;
     for (const PadInput& p : g_pads) {
         if (p.buttons || p.lt > XINPUT_GAMEPAD_TRIGGER_THRESHOLD || p.rt > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) return false;
     }
