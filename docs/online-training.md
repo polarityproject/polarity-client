@@ -383,6 +383,13 @@ What the save holds:
 - Two games on the Steam Deck playing and this PC watching, both healths on
   Normal 25%, both players mashing for 150 s: 6 KOs, on the same ticks on
   the spectator as on both players, 0 desyncs.
+- This PC hosting and the Steam Deck joining, both healths on Normal 25%,
+  this PC mashing, with a random menu action every 6 s (restarts, swaps,
+  Playback recordings, holds, option changes other than health and
+  status): 10 minutes, 84 actions, 22 KOs, 0 desyncs.
+- The same pair, the Deck leaving right after a KO: this PC's session ends
+  ("the other player left") and its game goes back to the main menu, as
+  after any leave.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),
