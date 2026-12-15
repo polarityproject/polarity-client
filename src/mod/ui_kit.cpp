@@ -780,6 +780,12 @@ void PromptLine(ImDrawList* d, ImFont* /*body*/, ImFont* bold, const std::string
     StageTextFit(d, bold, 20, 17, x, 855, left - 36 - x, kCream, text);
 }
 
+void PromptStripe(ImDrawList* d) {
+    const float y0 = 836, y1 = 900;
+    d->AddRectFilled(g_v.P(0, y0), g_v.P(1600, y1), Rgba(10, 12, 16, 184));
+    d->AddLine(g_v.P(0, y0), g_v.P(1600, y0), Rgba(236, 228, 206, 115), std::max(1.0f, g_v.L(1)));
+}
+
 float Modal(ImDrawList* d, ImFont* bold, ImFont* body, const ModalSpec& m, int* clicked) {
     UiSoundNoteModal();
     const ImVec2 screen = ImGui::GetIO().DisplaySize;

@@ -563,6 +563,7 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     if (g.sub == TrainingSub::CommandList) {
         if (TrainingCommandsDraw(f, d, kX0, kY0, kX1, y1)) LeaveSub();
         int clicked = -1;
+        PromptStripe(d);
         PromptLine(d, f.body, bold, "", look::kGold, "", {{"button_b", TR(Str::common_prompt_back)}}, &clicked);
         if (clicked == 0) LeaveSub();
         return;
@@ -637,7 +638,10 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     if (select) prompts.push_back({"button_a", TR(Str::common_prompt_select)});
     prompts.push_back({"button_b", TR(inSub ? Str::common_prompt_back : Str::common_prompt_close)});
     int clicked = -1;
-    if (!g.leaving) PromptLine(d, f.body, bold, "", look::kGold, on.hint, prompts, &clicked);
+    if (!g.leaving) {
+        PromptStripe(d);
+        PromptLine(d, f.body, bold, "", look::kGold, on.hint, prompts, &clicked);
+    }
     if (select && clicked == 0) Choose(on);
     else if (clicked >= 0 && inSub) LeaveSub();
     else if (clicked >= 0) Close(After::Nothing);

@@ -231,6 +231,9 @@ int StageTextFit(ImDrawList* d, ImFont* f, float size, float smallest, float x, 
 // enough to read on a Deck (16 px there), in cream.
 void PromptLine(ImDrawList* d, ImFont* body, ImFont* bold, const std::string& lead, ImU32 leadCol, const std::string& text,
                 const PromptList& prompts, int* clicked);
+// A dark band across the bottom under PromptLine, as the replay viewer's
+// stripe: for screens over a live battle.
+void PromptStripe(ImDrawList* d);
 
 // A modal: the screen dimmed, a glass pane with a header strip (a kicker in
 // gold, or red when `danger`; `aside` on the right) and a footer strip (a
