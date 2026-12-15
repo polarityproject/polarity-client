@@ -248,9 +248,10 @@ class Agent:
             out.append('copied the CJK font')
         return out
 
-    def launch(self):
+    def launch(self, args=()):
+        # args: game arguments after Steam's launch options (-applaunch only).
         steam = shutil.which('steam')
-        cmd = [steam, '-applaunch', APP_ID] if steam else ['xdg-open', f'steam://rungameid/{APP_ID}']
+        cmd = [steam, '-applaunch', APP_ID, *args] if steam else ['xdg-open', f'steam://rungameid/{APP_ID}']
         subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          start_new_session=True)
         return ' '.join(cmd)
@@ -308,7 +309,11 @@ class Agent:
             out.append('the game is running already')
             return {'output': '\n'.join(out)}
         timeout = int(q.get('timeout') or 240)
-        if not running and not self.start_first(timeout, out):
+        # Game arguments, such as -cfn: single words starting with '-'.
+        args = [str(a) for a in (q.get('args') or [])]
+        if any(not re.fullmatch(r'-[A-Za-z0-9_=.]+', a) for a in args):
+            return {'output': f'cannot start: bad game arguments {args}'}
+        if not running and not self.start_first(timeout, out, args):
             return {'output': '\n'.join(out)}
         if count > 1:
             self.start_copy(timeout, out)
@@ -349,12 +354,12 @@ class Agent:
                    f'({self.games()} running; see Polarity/logs/agent-launch.log)')
         return False
 
-    def start_first(self, timeout, out):
+    def start_first(self, timeout, out, args=()):
         # The first copy, through Steam; True once at its main menu.
         retries = 2
         start = time.time()
         mark = datetime.datetime.now().strftime('%H:%M:%S.%f')[:12]
-        out.append('launching: ' + self.launch())
+        out.append('launching: ' + self.launch(args))
         seen = False
         gone_since = None
         deadline = start + timeout
@@ -375,7 +380,7 @@ class Agent:
                         return False
                     retries -= 1
                     out.append(f'the game exited while starting; starting another ({2 - retries} of 2)')
-                    out.append('launching: ' + self.launch())
+                    out.append('launching: ' + self.launch(args))
                     seen, gone_since = False, None
                     deadline = time.time() + timeout
         out.append(f'not all started instances reached the main menu in {timeout} s')
