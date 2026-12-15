@@ -17,6 +17,7 @@
 #include "mod/training_records.h"
 #include "mod/training_game.h"
 #include "mod/training_menu.h"
+#include "mod/training_net.h"
 #include "mod/kab_actors.h"
 #include "mod/watch.h"
 #include "mod/log.h"
@@ -200,6 +201,7 @@ void TrainingCommand(const std::string&, std::stringstream& ss) {
             if (index >= 0 && index < static_cast<int>(s.size())) {
                 s[index] = value;
                 TrainingWriteShortcuts(s);
+                if (TrainingNetActive()) TrainingNetReadShortcuts();
             }
             std::string text;
             for (int32_t v : s) text += std::to_string(v) + " ";
