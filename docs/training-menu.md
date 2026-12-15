@@ -6,7 +6,9 @@ Dummy and Gauges. The game's screens behind its rows (Command List,
 Controller Setting, Version Select, Shortcut Settings, the recordings,
 Character / Stage Select) are Polarity sub-menus too: B goes back to the
 page, Start closes the menu. Save Status and Replay Saved Status act at once
-and close the menu.
+and close the menu. The line in the stripe at the bottom says what the
+focused row does (`training.hint.*` in `data/strings.tsv`), after the game's
+own descriptions.
 
 Code: `src/mod/training_menu.{h,cpp}` (the menu),
 `src/mod/training_pages.{h,cpp}` (the sub-menus' rows),

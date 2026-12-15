@@ -47,16 +47,27 @@ struct RecordPage {
     int replay;       // its replay interval option (-1 none)
     int mostReplay;   // the replay interval's largest value
     Str slowdownName; // the slowdown row's label
+    Str intervalHint, slowdownHint, replayHint;
 };
 
 const RecordPage* PageOf(TrainingSub sub) {
-    static const RecordPage kRecording{kKindPlayback, opt::kPlaybackSlots, opt::kRecordInterval, -1, -1, 0, Str::common_off};
-    static const RecordPage kRecordGuard{kKindGuard, opt::kGuardSlots, opt::kGuardInterval, opt::kGuardSlowdown, -1, 0, Str::training_row_guard_slowdown};
-    static const RecordPage kRecordWakeup{kKindWakeup, opt::kWakeupSlots, opt::kWakeupInterval, opt::kWakeupSlowdown, -1, 0,
-                                          Str::training_row_wakeup_slowdown};
-    static const RecordPage kPlayback{0, opt::kPlaybackSlots, -1, -1, opt::kPlaybackReplay, kMostPlaybackReplay, Str::common_off};
-    static const RecordPage kSetGuard{0, opt::kGuardSlots, -1, -1, opt::kGuardReplay, kMostActionReplay, Str::common_off};
-    static const RecordPage kSetWakeup{0, opt::kWakeupSlots, -1, -1, opt::kWakeupReplay, kMostActionReplay, Str::common_off};
+    using S = Str;
+    static const RecordPage kRecording{kKindPlayback, opt::kPlaybackSlots, opt::kRecordInterval, -1, -1, 0, S::common_off, S::training_hint_record_interval,
+                                       S::common_off, S::common_off};
+    static const RecordPage kRecordGuard{kKindGuard, opt::kGuardSlots, opt::kGuardInterval,
+                                         opt::kGuardSlowdown, -1, 0,
+                                         S::training_row_guard_slowdown, S::training_hint_action_interval, S::training_hint_guard_slowdown,
+                                         S::common_off};
+    static const RecordPage kRecordWakeup{kKindWakeup, opt::kWakeupSlots, opt::kWakeupInterval,
+                                          opt::kWakeupSlowdown, -1, 0,
+                                          S::training_row_wakeup_slowdown, S::training_hint_action_interval, S::training_hint_wakeup_slowdown,
+                                          S::common_off};
+    static const RecordPage kPlayback{0, opt::kPlaybackSlots, -1, -1, opt::kPlaybackReplay, kMostPlaybackReplay, S::common_off, S::common_off,
+                                      S::common_off, S::training_hint_playback_replay};
+    static const RecordPage kSetGuard{0, opt::kGuardSlots, -1, -1, opt::kGuardReplay, kMostActionReplay, S::common_off, S::common_off,
+                                      S::common_off, S::training_hint_guard_replay};
+    static const RecordPage kSetWakeup{0, opt::kWakeupSlots, -1, -1, opt::kWakeupReplay, kMostActionReplay, S::common_off, S::common_off,
+                                       S::common_off, S::training_hint_wakeup_replay};
     switch (sub) {
         case TrainingSub::Recording: return &kRecording;
         case TrainingSub::RecordGuard: return &kRecordGuard;
@@ -84,13 +95,21 @@ void RecordRows(const RecordPage& p, const TrainingEdits& e, std::vector<Trainin
     if (p.kind == kKindPlayback) {
         rows->push_back(ValueRow(Str::training_row_start_mode, TR(o[opt::kStartMode] ? Str::training_value_automatic : Str::training_value_button_input),
                                  kIdStartMode));
+        rows->back().hint = TR(Str::training_hint_start_mode);
     }
     if (p.interval >= 0) {
         const int* steps = p.kind == kKindPlayback ? kRecordIntervals : kActionIntervals;
         rows->push_back(ValueRow(Str::training_row_interval, std::to_string(steps[std::clamp(o[p.interval], 0, 2)]), kIdInterval));
+        rows->back().hint = TR(p.intervalHint);
     }
-    if (p.slowdown >= 0) rows->push_back(ValueRow(p.slowdownName, TR(o[p.slowdown] ? Str::common_on : Str::common_off), kIdSlowdown));
-    if (p.replay >= 0) rows->push_back(ValueRow(Str::training_row_replay_interval, std::to_string(o[p.replay]), kIdReplay));
+    if (p.slowdown >= 0) {
+        rows->push_back(ValueRow(p.slowdownName, TR(o[p.slowdown] ? Str::common_on : Str::common_off), kIdSlowdown));
+        rows->back().hint = TR(p.slowdownHint);
+    }
+    if (p.replay >= 0) {
+        rows->push_back(ValueRow(Str::training_row_replay_interval, std::to_string(o[p.replay]), kIdReplay));
+        rows->back().hint = TR(p.replayHint);
+    }
     for (int s = 0; s < kSlots; s++) {
         const int frames = e.frames[static_cast<size_t>(p.slots + s)];
         TrainingSubRow r;
@@ -102,9 +121,11 @@ void RecordRows(const RecordPage& p, const TrainingEdits& e, std::vector<Trainin
             r.hint = TR(Str::training_hint_record_slot);
         } else if (!frames) {
             r.value = TR(Str::training_value_empty);
+            r.hint = TR(Str::training_hint_slot_empty);
             r.dim = true;
         } else {
             r.value = TR(o[p.slots + s] ? Str::common_on : Str::common_off);
+            r.hint = TR(Str::training_hint_slot_play);
             r.steps = true;
         }
         rows->push_back(std::move(r));
@@ -114,10 +135,19 @@ void RecordRows(const RecordPage& p, const TrainingEdits& e, std::vector<Trainin
 struct ShortcutRow {
     int index;
     Str label;
+    Str hint; // the button it puts the setting on
 };
 
 constexpr ShortcutRow kShortcutRows[] = {
-    {shortcut::kRestart, Str::training_row_restart}, {shortcut::kStatus, Str::training_row_status}, {shortcut::kState, Str::training_row_state}, {shortcut::kGuard, Str::training_row_guard}, {shortcut::kRecovery, Str::training_row_recovery}, {shortcut::kCounter, Str::training_row_counter}, {shortcut::kDummyCpu, Str::training_row_dummy_cpu}, {shortcut::kSaveStatus, Str::training_row_save_status}, {shortcut::kReplayStatus, Str::training_row_replay_status}};
+    {shortcut::kRestart, Str::training_row_restart, Str::training_hint_short_restart},
+    {shortcut::kStatus, Str::training_row_status, Str::training_hint_short_status},
+    {shortcut::kState, Str::training_row_state, Str::training_hint_short_state},
+    {shortcut::kGuard, Str::training_row_guard, Str::training_hint_short_guard},
+    {shortcut::kRecovery, Str::training_row_recovery, Str::training_hint_short_recovery},
+    {shortcut::kCounter, Str::training_row_counter, Str::training_hint_short_counter},
+    {shortcut::kDummyCpu, Str::training_row_dummy_cpu, Str::training_hint_short_dummy_cpu},
+    {shortcut::kSaveStatus, Str::training_row_save_status, Str::training_hint_short_save_status},
+    {shortcut::kReplayStatus, Str::training_row_replay_status, Str::training_hint_short_replay_status}};
 
 // The Button Settings rows in the game's order: functions by index.
 struct KeyRow {
@@ -142,6 +172,15 @@ void StepKey(KeyConfig* k, int function, int delta) {
     }
     (*k)[static_cast<size_t>(function)] = next;
     (*k)[kKeyTypeAt] = kKeyCustom;
+}
+
+TrainingSubRow ActionRow(Str label, Str hint, int id, bool gapBefore = false) {
+    TrainingSubRow r;
+    r.label = TR(label);
+    r.hint = TR(hint);
+    r.id = id;
+    r.gapBefore = gapBefore;
+    return r;
 }
 
 } // namespace
@@ -221,10 +260,9 @@ std::vector<TrainingSubRow> TrainingSubRows(TrainingSub sub, const TrainingEdits
             if (!e.haveShortcuts) break;
             for (const ShortcutRow& s : kShortcutRows) {
                 rows.push_back(ValueRow(s.label, TR(e.shortcuts[static_cast<size_t>(s.index)] ? Str::common_on : Str::common_off), s.index));
+                rows.back().hint = TR(s.hint);
             }
-            rows.push_back(ValueRow(Str::training_row_defaults, {}, kIdDefaults));
-            rows.back().steps = false;
-            rows.back().gapBefore = true;
+            rows.push_back(ActionRow(Str::training_row_defaults, Str::training_hint_shortcut_defaults, kIdDefaults, true));
             break;
         case TrainingSub::Versions: {
             if (!e.haveVersions) break;

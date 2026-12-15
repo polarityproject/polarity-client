@@ -77,6 +77,7 @@ struct OptionSpec {
     TrainingOption option;
     Str label;
     std::vector<Str> values;
+    Str hint;
 };
 
 constexpr int kCpuLevels = 8;
@@ -91,28 +92,28 @@ const std::vector<OptionSpec>& Specs() {
     static const std::vector<Str> kVTimer{Str::training_value_normal, Str::training_value_min_start, Str::training_value_infinite};
     static const std::vector<Str> kOnOff{Str::common_off, Str::common_on};
     static const std::vector<OptionSpec> specs{
-        {O::KeyDisplay, Str::training_row_key_display, kOnOff},
-        {O::AttackData, Str::training_row_attack_data, kOnOff},
-        {O::Side, Str::training_row_side, {Str::training_value_left_side, Str::training_value_right_side}},
-        {O::StartPosition, Str::training_row_start_position, {Str::training_value_left_corner, Str::training_value_center, Str::training_value_right_corner}},
-        {O::Status, Str::training_row_status, {Str::training_value_dummy, Str::training_value_cpu, Str::training_value_player, Str::training_value_playback}},
-        {O::State, Str::training_row_state, {Str::training_value_stand, Str::training_value_crouch, Str::training_value_jump}},
-        {O::Guard, Str::training_row_guard, {Str::training_value_no_guard, Str::training_value_first_attack, Str::training_value_after_first, Str::training_value_guard_all, Str::training_value_random}},
-        {O::Recovery, Str::training_row_recovery, {Str::training_value_no_recovery, Str::training_value_normal_recovery, Str::training_value_back_recovery, Str::training_value_random}},
-        {O::Counter, Str::training_row_counter, {Str::training_value_normal, Str::common_on, Str::training_value_random}},
-        {O::Stun, Str::training_row_stun, {Str::training_value_normal, Str::training_value_no_stun, Str::training_value_stun_next}},
-        {O::CpuLevel, Str::training_row_cpu_level, {}},
-        {O::Health1P, Str::training_row_health_1p, kHealth},
-        {O::Critical1P, Str::training_row_critical_1p, kCritical},
-        {O::VGauge1P, Str::training_row_vgauge_1p, kVGauge},
-        {O::VTimer1P, Str::training_row_vtimer_1p, kVTimer},
-        {O::Health2P, Str::training_row_health_2p, kHealth},
-        {O::Critical2P, Str::training_row_critical_2p, kCritical},
-        {O::VGauge2P, Str::training_row_vgauge_2p, kVGauge},
-        {O::VTimer2P, Str::training_row_vtimer_2p, kVTimer},
-        {O::PlaybackInfo, Str::training_row_playback_info, kOnOff},
-        {O::FrameColor, Str::training_row_frame_color, kOnOff},
-        {O::GuardSwitch, Str::training_row_guard_switch, {Str::training_value_apply, Str::training_value_cancel, Str::training_value_random}},
+        {O::KeyDisplay, Str::training_row_key_display, kOnOff, Str::training_hint_key_display},
+        {O::AttackData, Str::training_row_attack_data, kOnOff, Str::training_hint_attack_data},
+        {O::Side, Str::training_row_side, {Str::training_value_left_side, Str::training_value_right_side}, Str::training_hint_side},
+        {O::StartPosition, Str::training_row_start_position, {Str::training_value_left_corner, Str::training_value_center, Str::training_value_right_corner}, Str::training_hint_start_position},
+        {O::Status, Str::training_row_status, {Str::training_value_dummy, Str::training_value_cpu, Str::training_value_player, Str::training_value_playback}, Str::training_hint_status},
+        {O::State, Str::training_row_state, {Str::training_value_stand, Str::training_value_crouch, Str::training_value_jump}, Str::training_hint_state},
+        {O::Guard, Str::training_row_guard, {Str::training_value_no_guard, Str::training_value_first_attack, Str::training_value_after_first, Str::training_value_guard_all, Str::training_value_random}, Str::training_hint_guard},
+        {O::Recovery, Str::training_row_recovery, {Str::training_value_no_recovery, Str::training_value_normal_recovery, Str::training_value_back_recovery, Str::training_value_random}, Str::training_hint_recovery},
+        {O::Counter, Str::training_row_counter, {Str::training_value_normal, Str::common_on, Str::training_value_random}, Str::training_hint_counter},
+        {O::Stun, Str::training_row_stun, {Str::training_value_normal, Str::training_value_no_stun, Str::training_value_stun_next}, Str::training_hint_stun},
+        {O::CpuLevel, Str::training_row_cpu_level, {}, Str::training_hint_cpu_level},
+        {O::Health1P, Str::training_row_health_1p, kHealth, Str::training_hint_health_1p},
+        {O::Critical1P, Str::training_row_critical_1p, kCritical, Str::training_hint_critical_1p},
+        {O::VGauge1P, Str::training_row_vgauge_1p, kVGauge, Str::training_hint_vgauge_1p},
+        {O::VTimer1P, Str::training_row_vtimer_1p, kVTimer, Str::training_hint_vtimer_1p},
+        {O::Health2P, Str::training_row_health_2p, kHealth, Str::training_hint_health_2p},
+        {O::Critical2P, Str::training_row_critical_2p, kCritical, Str::training_hint_critical_2p},
+        {O::VGauge2P, Str::training_row_vgauge_2p, kVGauge, Str::training_hint_vgauge_2p},
+        {O::VTimer2P, Str::training_row_vtimer_2p, kVTimer, Str::training_hint_vtimer_2p},
+        {O::PlaybackInfo, Str::training_row_playback_info, kOnOff, Str::training_hint_playback_info},
+        {O::FrameColor, Str::training_row_frame_color, kOnOff, Str::training_hint_frame_color},
+        {O::GuardSwitch, Str::training_row_guard_switch, {Str::training_value_apply, Str::training_value_cancel, Str::training_value_random}, Str::training_hint_guard_switch},
     };
     return specs;
 }
@@ -189,6 +190,7 @@ Row ValueRow(TrainingOption o, const TrainingOptions& options) {
     r.option = o;
     r.label = TR(SpecOf(o).label);
     r.value = ValueText(o, options[static_cast<size_t>(o)]);
+    r.hint = TR(SpecOf(o).hint);
     return r;
 }
 
@@ -206,8 +208,8 @@ Row GameRow(Str label, int item, Str hint) {
     return r;
 }
 
-Row SubRow(Str label, TrainingSub sub) {
-    Row r = ActionRow(label, Action::Sub);
+Row SubRow(Str label, TrainingSub sub, Str hint) {
+    Row r = ActionRow(label, Action::Sub, TR(hint));
     r.sub = sub;
     return r;
 }
@@ -241,14 +243,14 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
                 rows.push_back(ActionRow(Str::training_row_characters, Action::CharaSelect, TR(Str::training_hint_characters)));
             }
             if (!online) {
-                rows.push_back(SubRow(Str::training_row_version, TrainingSub::Versions));
+                rows.push_back(SubRow(Str::training_row_version, TrainingSub::Versions, Str::training_hint_version));
                 rows.push_back(ActionRow(Str::training_row_chara_select, Action::CharaSelect, TR(Str::training_hint_chara_select)));
             }
             for (O v : {O::StartPosition, O::Side, O::AttackData, O::FrameColor, O::KeyDisplay}) rows.push_back(ValueRow(v, o));
-            rows.push_back(SubRow(Str::training_row_command_list, TrainingSub::CommandList));
-            rows.push_back(SubRow(Str::training_row_controller, TrainingSub::Controller));
+            rows.push_back(SubRow(Str::training_row_command_list, TrainingSub::CommandList, Str::training_hint_command_list));
+            rows.push_back(SubRow(Str::training_row_controller, TrainingSub::Controller, Str::training_hint_controller_menu));
             if (online) break;
-            rows.push_back(SubRow(Str::training_row_shortcuts, TrainingSub::Shortcuts));
+            rows.push_back(SubRow(Str::training_row_shortcuts, TrainingSub::Shortcuts, Str::training_hint_shortcuts));
             rows.push_back(GameRow(Str::training_row_save_status, item::kSaveState, Str::training_hint_save_status));
             rows.push_back(GameRow(Str::training_row_replay_status, item::kReplayState, Str::training_hint_replay_status));
             break;
@@ -257,15 +259,15 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
             switch (static_cast<TrainingStatus>(o[static_cast<size_t>(O::Status)])) {
                 case TrainingStatus::Dummy:
                     for (O v : {O::State, O::Guard, O::GuardSwitch, O::Recovery, O::Counter, O::Stun}) rows.push_back(ValueRow(v, o));
-                    rows.push_back(SubRow(Str::training_row_record_wakeup, TrainingSub::RecordWakeup));
-                    rows.push_back(SubRow(Str::training_row_record_guard, TrainingSub::RecordGuard));
-                    rows.push_back(SubRow(Str::training_row_set_wakeup, TrainingSub::SetWakeup));
-                    rows.push_back(SubRow(Str::training_row_set_guard, TrainingSub::SetGuard));
+                    rows.push_back(SubRow(Str::training_row_record_wakeup, TrainingSub::RecordWakeup, Str::training_hint_record_wakeup));
+                    rows.push_back(SubRow(Str::training_row_record_guard, TrainingSub::RecordGuard, Str::training_hint_record_guard));
+                    rows.push_back(SubRow(Str::training_row_set_wakeup, TrainingSub::SetWakeup, Str::training_hint_set_wakeup));
+                    rows.push_back(SubRow(Str::training_row_set_guard, TrainingSub::SetGuard, Str::training_hint_set_guard));
                     break;
                 case TrainingStatus::Cpu: rows.push_back(ValueRow(O::CpuLevel, o)); break;
                 case TrainingStatus::Playback:
-                    rows.push_back(SubRow(Str::training_row_recording, TrainingSub::Recording));
-                    rows.push_back(SubRow(Str::training_row_playback, TrainingSub::Playback));
+                    rows.push_back(SubRow(Str::training_row_recording, TrainingSub::Recording, Str::training_hint_recording));
+                    rows.push_back(SubRow(Str::training_row_playback, TrainingSub::Playback, Str::training_hint_playback));
                     rows.push_back(ValueRow(O::PlaybackInfo, o));
                     break;
                 default: break;
@@ -286,7 +288,10 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
     rows.back().gapBefore = true;
     rows.push_back(ActionRow(online ? Str::training_row_leave_session : inRoom ? Str::training_row_custom_room
                                                                                : Str::training_row_main_menu,
-                             Action::Leave));
+                             Action::Leave,
+                             TR(online   ? Str::training_hint_leave_session
+                                : inRoom ? Str::training_hint_custom_room
+                                         : Str::training_hint_main_menu)));
     return rows;
 }
 

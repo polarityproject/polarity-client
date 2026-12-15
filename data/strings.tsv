@@ -1079,6 +1079,61 @@ training.hint.chara_select	Pick the stage and both characters, then Training sta
 training.hint.record_slot	Starts recording into this slot.
 training.hint.versions	The battle restarts with these when the menu closes.
 training.hint.controller	Left and right change the button.
+training.hint.shortcut_defaults	Turns every shortcut off.
+training.hint.start_mode	With Button Input, recording starts when you press a button.
+training.hint.record_interval	How long to wait before recording starts. 0 starts at once.
+training.hint.action_interval	How long to wait before recording starts.
+training.hint.wakeup_slowdown	With On, wake-up is slower while recording, which leaves more room for a reversal.
+training.hint.guard_slowdown	With On, guard recovery is slower while recording, which leaves more room for a reversal.
+training.hint.wakeup_replay	Frames between getting up and the recording playing.
+training.hint.playback_replay	Frames between one playback and the next.
+training.hint.guard_replay	Frames between the end of the guard and the recording playing.
+training.hint.slot_play	With On, the dummy may play this recording. Charge moves need no charge.
+training.hint.slot_empty	Nothing is recorded in this slot.
+training.hint.short_restart	With On, LS restarts the battle with the current settings.
+training.hint.short_status	With On, RS changes the Status.
+training.hint.short_state	With On, up on RS changes the dummy's State.
+training.hint.short_guard	With On, right on RS changes the dummy's Guard.
+training.hint.short_recovery	With On, down on RS changes the dummy's Recovery.
+training.hint.short_counter	With On, left on RS changes the Counter setting.
+training.hint.short_dummy_cpu	With On, RS moves the dummy and makes it guard.
+training.hint.short_save_status	With On, RS saves the status.
+training.hint.short_replay_status	With On, LS replays the saved status.
+training.hint.start_position	Where both fighters start.
+training.hint.side	The side P1 starts on.
+training.hint.attack_data	Shows the damage, stun and combo of each attack on the opponent.
+training.hint.frame_color	A recovering fighter turns blue if they recover first, red if they recover last.
+training.hint.key_display	Shows the pad inputs on screen.
+training.hint.version	Picks each fighter's V-Skill and V-Trigger.
+training.hint.command_list	Both fighters' moves.
+training.hint.controller_menu	Sets which button does what.
+training.hint.shortcuts	Turns on the buttons that change a setting without this menu.
+training.hint.status	What P2's fighter does.
+training.hint.state	The dummy stands, crouches or jumps.
+training.hint.guard	When the dummy guards.
+training.hint.guard_switch	Whether the dummy switches between standing and crouching guard.
+training.hint.recovery	How the dummy gets up. It never quick-rises from a hard knockdown.
+training.hint.counter	With On, every hit on the dummy is a Counter Hit.
+training.hint.stun	Whether the dummy can be stunned.
+training.hint.record_wakeup	Records the dummy's actions after a knockdown. Charge moves need no charge.
+training.hint.record_guard	Records the dummy's actions after guarding. Charge moves need no charge.
+training.hint.set_wakeup	The recordings the dummy may play after a knockdown, one at random.
+training.hint.set_guard	The recordings the dummy may play after guarding, one at random.
+training.hint.cpu_level	How strong the CPU plays.
+training.hint.recording	Records actions for P2's fighter to play back.
+training.hint.playback	Which recordings P2's fighter plays, and how.
+training.hint.playback_info	Shows which recording is playing.
+training.hint.health_1p	How P1's health gauge behaves.
+training.hint.critical_1p	How P1's Critical Gauge fills.
+training.hint.vgauge_1p	How P1's V-Gauge fills.
+training.hint.vtimer_1p	How P1's V-Timer runs. Only fighters whose V-Trigger drains use it.
+training.hint.health_2p	How P2's health gauge behaves.
+training.hint.critical_2p	How P2's Critical Gauge fills.
+training.hint.vgauge_2p	How P2's V-Gauge fills.
+training.hint.vtimer_2p	How P2's V-Timer runs. Only fighters whose V-Trigger drains use it.
+training.hint.main_menu	Leaves Training for the main menu.
+training.hint.custom_room	Leaves Training for the room.
+training.hint.leave_session	Ends the session for both players.
 training.select.dummy	Dummy
 training.cmd.side_1p	1P %s
 training.cmd.side_2p	2P %s
