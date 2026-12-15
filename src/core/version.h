@@ -6,6 +6,6 @@
 
 namespace sfv {
 
-constexpr const char* kPolarityVersion = "0.4.6";
+constexpr const char* kPolarityVersion = "0.5.0";
 
 } // namespace sfv

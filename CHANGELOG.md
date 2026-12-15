@@ -7,14 +7,37 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-15
 
-Fewer corrections in online matches: your game now tells your opponent's
-what you press as soon as you press it, so their game guesses your next
-move right more often.
+Polarity's own training menu, and Training with a friend online: a custom
+room's table can play Training instead of a set. A Connect to CFN tile
+restarts the game without Polarity to play on Capcom's servers. Online
+matches need fewer corrections, because your game tells your opponent's what
+you press as soon as you press it. 0.5.0 plays only 0.5.0.
 
 ### Added
 
+- The Polarity training menu. Start in Training opens it in place of the
+  game's pause menu. It has the game's options on three pages (Basic, Dummy
+  and Gauges) and its own versions of the game's screens: Version Select,
+  the recording pages, Shortcut Settings, Controller Setting and the Command
+  List. Character / Stage Select opens Polarity's select screen and starts
+  Training over with the new picks, without going back to the game's menus.
+  The frame meter and hitbox switches are on the Basic page. To use the
+  game's menu instead, set Polarity settings › TRAINING › Training menu to
+  Game.
+- Online Training. Set a table's Mode to Training in Customize Tables, and
+  the two seated players play Training together, each with one fighter.
+  The player with the menu (P1 first) pauses both games. Swap Players gives
+  the left fighter and the menu to the other player, who sees "You are now
+  in control of P1." Character Select lets both players pick again. With
+  Restart Battle turned on in Shortcut Settings, the menu holder can restart
+  the battle by clicking the left stick. Spectators can watch.
+- A Connect to CFN tile on the hub restarts the game without Polarity, so
+  it can play on Capcom's servers again. Start the game from Steam to play
+  with Polarity. To start without Polarity every time, turn off Polarity
+  settings › STARTUP › Start with Polarity, or add `-cfn` to the game's
+  launch options in Steam.
 - Input hints. During a fight, Polarity reads your pad or keyboard every
   2 ms and sends your opponent each change before your game reads it. Their
   game predicts with it, and fixes a wrong guess at once instead of a few
