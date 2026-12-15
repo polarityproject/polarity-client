@@ -33,13 +33,21 @@ exists, both games set the same start options: the game's Training defaults
 with Status at Player Controlled. Both frozen starts then agree, whatever
 each save holds.
 
+Player Controlled hands the dummy to the second pad, and the game checks
+that pad (rva 0x4D1A30, called from 0x3CAC9E) at the start and after each
+resume. On a machine with one pad it posts "No controller found for P2"
+(`Notice_INFO_0007`). Online the dummy's input comes from the session, so
+from the session's jump into Training that check answers connected
+(`training_game.cpp`).
+
 ## The menu
 
 P1 holds the training menu first. Its Start pauses both games; the other
 game shows "The other player is in the training menu." Online the menu has
 no Dummy page. The Basic page has Restart Battle, Swap Players, Character
 Select, Start Position, Side, Attack Data, Frame Adv in Color, Key Display,
-Command List, Controller Setting and Shortcut Settings. The Gauges page is
+Frame meter, Hitboxes, Command List, Controller Setting and Shortcut
+Settings. The Gauges page is
 as offline. Controller Setting changes the player's own Button
 Settings; netplay sends the mapped input. Closing the menu sends the options
 that changed, then Resume, Restart, Swap or Character Select.

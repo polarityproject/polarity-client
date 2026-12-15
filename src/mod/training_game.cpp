@@ -5,9 +5,12 @@
 #include "mod/flow.h"
 #include "mod/log.h"
 #include "mod/sfv_offsets.h"
+#include "mod/training_hud.h"
+#include "mod/training_net.h"
 #include "mod/ue4.h"
 
 #include <MinHook.h>
+#include <intrin.h>
 
 #include <atomic>
 #include <cstring>
@@ -99,7 +102,17 @@ struct BattleCommand {
     int32_t command, arg, players, pad;
 };
 
+// When the dummy's mode hands it to the second pad, the game checks that pad
+// (rva 0x4D1A30, the return at 0x3CAC9E) and posts "No controller found for
+// P2" (Notice_INFO_0007) without one: online at the start and after every
+// resume. Online the dummy's input comes from the session, so the check
+// answers connected.
+constexpr game::CodeSite kPadConnected{
+    "input manager pad connected", 0x4D1A30, {0x33, 0xC0, 0x83, 0xFA, 0x01, 0x77, 0x18, 0x4C, 0x8B, 0x41, 0x08, 0x4D, 0x85, 0xC0, 0x74, 0x0F}};
+constexpr uint32_t kSecondPadCheckReturn = 0x3CAC9E;
+
 using CtorFn = void* (*)(uint8_t*);
+using PadConnectedFn = int32_t (*)(void* manager, int pad);
 using DtorFn = void (*)(uint8_t*);
 using ApplyFn = void (*)(uint8_t*);
 using SetOptionFn = void (*)(GameArray*, const uint8_t*, int);
@@ -127,6 +140,7 @@ std::atomic<bool (*)()> g_pauseHandler{nullptr};
 DecideFn g_decide = nullptr;
 DecideFn g_closeMenu = nullptr;
 CursorItemFn g_origCursorItem = nullptr;
+PadConnectedFn g_origPadConnected = nullptr;
 std::atomic<int> g_forcedItem{-1};
 std::atomic<bool> g_ignorePauses{false};
 RecordStartFn g_recordStart = nullptr;
@@ -139,6 +153,11 @@ std::atomic<bool> g_gameMenuUp{false};
 std::atomic<int> g_menuFollow{0};
 
 uint32_t PauseFlags();
+
+int32_t PadConnectedDetour(void* manager, int pad) {
+    const bool notice = reinterpret_cast<uintptr_t>(_ReturnAddress()) == g_base + kSecondPadCheckReturn;
+    return notice && (TrainingHudOnline() || TrainingNetActive()) ? 1 : g_origPadConnected(manager, pad);
+}
 
 // The game's pause menu queues pause requests (closing it sends one off), and
 // the battle's scheduler delivers them in the next update: online, on one
@@ -372,6 +391,8 @@ bool TrainingGameInstall(const GameImage& image, const SfvGame* game) {
         Log("training: hook failed: the game's own training menu stays");
         return false;
     }
+    if (!Hook(image, kPadConnected, reinterpret_cast<void*>(&PadConnectedDetour), reinterpret_cast<void**>(&g_origPadConnected)))
+        Log("training: hook failed: online Training can show \"No controller found for P2\"");
     return true;
 }
 
