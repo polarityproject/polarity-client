@@ -79,7 +79,11 @@ constexpr uint32_t kSecondPadCheckReturn = 0x3CAC9E;
 // Pausing hands the controller's component at +0x48 an event (rva 0x3D39E0):
 // for the pause event (its type at rva 0x3A652C0, words +8 = 0, +0xC = on) it
 // ends a Playback recording. Online the game's pauses are left out
-// (training_game.h), so a pause during a recording sends it from here.
+// (training_game.h), so a pause during a recording sends it from here. The
+// handler also takes the battle's events: one sets the controller waiting for
+// the dummy to get up (state 14, at 0x3D3C22). Those come from each tick, the
+// predicted ones too, so online they take effect on confirmed ticks only, as
+// the tasks do.
 constexpr game::CodeSite kEventHandler{
     "dummy event handler", 0x3D39E0, {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x55, 0x57, 0x41, 0x55, 0x41, 0x56}};
 constexpr uint32_t kPauseEventType = 0x3A652C0;
@@ -101,6 +105,22 @@ constexpr uint32_t kPlayerRecords = 0x2F85B0;
 constexpr size_t kComponentsAt = 0xE8;
 constexpr size_t kControlSize = 8;
 constexpr const char* kControlNames[] = {"training.ctrl.0", "training.ctrl.1"};
+
+// The playback component (vtable rva 0x2C72AF0, built at rva 0x4A3DF0) plays
+// a recorded action or Playback slot into the dummy's input: each tick its play
+// step (vtable[3], rva 0x4C0020) reads the slot's frame at +0xF8, and a task
+// it registers (rva 0x4BFBA0) moves +0xF8 on unless +0x108 is set. The game's
+// rollback leaves the component out, so a game that ran more ticks on
+// predictions played the action further ahead. Its play fields (+0xF8 frame,
+// +0xFC slot, +0x100 side, +0x104 the record tick's skip, +0x108 advanced) are
+// rollback regions too (`training.play.N`).
+constexpr game::CodeSite kUnitCtor{
+    "playback component constructor", 0x4A3DF0, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0xE8, 0x02, 0x54, 0xFD, 0xFF, 0x48, 0x8D}};
+constexpr game::CodeSite kUnitDtor{
+    "playback component destructor", 0x4A5E20, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8D, 0x05, 0xBF, 0xCC, 0x7C}};
+constexpr uint32_t kUnitVtable = 0x2C72AF0;
+constexpr size_t kUnitPlayAt = 0xF8, kUnitPlaySize = 0x14;
+constexpr const char* kUnitNames[] = {"training.play.0", "training.play.1", "training.play.2", "training.play.3"};
 
 using PlayerRecordsFn = uint8_t* (*)(uint8_t* components);
 
@@ -145,6 +165,11 @@ CtorFn g_origCtor = nullptr;
 DtorFn g_origDtor = nullptr;
 std::mutex g_mutex;
 uint8_t* g_controller = nullptr;
+uint8_t* g_units[std::size(kUnitNames)] = {};
+using UnitCtorFn = uint8_t* (*)(uint8_t*);
+using UnitDtorFn = uint8_t* (*)(uint8_t*, uint32_t);
+UnitCtorFn g_origUnitCtor = nullptr;
+UnitDtorFn g_origUnitDtor = nullptr;
 CheckCtorFn g_origCheckCtor = nullptr;
 CheckDtorFn g_origCheckDtor = nullptr;
 uint8_t* g_check = nullptr;
@@ -161,6 +186,7 @@ using RecordTickFn = void (*)(uint8_t* component, const uint32_t* inputs);
 RecordTickFn g_origRecordTick = nullptr;
 using EventFn = void (*)(uint8_t* component, void* event);
 EventFn g_origPhaseEvent = nullptr;
+EventFn g_origEventHandler = nullptr;
 using PadKeysFn = uint32_t (*)(void* manager, int pad, void* filter);
 PadKeysFn g_origPadPressed = nullptr;
 PadKeysFn g_origPadHeld = nullptr;
@@ -176,6 +202,33 @@ uint8_t* CtorDetour(uint8_t* self) {
     std::lock_guard lock(g_mutex);
     g_controller = self;
     return r;
+}
+
+bool IsUnit(const uint8_t* p) {
+    return p && IsReadable(p, kUnitPlayAt + kUnitPlaySize) && *reinterpret_cast<const uintptr_t*>(p) == g_base + kUnitVtable;
+}
+
+uint8_t* UnitCtorDetour(uint8_t* self) {
+    uint8_t* r = g_origUnitCtor(self);
+    std::lock_guard lock(g_mutex);
+    for (uint8_t*& u : g_units) {
+        if (!u) {
+            u = self;
+            return r;
+        }
+    }
+    Log("training dummy: more than %zu playback components; the newest stays out of the rollback state", std::size(g_units));
+    return r;
+}
+
+uint8_t* UnitDtorDetour(uint8_t* self, uint32_t flags) {
+    {
+        std::lock_guard lock(g_mutex);
+        for (uint8_t*& u : g_units) {
+            if (u == self) u = nullptr;
+        }
+    }
+    return g_origUnitDtor(self, flags);
 }
 
 void DtorDetour(uint8_t* self) {
@@ -228,6 +281,10 @@ void RecordTickDetour(uint8_t* component, const uint32_t* inputs) {
 
 void PhaseEventDetour(uint8_t* component, void* event) {
     if (!TrainingAiSkipsTick()) g_origPhaseEvent(component, event);
+}
+
+void EventHandlerDetour(uint8_t* component, void* event) {
+    if (!TrainingAiSkipsTick()) g_origEventHandler(component, event);
 }
 
 bool IsCheck(const uint8_t* p) {
@@ -311,6 +368,15 @@ bool TrainingDummyInstall(const GameImage& image) {
     }
     if (!Hook(image, kResetCallback, reinterpret_cast<void*>(&ResetCallbackDetour), reinterpret_cast<void**>(&g_origResetCallback)))
         Log("training dummy: hook failed: a reset outside the battle's ticks can clear one game's input ring");
+    if (!Hook(image, kUnitDtor, reinterpret_cast<void*>(&UnitDtorDetour), reinterpret_cast<void**>(&g_origUnitDtor)) ||
+        !Hook(image, kUnitCtor, reinterpret_cast<void*>(&UnitCtorDetour), reinterpret_cast<void**>(&g_origUnitCtor))) {
+        Log("training dummy: hook failed: the playback component stays out of online Training's rollback state");
+        return false;
+    }
+    if (!Hook(image, kEventHandler, reinterpret_cast<void*>(&EventHandlerDetour), reinterpret_cast<void**>(&g_origEventHandler))) {
+        Log("training dummy: hook failed: the dummy's wake-up actions stay out of online Training's rollback state");
+        return false;
+    }
     return true;
 }
 
@@ -320,9 +386,7 @@ bool TrainingDummyPause() {
         std::lock_guard lock(g_mutex);
         if (IsController(g_controller)) controller = g_controller;
     }
-    if (!controller || std::memcmp(reinterpret_cast<void*>(g_base + kEventHandler.rva), kEventHandler.bytes, sizeof(kEventHandler.bytes)) != 0) {
-        return false;
-    }
+    if (!controller || !g_origEventHandler) return false;
 
     struct PauseEvent {
         const void* const* vtable;
@@ -334,8 +398,7 @@ bool TrainingDummyPause() {
     static const TypeFn typeOf = [](const PauseEvent*) -> const void* { return reinterpret_cast<const void*>(g_base + kPauseEventType); };
     static const void* const vtable[] = {reinterpret_cast<const void*>(typeOf)};
     PauseEvent event{vtable, 0, 1};
-    using HandlerFn = void (*)(uint8_t* component, PauseEvent* event);
-    reinterpret_cast<HandlerFn>(g_base + kEventHandler.rva)(controller + kEventComponentAt, &event);
+    g_origEventHandler(controller + kEventComponentAt, &event);
     return true;
 }
 
@@ -372,6 +435,9 @@ std::vector<TrainingDummyRegion> TrainingDummyRegions() {
     std::lock_guard lock(g_mutex);
     std::vector<TrainingDummyRegion> out;
     if (IsCheck(g_check)) out.push_back({"training.ctrlcheck", g_check + kCheckFieldsAt, kCheckFieldsSize});
+    for (size_t i = 0; i < std::size(g_units); i++) {
+        if (IsUnit(g_units[i])) out.push_back({kUnitNames[i], g_units[i] + kUnitPlayAt, kUnitPlaySize});
+    }
     if (!IsController(g_controller)) return out;
     uint8_t* records = reinterpret_cast<PlayerRecordsFn>(g_base + kPlayerRecords)(g_controller + kComponentsAt);
     if (!records) return out;

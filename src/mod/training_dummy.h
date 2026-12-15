@@ -21,8 +21,9 @@ struct TrainingDummyRegion {
     size_t size;
 };
 
-// Each player's control type and pad (while the controller lives) and the
-// control check's copy of them, for the rollback state.
+// Each player's control type and pad (while the controller lives), the
+// control check's copy of them and the playback components' play fields, for
+// the rollback state.
 std::vector<TrainingDummyRegion> TrainingDummyRegions();
 
 // Game thread: gives the controller the game's pause event, as a pause does

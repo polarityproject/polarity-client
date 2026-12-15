@@ -194,6 +194,13 @@ kind and slot, then its start function). While it runs:
   confirmed ticks only. Run on a prediction, it reset the controller early,
   and a game further ahead replayed the confirmed ticks with the controller
   already at 0.
+- The controller's event handler (rva 0x3D39E0) also takes the battle's
+  events. When the dummy is knocked down with a wake-up action set, one sets
+  the controller waiting for it to get up (state 14, then 18 while the action
+  plays). Those events come from each tick, so the handler runs on confirmed
+  ticks only, like the controller's tasks. Run on every tick, it set the wait
+  after predicted ticks, and the confirmed replay of the same ticks then took
+  it back.
 
 At a recording's start the dummy's mode hands it to the second pad (rva
 0x3CAB90). The game then checks that pad (rva 0x4D1A30) and, on a machine
@@ -225,6 +232,16 @@ rva 0x3865B3). So each player's control type and pad are rollback regions
 too (`training.ctrl.0` and `.1`). Without them, a predicted tick that
 started an action left the type at 0 after the rollback, and the confirmed
 run saw the action a tick early.
+
+The action's inputs come from the playback component (vtable rva 0x2C72AF0,
+built at rva 0x4A3DF0). Each tick its play step (vtable[3], rva 0x4C0020)
+reads the slot's input at the frame in +0xF8, and a task it registers (rva
+0x4BFBA0) moves +0xF8 on. The component is outside the snapshot, so a game
+that ran more ticks on predictions played the action further ahead and
+ended it a tick earlier (controller 18 to 20). Its play fields, +0xF8 to
++0x10C (frame, slot, side, the record tick's skip, the advance flag), are a
+rollback region (`training.play.0`): each run of a tick plays from the frame
+the snapshot holds.
 
 A phase 8 task (rva 0x432080) clears a player's input ring when that
 player's control type changes (rva 0x44A6E0). It keeps the type it last saw
@@ -307,6 +324,11 @@ What the save holds:
   confirmed ticks only, the games' recordings differed in length; before the
   phase event did, the games desynced on a fighter's control flag as a
   recording ended.
+- This PC hosting and the Steam Deck joining (delay 0), 40 ms simulated
+  latency with 10 ms jitter, both mashing, the host's wake-up and guard
+  recovery recordings on with Status Dummy and Guard All, the recording
+  slowdown off: 4 minutes, 16 actions played, 0 desyncs. Before the
+  playback region, the first action or two desynced on `training.ctrl.1`.
 
 Code: `training_net.cpp` (the actions and the shared state),
 `netplay_jump.cpp` (the start options), `training_ai.cpp` (the CPU parts),
