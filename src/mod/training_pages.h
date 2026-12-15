@@ -47,13 +47,13 @@ struct TrainingEdits {
     bool haveKeys = false;
     KeyConfig keys{}, keysBefore{};
     int recordKind = 0, recordSlot = -1; // Start Recording chosen (kind 1 to 3, slot 0 to 4)
+    bool online = false;                 // online Training: Shortcut Settings has Restart Battle only
 };
 
 // Game thread: reads them (*e.ready says it worked).
 void TrainingEditsRead(TrainingEdits* e);
-// Game thread: stores the edits that changed. Offline only (online
-// training_net sends the record options): `online` keeps to the Button
-// Settings, which are this player's own.
+// Game thread: stores the edits that changed. `online` keeps to this
+// player's own: the Button Settings and the shortcuts.
 void TrainingEditsApply(const TrainingEdits& e, bool online);
 // The versions changed: Training starts again with them (the game's own
 // change runs from a task the retail game never calls).

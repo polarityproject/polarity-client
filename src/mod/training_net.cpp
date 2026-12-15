@@ -5,7 +5,9 @@
 #include "core/state.h"
 
 #include "mod/flow.h"
+#include "mod/local_input.h"
 #include "mod/log.h"
+#include "mod/training_extras.h"
 #include "mod/training_menu.h"
 
 #include <algorithm>
@@ -55,6 +57,11 @@ std::atomic<bool> g_active{false};
 std::atomic<bool> g_tickConfirmed{true};
 std::atomic<int> g_local{0};
 bool g_startWas = false;
+// The game's Restart Battle shortcut: LS, this player's own setting. The
+// game reads it from pads a session clears, so the session sends a restart.
+constexpr uint32_t kLsPadKey = 1u << 12;
+std::atomic<bool> g_restartShortcut{false};
+bool g_lsWas = false;
 std::mutex g_outboxMutex;
 std::deque<uint8_t> g_outbox;
 uint8_t g_sendingSeq = 0;
@@ -170,6 +177,7 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
     g_local = localPlayer;
     g_lastConfirmedTick = 0;
     g_startWas = false;
+    g_lsWas = false;
     g_characterSelect = false;
     {
         std::lock_guard lock(g_outboxMutex);
@@ -178,6 +186,7 @@ void TrainingNetBegin(int localPlayer, const TrainingOptions& start) {
         g_loggedSeq = 0;
     }
     const bool set = TrainingSetLive(start);
+    TrainingNetReadShortcuts();
     TrainingHoldBattle(false);
     TrainingIgnoreGamePauses(true);
     g_active = true;
@@ -218,6 +227,12 @@ PackedInput TrainingNetLocalInput(PackedInput raw) {
         TrainingMenuAskOnline();
         Queue(kHold);
     }
+    const bool ls = (InputGamePadKeys() & kLsPadKey) != 0;
+    if (ls && !g_lsWas && owner && g_restartShortcut && !TrainingMenuBusy()) {
+        Log("training net: LS restarts the battle (the Restart Battle shortcut)");
+        Queue(kRestart);
+    }
+    g_lsWas = ls;
     const PackedInput sending = Sending(owner);
     if (TrainingMenuBusy()) raw = 0;
     return raw | sending;
@@ -259,6 +274,12 @@ bool TrainingNetNeedsConfirmed() { return g_active && g_shared.needs; }
 bool TrainingNetTakeNeedSeen() { return g_needSeen.exchange(false); }
 
 void TrainingNetSetTickConfirmed(bool confirmed) { g_tickConfirmed = confirmed; }
+
+void TrainingNetReadShortcuts() {
+    TrainingShortcuts s{};
+    const bool on = TrainingReadShortcuts(&s) && s[shortcut::kRestart] != 0;
+    if (on != g_restartShortcut.exchange(on)) Log("training net: the Restart Battle shortcut (LS) is %s", on ? "on" : "off");
+}
 
 bool TrainingNetTakeCharacterSelect() { return g_characterSelect.exchange(false); }
 

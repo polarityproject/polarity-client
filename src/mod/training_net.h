@@ -38,6 +38,10 @@ PackedInput TrainingNetLocalInput(PackedInput raw);
 // Before every tick, replayed ones too: applies the owner's action, clears the
 // byte from both inputs and gives each fighter its player's input.
 void TrainingNetTick(FrameInputs* inputs);
+// Game thread: reads this player's Restart Battle shortcut. While it is on,
+// the menu owner's LS restarts the battle on both games; the game's other
+// shortcuts stay out of a session.
+void TrainingNetReadShortcuts();
 // Before each driven tick: whether every player's input for it is known.
 // Options and restarts apply on confirmed ticks only.
 void TrainingNetSetTickConfirmed(bool confirmed);

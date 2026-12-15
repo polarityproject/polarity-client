@@ -256,8 +256,8 @@ std::vector<Row> RowsOf(Page p, const TrainingOptions& o, bool inRoom, bool onli
             for (O v : {O::StartPosition, O::Side, O::AttackData, O::FrameColor, O::KeyDisplay}) rows.push_back(ValueRow(v, o));
             rows.push_back(SubRow(Str::training_row_command_list, TrainingSub::CommandList, Str::training_hint_command_list));
             rows.push_back(SubRow(Str::training_row_controller, TrainingSub::Controller, Str::training_hint_controller_menu));
-            if (online) break;
             rows.push_back(SubRow(Str::training_row_shortcuts, TrainingSub::Shortcuts, Str::training_hint_shortcuts));
+            if (online) break;
             rows.push_back(GameRow(Str::training_row_save_status, item::kSaveState, Str::training_hint_save_status));
             rows.push_back(GameRow(Str::training_row_replay_status, item::kReplayState, Str::training_hint_replay_status));
             break;
@@ -743,9 +743,10 @@ void TrainingMenuFrame(const HubFonts& f) {
             g.preview = false;
             g.first = 0;
             g.edits = TrainingEdits{};
-            FlowRunOnGameThread([] {
+            FlowRunOnGameThread([online = g.online.load()] {
                 TrainingEdits e;
                 TrainingEditsRead(&e);
+                e.online = online;
                 std::lock_guard lock(g.editsMutex);
                 g.editsRead = e;
                 g.editsArrived = true;

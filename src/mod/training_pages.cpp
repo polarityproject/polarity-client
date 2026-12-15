@@ -7,6 +7,7 @@
 #include "mod/battle_setup.h"
 #include "mod/log.h"
 #include "mod/overlay_internal.h"
+#include "mod/training_net.h"
 #include "mod/training_records.h"
 #include "mod/ui_kit.h"
 
@@ -218,9 +219,12 @@ bool TrainingEditsNewVersions(const TrainingEdits& e) { return e.ready && e.have
 void TrainingEditsApply(const TrainingEdits& e, bool online) {
     if (!e.ready) return;
     if (e.haveKeys && e.keys != e.keysBefore) KeyConfigWrite(e.keys);
-    if (online) return;
-    if (e.record != e.recordBefore) TrainingWriteRecordOptions(e.record.data());
     if (e.haveShortcuts && e.shortcuts != e.shortcutsBefore) TrainingWriteShortcuts(e.shortcuts);
+    if (online) {
+        TrainingNetReadShortcuts();
+        return;
+    }
+    if (e.record != e.recordBefore) TrainingWriteRecordOptions(e.record.data());
 }
 
 MatchSetup TrainingEditsSetup(const TrainingEdits& e) {
@@ -259,6 +263,7 @@ std::vector<TrainingSubRow> TrainingSubRows(TrainingSub sub, const TrainingEdits
         case TrainingSub::Shortcuts:
             if (!e.haveShortcuts) break;
             for (const ShortcutRow& s : kShortcutRows) {
+                if (e.online && s.index != shortcut::kRestart) continue;
                 rows.push_back(ValueRow(s.label, TR(e.shortcuts[static_cast<size_t>(s.index)] ? Str::common_on : Str::common_off), s.index));
                 rows.back().hint = TR(s.hint);
             }
@@ -341,9 +346,12 @@ TrainingChoice TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id) {
         e->recordSlot = id - kIdSlot;
         return TrainingChoice::Close;
     }
-    // The game's Restore Default Settings turns each shortcut off.
+    // The game's Restore Default Settings turns each shortcut off (online,
+    // the one shown).
     if (sub == TrainingSub::Shortcuts && id == kIdDefaults) {
-        for (const ShortcutRow& r : kShortcutRows) e->shortcuts[static_cast<size_t>(r.index)] = 0;
+        for (const ShortcutRow& r : kShortcutRows) {
+            if (!e->online || r.index == shortcut::kRestart) e->shortcuts[static_cast<size_t>(r.index)] = 0;
+        }
     }
     if (sub == TrainingSub::Controller) {
         if (id == kIdDefaults) e->keys = KeyConfigOfType(0, e->keys);
