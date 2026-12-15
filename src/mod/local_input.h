@@ -18,7 +18,7 @@ namespace sfv::mod {
 struct PadState {
     WORD buttons = 0;
     BYTE lt = 0, rt = 0;
-    SHORT lx = 0, ly = 0;
+    SHORT lx = 0, ly = 0, rx = 0, ry = 0;
 };
 
 // `virtualPads` pads (from user 0) are connected from the start: the game

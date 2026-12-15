@@ -53,7 +53,7 @@ struct VirtualPad {
     std::atomic<bool> connected{false};
     std::atomic<WORD> buttons{0};
     std::atomic<BYTE> lt{0}, rt{0};
-    std::atomic<SHORT> lx{0}, ly{0};
+    std::atomic<SHORT> lx{0}, ly{0}, rx{0}, ry{0};
     std::atomic<DWORD> packet{0};
     std::atomic<bool> scripted{false};
     std::atomic<ULONGLONG> scriptedAt{0};
@@ -228,6 +228,8 @@ DWORD AddVirtualPad(VirtualPad& pad, DWORD result, XINPUT_STATE* state, bool blo
     state->Gamepad.bRightTrigger = std::max(state->Gamepad.bRightTrigger, pad.rt.load());
     if (pad.lx) state->Gamepad.sThumbLX = pad.lx;
     if (pad.ly) state->Gamepad.sThumbLY = pad.ly;
+    if (pad.rx) state->Gamepad.sThumbRX = pad.rx;
+    if (pad.ry) state->Gamepad.sThumbRY = pad.ry;
     return ERROR_SUCCESS;
 }
 
@@ -484,7 +486,7 @@ void InputTick() {
 
 bool InputParseButtons(const std::string& spec, PadState* out) {
     static const std::pair<const char*, int> kButtons[] = {
-        {"up", XINPUT_GAMEPAD_DPAD_UP}, {"down", XINPUT_GAMEPAD_DPAD_DOWN}, {"left", XINPUT_GAMEPAD_DPAD_LEFT}, {"right", XINPUT_GAMEPAD_DPAD_RIGHT}, {"start", XINPUT_GAMEPAD_START}, {"back", XINPUT_GAMEPAD_BACK}, {"lb", XINPUT_GAMEPAD_LEFT_SHOULDER}, {"rb", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"a", XINPUT_GAMEPAD_A}, {"b", XINPUT_GAMEPAD_B}, {"x", XINPUT_GAMEPAD_X}, {"y", XINPUT_GAMEPAD_Y}};
+        {"up", XINPUT_GAMEPAD_DPAD_UP}, {"down", XINPUT_GAMEPAD_DPAD_DOWN}, {"left", XINPUT_GAMEPAD_DPAD_LEFT}, {"right", XINPUT_GAMEPAD_DPAD_RIGHT}, {"start", XINPUT_GAMEPAD_START}, {"back", XINPUT_GAMEPAD_BACK}, {"lb", XINPUT_GAMEPAD_LEFT_SHOULDER}, {"rb", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"a", XINPUT_GAMEPAD_A}, {"b", XINPUT_GAMEPAD_B}, {"x", XINPUT_GAMEPAD_X}, {"y", XINPUT_GAMEPAD_Y}, {"ls", XINPUT_GAMEPAD_LEFT_THUMB}, {"rs", XINPUT_GAMEPAD_RIGHT_THUMB}};
     std::stringstream ss(spec);
     std::string b;
     while (std::getline(ss, b, '+')) {
@@ -496,6 +498,10 @@ bool InputParseButtons(const std::string& spec, PadState* out) {
         else if (b == "sdown") out->ly = std::numeric_limits<SHORT>::min();
         else if (b == "sleft") out->lx = std::numeric_limits<SHORT>::min();
         else if (b == "sright") out->lx = std::numeric_limits<SHORT>::max();
+        else if (b == "rup") out->ry = std::numeric_limits<SHORT>::max();
+        else if (b == "rdown") out->ry = std::numeric_limits<SHORT>::min();
+        else if (b == "rleft") out->rx = std::numeric_limits<SHORT>::min();
+        else if (b == "rright") out->rx = std::numeric_limits<SHORT>::max();
         else if (b != "none") return false;
     }
     return true;
@@ -510,6 +516,8 @@ void InputSetVirtual(int user, const PadState& state) {
     pad.rt = state.rt;
     pad.lx = state.lx;
     pad.ly = state.ly;
+    pad.rx = state.rx;
+    pad.ry = state.ry;
     pad.packet++;
 }
 

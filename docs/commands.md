@@ -18,7 +18,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 
 | Command | What it does |
 | --- | --- |
-| `pad <user\|both> <buttons> [hold ms] [gap ms]` | presses virtual pad buttons, joined by `+`: `up down left right start back lb rb a b x y lt rt`, `sup sdown sleft sright` (the left stick), `none`. A hold of -1 keeps them pressed until the next pad step; `both` presses pads 0 and 1 together |
+| `pad <user\|both> <buttons> [hold ms] [gap ms]` | presses virtual pad buttons, joined by `+`: `up down left right start back lb rb a b x y lt rt ls rs`, `sup sdown sleft sright` (the left stick), `rup rdown rleft rright` (the right stick), `none`. A hold of -1 keeps them pressed until the next pad step; `both` presses pads 0 and 1 together |
 | `wait <ms>` | waits before the next step |
 | `connect <user>`, `disconnect <user>` | a virtual pad's presence |
 | `setup <code> <costume> <color> <comment> <vskill> <vtrigger>` (twice) `<stage>` | the next battle's setup, as the menus show the values; `<code>:<n>` also sets the costume's variant |
@@ -180,7 +180,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `emptystage` | the next jump's stage request is emptied |
 | `startprobe`, `outsidetest [ticks] [all]` | the start probe; the probe of state outside the snapshot |
 | `freeze 1\|0` | holds the battle on its frame |
-| `training menu\|page <n>\|screen <item>\|opts\|set <slot> <value>\|live <slot> <value>\|leave` | in Training: pauses the battle as Start does (the Polarity training menu opens), turns the menu's page, chooses a row that opens the game's menu item (training_game.h), logs the 22 live options, sets one and applies it (`live`: without writing the save), leaves for the main menu (the game writes the save then) |
+| `training menu\|page <n>\|screen <item>\|opts\|shortcuts [index value]\|set <slot> <value>\|live <slot> <value>\|leave` | in Training: logs the shortcuts, after setting the one at `index` (0 Restart Battle to 13 Replay Saved Status) to `value` when given (`shortcuts`); pauses the battle as Start does (the Polarity training menu opens), turns the menu's page, chooses a row that opens the game's menu item (training_game.h), logs the 22 live options, sets one and applies it (`live`: without writing the save), leaves for the main menu (the game writes the save then) |
 | `training ai [qwords]` | the CPU parts (docs/online-training.md) and their think timers; with `qwords`, each part's first words |
 | `training records [load <id> \| option <i> <v> \| entry <id> \| id <codes...>]` | the recorder's 15 slots and the live record options (docs/online-training.md); `load` plays character `id`'s saved recordings, `option` sets saved record option `i`, `entry` logs character `id`'s save entry, `id` logs the characters' unique ids |
 | `framemeter 0\|1`, `fmlog <ticks>` | the frame meter in any battle; each tick's classification |

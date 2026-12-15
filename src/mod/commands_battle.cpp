@@ -14,6 +14,7 @@
 #include "mod/camera_rollback.h"
 #include "mod/hud_step.h"
 #include "mod/training_ai.h"
+#include "mod/training_extras.h"
 #include "mod/training_records.h"
 #include "mod/training_game.h"
 #include "mod/training_menu.h"
@@ -191,6 +192,23 @@ void TrainingCommand(const std::string&, std::stringstream& ss) {
             if (sub == "option") TrainingRecordsSetSavedOption(a, b);
             if (sub == "entry") TrainingRecordsLogEntry(a);
             TrainingRecordsLog();
+        });
+    } else if (what == "shortcuts") {
+        int index = -1, value = 0;
+        ss >> index >> value;
+        FlowRunOnGameThread([index, value] {
+            TrainingShortcuts s{};
+            if (!TrainingReadShortcuts(&s)) {
+                Log("training: no shortcuts");
+                return;
+            }
+            if (index >= 0 && index < static_cast<int>(s.size())) {
+                s[index] = value;
+                TrainingWriteShortcuts(s);
+            }
+            std::string text;
+            for (int32_t v : s) text += std::to_string(v) + " ";
+            Log("training: shortcuts %s", text.c_str());
         });
     } else if (what == "screen") {
         int item = -1;
