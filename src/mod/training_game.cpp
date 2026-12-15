@@ -156,7 +156,9 @@ uint32_t PauseFlags();
 
 int32_t PadConnectedDetour(void* manager, int pad) {
     const bool notice = reinterpret_cast<uintptr_t>(_ReturnAddress()) == g_base + kSecondPadCheckReturn;
-    return notice && (TrainingHudOnline() || TrainingNetActive()) ? 1 : g_origPadConnected(manager, pad);
+    if (!notice || !(TrainingHudOnline() || TrainingNetActive())) return g_origPadConnected(manager, pad);
+    Log("training: the second pad's check answers connected (online)");
+    return 1;
 }
 
 // The game's pause menu queues pause requests (closing it sends one off), and
