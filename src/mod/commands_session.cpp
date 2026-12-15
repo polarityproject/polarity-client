@@ -541,6 +541,7 @@ void OverlayCommand(const std::string&, std::stringstream& ss) {
         RoomsScreenShow();
     } else if (what == "hub") RoomsScreenHide();
     else if (what == "training") OverlayQuickTraining();
+    else if (what == "cfn" || what == "cfnrestart") OverlayCfn(what == "cfnrestart");
     else if (what == "benchresult") {
         OverlayShowLastBenchmarkResult();
     } else if (what == "battlelog") {

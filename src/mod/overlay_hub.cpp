@@ -642,6 +642,16 @@ void OpenCustomRooms() {
     });
 }
 
+void ConnectCfn() {
+    // Once the new game is started, this one only waits to close.
+    static bool started = false;
+    if (started) return;
+    std::string error;
+    g_cfnError.clear();
+    started = CfnModeStart(g_window, &error);
+    if (!started) g_cfnError = error;
+}
+
 void DrawHubScreens(bool takeInput) {
     NetplayOptions& o = NetOptions();
     FinishEnteringOnlineMode();
@@ -949,16 +959,7 @@ void DrawHubScreens(bool takeInput) {
             if (!GameRestart(g_window, RestartWith::Polarity, &error)) g_restartError = error;
             break;
         }
-        case HubAction::ConnectCfn: {
-            // Once the new game is started, this one only waits to close.
-            static bool started = false;
-            if (started) break;
-            std::string error;
-            g_cfnError.clear();
-            started = CfnModeStart(g_window, &error);
-            if (!started) g_cfnError = error;
-            break;
-        }
+        case HubAction::ConnectCfn: ConnectCfn(); break;
         case HubAction::UpdateRetry:
             UpdateCheck();
             break;

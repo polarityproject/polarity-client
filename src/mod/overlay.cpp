@@ -368,6 +368,8 @@ void OverlayShowLastBenchmarkResult() {
 
 void OverlayQuickTraining() { g_quickTrainingAsk = true; }
 
+void OverlayCfn(bool restart) { g_cfnAsk = restart ? 2 : 1; }
+
 void OverlaySetVisible(bool visible) {
     if (g_visible.exchange(visible) != visible) Log("overlay %s", visible ? "shown" : "hidden");
 }

@@ -312,6 +312,11 @@ void Draw(IDXGISwapChain* swapChain) {
         g_trainingReturn = TrainingReturn::Off;
         HubShow(true);
     }
+    if (const int cfn = g_cfnAsk.exchange(0)) {
+        if (!CfnModeOffered()) Log("overlay: connect to cfn isn't offered (an older loader)");
+        else if (cfn == 1) HubOpenCfnModal();
+        else ConnectCfn();
+    }
     if (g_quickTrainingAsk.exchange(false)) {
         if (atMenus) LaunchQuickTraining("command");
         else Log("overlay: Quick Training starts from the menus");

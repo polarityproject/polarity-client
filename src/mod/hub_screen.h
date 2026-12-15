@@ -98,6 +98,8 @@ void HubSetLoading(const std::string& kicker, const std::string& title, const st
 bool HubDrawLoadingOver(const HubFonts& fonts);
 // The update modal: the found update, its download, then Restart.
 void HubOpenUpdateModal();
+// Tests (`overlay cfn`): Connect to CFN's modal, as if its tile were picked.
+void HubOpenCfnModal();
 bool HubUpdateModalOpen();
 bool HubOpen();
 // Draws the hub (fading in when opened) and, with `takeInput`, returns what

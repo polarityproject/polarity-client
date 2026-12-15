@@ -152,6 +152,11 @@ std::string BuildVersion();
 
 inline std::string g_restartError;
 inline std::string g_cfnError; // the last Connect to CFN that failed, why
+// The hub's Connect to CFN after its modal: backs up the saves and restarts
+// the game without Polarity, once.
+void ConnectCfn();
+// Tests (OverlayCfn): 1 opens Connect to CFN's modal, 2 is its Restart.
+inline std::atomic<int> g_cfnAsk{0};
 
 inline std::atomic<float> g_fps{0};
 

@@ -45,6 +45,9 @@ void OverlaySetVisible(bool visible);
 void OverlayShowLastBenchmarkResult();
 // Tests (`overlay training`): the hub's Quick Training, from the menus.
 void OverlayQuickTraining();
+// Tests (`overlay cfn`, `overlay cfnrestart`): the hub's Connect to CFN
+// modal, or its Restart (which reaches Capcom's servers).
+void OverlayCfn(bool restart);
 // The next frame as shown (the overlay drawn) to a PNG at `path` (relative to
 // the game's Win64 folder unless absolute), `scale` 1 full size, 2 half, ...
 // (the `shot` command; the test agents' screenshots, also where no outside

@@ -567,6 +567,13 @@ void HubOpenUpdateModal() {
 
 bool HubUpdateModalOpen() { return g_updateOpen; }
 
+void HubOpenCfnModal() {
+    Log("hub: connect to cfn modal open");
+    g_focus = g_column = kConnectCfn;
+    g_cfnOpen = true;
+    g_cfnChoice = 0;
+}
+
 void HubWarmTextures(const HubLive& live) {
     g_drawing = false;
     for (const char* icon : {"button_a", "button_start"}) Texture(PadTex(icon));
