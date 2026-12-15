@@ -13,6 +13,7 @@
 #include "mod/textures.h"
 #include "core/keeper_protocol.h"
 #include "core/match_code.h"
+#include "mod/cfn_mode.h"
 #include "mod/config.h"
 #include "mod/control.h"
 #include "mod/local_input.h"
@@ -150,6 +151,7 @@ inline std::string g_build;
 std::string BuildVersion();
 
 inline std::string g_restartError;
+inline std::string g_cfnError; // the last Connect to CFN that failed, why
 
 inline std::atomic<float> g_fps{0};
 

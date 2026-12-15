@@ -29,7 +29,10 @@ directly.
   content your Steam account owns.
 
 Polarity checks the game's exe and the code at every address it uses. If
-anything doesn't match, it does nothing. To uninstall it, delete
+anything doesn't match, it does nothing. To play on Capcom's servers, the
+hub's Connect to CFN restarts the game without Polarity for one run, and
+`-cfn` in the launch options or `[loader] load=none` in `polarity.ini`
+starts it that way every time. To uninstall it, delete
 `xinput1_3.dll` and `polarity.dll` from the game's `Binaries\Win64` folder.
 
 ## Repositories

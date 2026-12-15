@@ -52,6 +52,13 @@ Install by hand
 Updates: Polarity offers each new version when the game starts. Both
 players need the same version to play each other.
 
+Capcom's servers (CFN): the hub's Connect to CFN restarts the game without
+Polarity for that run; the next start from Steam has Polarity again. To
+always start without Polarity, turn off Start with Polarity in Polarity
+settings, or add -cfn to the game's launch options in Steam. To turn it
+back on, run the installer again, or set load=polarity under [loader] in
+polarity.ini.
+
 Problems: in Polarity settings, Pack logs, then send the zip it makes (in
 Binaries\Win64\Polarity\).
 

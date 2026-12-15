@@ -95,6 +95,14 @@ std::vector<SettingsRow> SettingsRows() {
         r.lines = {TR(Str::settings_check_start_line)};
     }
     {
+        SettingsRow& r = row("loader", TR(Str::settings_section_startup), TR(Str::settings_loader_label));
+        r.arrows = true;
+        r.value = TR(CfnModeStartsWithPolarity() ? Str::common_on : Str::common_off);
+        r.kicker = TR(Str::settings_section_startup);
+        r.title = TR(Str::settings_loader_label);
+        r.lines = {TR(Str::settings_loader_line), TR(Str::settings_loader_back)};
+    }
+    {
         SettingsRow& r = row("name", TR(Str::settings_section_online), TR(Str::settings_name_label));
         r.text = true;
         r.editValue = g_choices.name;
@@ -269,6 +277,7 @@ void ApplySetting(const SettingsInput& in) {
     else if (in.row == "bench" && in.confirm) OpenBenchmarkModal(false);
     else if (in.row == "benchlast" && in.confirm) OpenBenchmarkModal(true);
     else if (in.row == "checkstart" && in.delta) ConfigSaveMainIni(L"update", L"check", ConfigReadMainIni(L"update", L"check", 1) ? 0 : 1);
+    else if (in.row == "loader" && in.delta) CfnModeSetStartsWithPolarity(!CfnModeStartsWithPolarity());
     else if (in.row == "trainingmenu" && in.delta) TrainingMenuSetEnabled(!TrainingMenuEnabled());
     else if (in.row == "hitboxes" && in.delta) HitboxesSetInTraining(!HitboxesInTraining());
     else if (in.row == "framemeter" && in.delta) FrameMeterSetInTraining(!FrameMeterInTraining());
@@ -712,6 +721,9 @@ void DrawHubScreens(bool takeInput) {
     live.roomsServer = o.server;
     live.update = update;
     live.restartError = g_restartError;
+    live.cfnOffered = CfnModeOffered();
+    live.cfnMods = CfnModeBattleMods();
+    live.cfnError = g_cfnError;
     if (UpdatePending(update)) live.roomsProblem = RP::UpdatePending;
     else if (update.state == UpdateView::State::Checking) live.roomsProblem = RP::CheckingUpdate;
     else if (rooms.state == S::Failed) live.roomsProblem = RP::Unreachable;
@@ -935,6 +947,16 @@ void DrawHubScreens(bool takeInput) {
         case HubAction::UpdateRestart: {
             std::string error;
             if (!GameRestart(g_window, RestartWith::Polarity, &error)) g_restartError = error;
+            break;
+        }
+        case HubAction::ConnectCfn: {
+            // Once the new game is started, this one only waits to close.
+            static bool started = false;
+            if (started) break;
+            std::string error;
+            g_cfnError.clear();
+            started = CfnModeStart(g_window, &error);
+            if (!started) g_cfnError = error;
             break;
         }
         case HubAction::UpdateRetry:

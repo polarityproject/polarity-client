@@ -25,9 +25,9 @@ When the game exits or the DLL unloads, the run counts as ended well, unless a f
 The loader proxy decides first whether to load `polarity.dll` (`src/proxy/loader_choice.h`). It loads nothing, and the game runs as plain Street Fighter V, in four cases:
 
 - SFV Ember's launcher started the game: `-sfve_loader=launcher` on the command line, or `sfv_ember.dll` already loaded. Ember hooks battle functions that `polarity.dll` checks before it hooks anything, so `polarity.dll` would go inert anyway, but its crash handler would still be in and would file Ember's crashes as Polarity's.
-- `POLARITY_LOAD=none` in the environment, for one run. The proxy clears it once read, so a game this one starts loads Polarity again.
+- `POLARITY_LOAD=none` in the environment, for one run. The hub's Connect to CFN restarts the game with it. The proxy clears it once read, so a game this one starts loads Polarity again.
 - `-cfn` on the command line, from the game's Steam launch options.
-- `[loader] load=none` in `polarity.ini`.
+- `[loader] load=none` in `polarity.ini`, which the Settings row Start with Polarity writes. Running the installer again offers to set it back.
 
 Without Polarity the proxy only forwards XInput. Nothing else in the game changes: no hooks, no log, no crash handler, no instance number. The game then logs in to Capcom's servers at its title as it does without the proxy. A restarted game still waits for the old one to close first (`POLARITY_WAIT_PID`), since that comes before the game's single-instance check either way.
 
@@ -35,7 +35,7 @@ A proxy that loads Polarity sets `POLARITY_LOADER` to its version, 2 since it kn
 
 ### Starting the game again
 
-An installed update starts the game again (`src/mod/game_restart.cpp`). The new process runs the same command line, with Steam's arguments, in this process's environment, which has Steam's app id, so the game doesn't relaunch through Steam. It gets this process's id to wait for under two names: `SFVR_WAIT_PID` is for a loader from before Polarity that an update could not replace. Its loader waits for this game to end, at most a minute, before the game's single-instance check. Then this game's window is asked to close, which counts as a clean exit.
+An installed update and Connect to CFN start the game again (`src/mod/game_restart.cpp`). The new process runs the same command line, with Steam's arguments, in this process's environment, which has Steam's app id, so the game doesn't relaunch through Steam. It gets this process's id to wait for under two names: `SFVR_WAIT_PID` is for a loader from before Polarity that an update could not replace. Its loader waits for this game to end, at most a minute, before the game's single-instance check. Then this game's window is asked to close, which counts as a clean exit.
 
 ### Hot reload
 

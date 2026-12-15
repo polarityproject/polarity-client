@@ -26,6 +26,7 @@ enum class Icon { Pad,
                   Rooms,
                   Log,
                   Chat,
+                  Globe,
                   None };
 
 struct Entry {
@@ -42,10 +43,11 @@ struct Frame {
 };
 
 std::atomic<bool> g_open{false};
-// The tiles, in the entries' order. The left column runs Play Offline, Quick
-// Training, the Battle Log, Discord; then Custom Rooms and My Character.
-constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kQuickTraining = 4, kDiscord = 5;
-constexpr int kColumn[] = {kPlayOffline, kQuickTraining, kBattleLog, kDiscord};
+// The tiles, in the entries' order.
+constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kQuickTraining = 4, kDiscord = 5,
+              kConnectCfn = 6;
+// The left column, top to bottom; a tile that isn't offered leaves no gap.
+constexpr int kColumnOrder[] = {kQuickTraining, kBattleLog, kPlayOffline, kConnectCfn, kDiscord};
 int g_focus = kCustomRooms;
 int g_column = kPlayOffline;
 double g_openedAt = 0;
@@ -53,22 +55,34 @@ bool g_fromBlack = false;
 float g_blackFade = 0;
 bool g_clickedTile = false;
 
-// The left column: four tiles of one height from the panel's top (y 118) to
+// The left column's tiles share one height, from the panel's top (y 118) to
 // the bottom of My Character (y 824).
-constexpr float kColumnTop = 118, kColumnGap = 16, kColumnH = (824 - kColumnTop - 3 * kColumnGap) / 4;
-
-constexpr float ColumnY(int row) { return kColumnTop + row * (kColumnH + kColumnGap); }
-
-const Frame kFrames[] = {{60, ColumnY(0), 470, kColumnH},
-                         {546, 464, 650, 360},
-                         {60, ColumnY(2), 470, kColumnH},
-                         {1212, 464, 328, 360},
-                         {60, ColumnY(1), 470, kColumnH},
-                         {60, ColumnY(3), 470, kColumnH}};
+constexpr float kColumnTop = 118, kColumnBottom = 824, kColumnGap = 16, kColumnX = 60, kColumnW = 470;
+constexpr Frame kCustomRoomsFrame{546, 464, 650, 360};
+constexpr Frame kMyCharacterFrame{1212, 464, 328, 360};
 constexpr Frame kPanel{546, 118, 994, 330};
 
 const ImU32 kGold = IM_COL32(233, 196, 106, 255);
 const ImU32 kCream = IM_COL32(244, 241, 232, 255);
+
+bool Offered(int tile, const HubLive& live) { return tile != kConnectCfn || live.cfnOffered; }
+
+std::vector<int> Column(const HubLive& live) {
+    std::vector<int> column;
+    for (const int tile : kColumnOrder) {
+        if (Offered(tile, live)) column.push_back(tile);
+    }
+    return column;
+}
+
+Frame FrameOf(int tile, const std::vector<int>& column) {
+    if (tile == kCustomRooms) return kCustomRoomsFrame;
+    if (tile == kMyCharacter) return kMyCharacterFrame;
+    const int rows = static_cast<int>(column.size());
+    const int row = static_cast<int>(std::find(column.begin(), column.end(), tile) - column.begin());
+    const float h = (kColumnBottom - kColumnTop - (rows - 1) * kColumnGap) / rows;
+    return {kColumnX, kColumnTop + row * (h + kColumnGap), kColumnW, h};
+}
 
 std::vector<Entry> Entries(const HubLive& live) {
     return {
@@ -83,6 +97,8 @@ std::vector<Entry> Entries(const HubLive& live) {
         {HubAction::QuickTraining, TR(Str::hub_tile_training), Icon::Training, live.mySubtitle, TR(Str::hub_tile_training_text),
          live.myChara, live.myStage},
         {HubAction::Discord, TR(Str::hub_tile_discord), Icon::Chat, TR(Str::hub_tile_discord_info), TR(Str::hub_tile_discord_text),
+         live.offlineChara, live.offlineStage},
+        {HubAction::ConnectCfn, TR(Str::hub_tile_cfn), Icon::Globe, TR(Str::hub_tile_cfn_info), TR(Str::hub_tile_cfn_text),
          live.offlineChara, live.offlineStage},
     };
 }
@@ -124,6 +140,12 @@ void DrawIcon(ImDrawList* d, Icon icon, float cx, float cy, float size, ImU32 co
         d->AddRect(at(2.5f, 4), at(21.5f, 16), col, g_v.L(3 * k), 0, stroke);
         d->AddTriangleFilled(at(6, 15.5f), at(11, 15.5f), at(6, 20.5f), col);
         for (const float x : {8.0f, 12.0f, 16.0f}) d->AddCircleFilled(at(x, 10), g_v.L(1.1f * k), col);
+    } else if (icon == Icon::Globe) {
+        d->AddCircle(at(12, 12), g_v.L(9.5f * k), col, 0, stroke);
+        d->AddEllipse(at(12, 12), ImVec2(g_v.L(4 * k), g_v.L(9.5f * k)), col, 0, 0, stroke);
+        d->AddLine(at(2.5f, 12), at(21.5f, 12), col, stroke);
+        d->AddLine(at(4, 7.5f), at(20, 7.5f), col, stroke);
+        d->AddLine(at(4, 16.5f), at(20, 16.5f), col, stroke);
     } else if (icon == Icon::Log) {
         d->AddTriangleFilled(at(3, 4.5f), at(3, 9.5f), at(7, 7), col);
         d->AddLine(at(9.5f, 7), at(21, 7), col, stroke);
@@ -296,6 +318,35 @@ HubAction DrawDiscordModal(ImDrawList* d, const HubFonts& f) {
         g_discordOpen = false;
         return HubAction::Discord;
     }
+    return HubAction::None;
+}
+
+bool g_cfnOpen = false;
+int g_cfnChoice = 0;
+
+// Before Connect to CFN restarts the game: says so, warns about mod paks that
+// change battle data, Restart or Cancel. It stays up through the restart; a
+// restart that failed shows why.
+HubAction DrawCfnModal(ImDrawList* d, const HubFonts& f, const HubLive& live) {
+    HubModal h;
+    h.kicker = TR(Str::hub_cfn_kicker);
+    h.title = TR(Str::hub_cfn_title);
+    h.text = TR(Str::hub_cfn_text);
+    if (!live.cfnMods.empty()) h.text += std::string("\n\n") + TRF(Str::hub_cfn_mods, live.cfnMods.c_str());
+    if (!live.cfnError.empty()) h.text += std::string("\n\n") + TRF(Str::hub_cfn_failed, live.cfnError.c_str());
+    h.danger = !live.cfnError.empty();
+    h.primary = TR(Str::hub_cfn_restart);
+    h.close = TR(Str::common_prompt_cancel);
+    h.choice = g_cfnChoice;
+    const int pressed = DrawHubModal(d, f, h);
+    if (!g_inputOn) return HubAction::None;
+    if (Left() || Right()) g_cfnChoice = 1 - g_cfnChoice;
+    if (pressed >= 0) g_cfnChoice = pressed;
+    if (Back() || ((Confirm() || pressed >= 0) && g_cfnChoice == 1)) {
+        g_cfnOpen = false;
+        return HubAction::None;
+    }
+    if (Confirm() || pressed >= 0) return HubAction::ConnectCfn;
     return HubAction::None;
 }
 
@@ -476,6 +527,7 @@ const char* ActionName(HubAction action) {
         case HubAction::MyCharacter: return "my character";
         case HubAction::QuickTraining: return "quick training";
         case HubAction::Discord: return "discord";
+        case HubAction::ConnectCfn: return "connect to cfn";
     }
     return "?";
 }
@@ -550,26 +602,31 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     g_inputOn = takeInput;
     if (takeInput) UiSoundUseSet(UiSoundSet::MainMenu);
     const std::vector<Entry> entries = Entries(live);
+    const std::vector<int> column = Column(live);
     const int count = static_cast<int>(entries.size());
+    if (!Offered(g_column, live)) g_column = kPlayOffline;
+    if (!Offered(g_focus, live)) g_focus = g_column;
     g_focus = std::clamp(g_focus, 0, count - 1);
 
     HubAction action = HubAction::None;
-    const int rows = static_cast<int>(std::size(kColumn));
-    const int row = static_cast<int>(std::find(std::begin(kColumn), std::end(kColumn), g_focus) - std::begin(kColumn));
+    const int rows = static_cast<int>(column.size());
+    const int row = static_cast<int>(std::find(column.begin(), column.end(), g_focus) - column.begin());
     const bool inColumn = row < rows;
     Loading loading;
     {
         std::lock_guard lock(g_loadingMutex);
         loading = g_loading;
     }
-    const bool free = !g_problemOpen && !g_updateOpen && !g_discordOpen && loading.title.empty();
+    const bool modal = g_problemOpen || g_updateOpen || g_discordOpen || g_cfnOpen || !loading.title.empty();
+    const bool free = !modal;
     if (free && Left()) g_focus = g_focus == kMyCharacter ? kCustomRooms : g_column;
     if (free && Right()) g_focus = inColumn ? kCustomRooms : kMyCharacter;
-    if (free && inColumn && Up()) g_focus = kColumn[std::max(row - 1, 0)];
-    if (free && inColumn && Down()) g_focus = kColumn[std::min(row + 1, rows - 1)];
-    if (std::find(std::begin(kColumn), std::end(kColumn), g_focus) != std::end(kColumn)) g_column = g_focus;
+    if (free && inColumn && Up()) g_focus = column[std::max(row - 1, 0)];
+    if (free && inColumn && Down()) g_focus = column[std::min(row + 1, rows - 1)];
+    if (std::find(column.begin(), column.end(), g_focus) != column.end()) g_column = g_focus;
     for (int i = 0; i < count && free; i++) {
-        const Frame& r = kFrames[i];
+        if (!Offered(i, live)) continue;
+        const Frame r = FrameOf(i, column);
         if (takeInput && MouseIn(g_v.P(r.x, r.y), g_v.P(r.x + r.w, r.y + r.h))) {
             if (ImGui::GetIO().MouseDelta.x != 0 || ImGui::GetIO().MouseDelta.y != 0) g_focus = i;
             if (Clicked()) {
@@ -580,21 +637,28 @@ HubAction HubDraw(const HubFonts& f, const HubLive& live, bool takeInput) {
     }
     DrawTop(d, f, live);
     DrawPanel(d, f, entries[g_focus]);
-    for (int i = 0; i < count; i++) DrawTile(d, f, entries[i], kFrames[i], i == g_focus, entries[i].action == HubAction::CustomRooms ? live.roomsState : "");
+    for (int i = 0; i < count; i++) {
+        if (Offered(i, live)) DrawTile(d, f, entries[i], FrameOf(i, column), i == g_focus, entries[i].action == HubAction::CustomRooms ? live.roomsState : "");
+    }
     int prompt = -1;
-    const bool modal = g_problemOpen || g_updateOpen || g_discordOpen || !loading.title.empty();
     PromptLine(d, f.body, f.bold ? f.bold : f.strong, "", kGold, modal ? std::string() : entries[g_focus].text,
                modal ? PromptList{} : PromptList{{"button_a", TR(Str::common_prompt_select)}, {"button_start", TR(Str::hub_prompt_settings)}}, &prompt);
     if (!loading.title.empty()) DrawLoadingModal(d, f, loading);
     else if (g_updateOpen) action = DrawUpdateModal(d, f, live);
     else if (g_problemOpen) action = DrawRoomsProblem(d, f, live);
     else if (g_discordOpen) action = DrawDiscordModal(d, f);
+    else if (g_cfnOpen) action = DrawCfnModal(d, f, live);
     else {
         if (Confirm() || std::exchange(g_clickedTile, false)) action = entries[g_focus].action;
         if (action == HubAction::Discord) {
             action = HubAction::None;
             g_discordOpen = true;
             g_discordChoice = 0;
+        }
+        if (action == HubAction::ConnectCfn) {
+            action = HubAction::None;
+            g_cfnOpen = true;
+            g_cfnChoice = 0;
         }
         if (Pressed({ImGuiKey_GamepadStart}, false)) action = HubAction::Settings, UiSoundPlay(UiSound::Decide);
         if (action == HubAction::CustomRooms && live.roomsProblem != HubLive::RoomsProblem::None) {

@@ -262,8 +262,11 @@ connecting the modal waits, and Custom Rooms opens by itself once the server
 answers. The update modal shows the release's first paragraph of notes, the
 download's progress, then Restart now or why it failed.
 
-The hub's left column holds four tiles of one height: Play Offline, Quick
-Training, the Battle Log and Discord. Quick Training starts the same
+The hub's left column holds, top to bottom, Quick Training, the Battle Log,
+Play Offline, Connect to CFN and Discord, in one height that fills the
+column. A tile that isn't offered (Connect to CFN with an older loader)
+leaves no gap. Moving left from Custom Rooms goes back to the column tile
+last focused in this run. Quick Training starts the same
 Training: My character's pick against Ryu on The Grid. The hub stays up with a
 loading modal through the preload and the stage load, then goes to black
 like the launches below. When Training's menu goes to the game's main menu
@@ -344,6 +347,24 @@ in effect. Nothing saved yet, it starts from the Fighter Profile's favorite
 with its loadout and the profile's stage. Its Random stages list is kept
 apart from the pick and saved once the player has one. Its loading bar runs
 on the time a character takes, since the asset queue gives no progress.
+
+### Connect to CFN
+
+Connect to CFN restarts the game without Polarity, to play on Capcom's
+servers (Capcom Fighters Network). Its modal says what happens and, when
+mod paks change battle data, names them: the game loads them on Capcom's
+servers too. Restart backs up the profile saves into
+`Polarity\save-backups\` (the latest 5 of each file, outside the folder
+Steam Cloud syncs), then starts the game again with `POLARITY_LOAD=none`
+(`docs/startup.md`, "Starting without Polarity"). The modal stays up until
+the game closes, and says why when the restart fails.
+
+The save needs nothing else. Polarity's Steam content and the Dojo stage
+stay in the profile, and Capcom's login replaces that list with the one its
+servers keep. The next start with Polarity adds them back.
+
+The tile shows only when the loader's `POLARITY_LOADER` is 2 or later, since
+an older loader would load Polarity again after the restart.
 
 ## The room screen
 

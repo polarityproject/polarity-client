@@ -58,6 +58,11 @@ struct HubLive {
     std::string roomsBuild;   // UpdateNeeded: the build the server runs
     UpdateView update;        // the update modal's
     std::string restartError; // the last restart that failed, why
+    // Connect to CFN: shown when the loader can start the game without
+    // Polarity; the mod paks its modal warns about; why the last try failed.
+    bool cfnOffered = false;
+    std::string cfnMods;
+    std::string cfnError;
 };
 
 // RetryRooms: the modal's Try again (connect to the rooms server now).
@@ -75,7 +80,8 @@ enum class HubAction { None,
                        BattleLog,
                        MyCharacter,
                        QuickTraining, // Training with My Character's pick and stage, no select screen
-                       Discord };     // after its modal: the Discord invite in the browser
+                       Discord,       // after its modal: the Discord invite in the browser
+                       ConnectCfn };  // after its modal: the game again without Polarity
 
 // `fromBlack`: at launch, in place of the game's main menu: it fades in
 // from black (the menu never shows), else over whatever is there.

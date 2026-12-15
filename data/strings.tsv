@@ -59,6 +59,7 @@ settings.section.training	TRAINING
 settings.section.benchmark	BENCHMARK
 settings.section.reports	REPORTS
 settings.section.about	ABOUT
+settings.section.startup	STARTUP
 settings.install.label	Install %s
 settings.install.kicker	NEW VERSION
 settings.install.notes_from	From %s: %s
@@ -84,6 +85,9 @@ settings.check.failed	The check failed: %s.
 settings.check.hint	Nothing installs without asking you.
 settings.check_start.label	Check at start
 settings.check_start.line	Checks for a new version each time the game starts. Nothing installs without asking you.
+settings.loader.label	Start with Polarity
+settings.loader.line	Off: the game starts as plain Street Fighter V, which can play on Capcom's servers. This applies from the next start.
+settings.loader.back	To start with Polarity again, run the Polarity installer, or set load=polarity under [loader] in polarity.ini.
 settings.name.label	Name
 settings.name.steam	%s (Steam name)
 settings.name.line	Shown to other players. Leave it empty to use your Steam name.
@@ -187,6 +191,15 @@ hub.discord.kicker	DISCORD
 hub.discord.title	Join Polarity's Discord
 hub.discord.text	This opens Polarity's Discord server in your web browser.
 hub.discord.open	Open
+hub.tile.cfn	CONNECT TO CFN
+hub.tile.cfn_info	Capcom Fighters Network
+hub.tile.cfn_text	Restart the game without Polarity to play on Capcom's servers.
+hub.cfn.kicker	CAPCOM FIGHTERS NETWORK
+hub.cfn.title	Connect to CFN
+hub.cfn.text	The game restarts without Polarity and connects to Capcom's servers. To play with Polarity again, start the game from Steam.
+hub.cfn.mods	These mods change battle data and stay loaded on Capcom's servers: %s
+hub.cfn.failed	The game could not restart: %s
+hub.cfn.restart	Restart
 hub.loading.title	Loading your character
 hub.loading.text	Getting %s ready for your matches.
 hub.training_load.title	Loading Training
