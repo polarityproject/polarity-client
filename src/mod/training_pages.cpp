@@ -37,7 +37,8 @@ constexpr int kActionIntervals[] = {1, 3, 5};
 constexpr int kMostPlaybackReplay = 9, kMostActionReplay = 20;
 
 // Row ids.
-constexpr int kIdStartMode = 1, kIdInterval = 2, kIdSlowdown = 3, kIdReplay = 4, kIdSlot = 10, kIdDefaults = 100, kIdType = 101;
+constexpr int kIdStartMode = 1, kIdInterval = 2, kIdSlowdown = 3, kIdReplay = 4, kIdSlot = 10, kIdDefaults = 100, kIdType = 101, kIdPrevious = 102,
+              kIdPreview = 103;
 
 struct RecordPage {
     int kind;         // the recording kind its slots record (0: its slots play)
@@ -149,24 +150,23 @@ constexpr ShortcutRow kShortcutRows[] = {
     {shortcut::kSaveStatus, Str::training_row_save_status, Str::training_hint_short_save_status},
     {shortcut::kReplayStatus, Str::training_row_replay_status, Str::training_hint_short_replay_status}};
 
-// The Button Settings rows in the game's order: functions by index.
+// The Button Settings rows in the game's order: functions by index. The
+// game shows no row for MP + LK (function 14).
 struct KeyRow {
     int function;
     Str label;
 };
 
-constexpr KeyRow kKeyRows[] = {{0, Str::training_key_lp}, {1, Str::training_key_mp}, {5, Str::training_key_hp}, {2, Str::training_key_lk}, {3, Str::training_key_mk}, {7, Str::training_key_hk}, {4, Str::training_key_3p}, {6, Str::training_key_3k}, {8, Str::training_key_throw}, {9, Str::training_key_vskill}, {10, Str::training_key_vtrigger}, {11, Str::training_key_lp_mp}, {12, Str::training_key_lk_mk}, {13, Str::training_key_mk_hp}, {14, Str::training_key_mp_lk}};
-// The pad keys a function can be on, in the order left and right step them.
-constexpr uint8_t kPadKeys[] = {4, 5, 6, 7, 8, 9, 10, 11, kKeyNone};
+constexpr KeyRow kKeyRows[] = {{0, Str::training_key_lp}, {1, Str::training_key_mp}, {5, Str::training_key_hp}, {2, Str::training_key_lk}, {3, Str::training_key_mk}, {7, Str::training_key_hk}, {8, Str::training_key_throw}, {9, Str::training_key_vskill}, {10, Str::training_key_vtrigger}, {13, Str::training_key_vshift}, {11, Str::training_key_combo1}, {12, Str::training_key_combo2}, {4, Str::training_key_combo3}, {6, Str::training_key_combo4}};
+constexpr uint8_t kFirstPadKey = 4;
 constexpr const char* kPadGlyphs[] = {"button_x", "button_y", "button_a", "button_b", "button_lb", "button_rb", "button_lt", "button_rt"};
 constexpr Str kTypeNames[] = {Str::training_value_type_a, Str::training_value_type_b, Str::training_value_type_c, Str::training_value_custom};
 
-void StepKey(KeyConfig* k, int function, int delta) {
+// The game's rule: a key is on one function, so the function that had it
+// takes this one's; pressing the key a function already has clears it.
+void SetKey(KeyConfig* k, int function, uint8_t key) {
     const uint8_t now = (*k)[static_cast<size_t>(function)];
-    const auto* at = std::find(std::begin(kPadKeys), std::end(kPadKeys), now);
-    const int i = at == std::end(kPadKeys) ? static_cast<int>(std::size(kPadKeys)) - 1 : static_cast<int>(at - std::begin(kPadKeys));
-    const uint8_t next = kPadKeys[Wrap(i, delta, static_cast<int>(std::size(kPadKeys)))];
-    // A key is on one function: the function that had it takes this one's.
+    const uint8_t next = now == key ? static_cast<uint8_t>(kKeyNone) : key;
     for (int f = 0; f < kKeyFunctions; f++) {
         if (f != function && next != kKeyNone && (*k)[static_cast<size_t>(f)] == next) (*k)[static_cast<size_t>(f)] = now;
     }
@@ -281,14 +281,22 @@ std::vector<TrainingSubRow> TrainingSubRows(TrainingSub sub, const TrainingEdits
             if (!e.haveKeys) break;
             const int type = std::min<int>(e.keys[kKeyTypeAt], kKeyCustom);
             rows.push_back(ValueRow(Str::training_row_controller_type, TR(kTypeNames[type]), kIdType));
+            rows.back().hint = TR(Str::training_hint_controller_type);
             for (const KeyRow& k : kKeyRows) {
                 const uint8_t key = e.keys[static_cast<size_t>(k.function)];
-                TrainingSubRow& r = rows.emplace_back(ValueRow(k.label, {}, k.function));
-                if (key >= kPadKeys[0] && key < kPadKeys[0] + std::size(kPadGlyphs)) r.glyph = kPadGlyphs[key - kPadKeys[0]];
+                TrainingSubRow& r = rows.emplace_back();
+                r.label = TR(k.label);
+                r.id = k.function;
+                r.takesKey = true;
+                if (key >= kFirstPadKey && key < kFirstPadKey + std::size(kPadGlyphs)) r.glyph = kPadGlyphs[key - kFirstPadKey];
                 else r.value = TR(Str::training_value_unassigned);
                 r.hint = TR(Str::training_hint_controller);
-                r.gapBefore = k.function == 0;
+                r.gapBefore = k.function == 0 || k.function == 8;
             }
+            rows.push_back(ActionRow(Str::training_row_defaults, Str::training_hint_controller_defaults, kIdDefaults, true));
+            rows.push_back(ActionRow(Str::training_row_previous, Str::training_hint_previous, kIdPrevious));
+            rows.back().dim = e.keys == e.keysBefore;
+            rows.push_back(ActionRow(Str::training_row_preview, Str::training_hint_preview, kIdPreview));
             break;
         }
         default: break;
@@ -318,23 +326,31 @@ void TrainingSubStep(TrainingSub sub, TrainingEdits* e, int id, int delta) {
         }
         case TrainingSub::Controller:
             if (id == kIdType) e->keys = KeyConfigOfType(Wrap(e->keys[kKeyTypeAt], delta, kKeyCustom + 1), e->keys);
-            else if (id >= 0 && id < kKeyFunctions) StepKey(&e->keys, id, delta);
             break;
         default: break;
     }
 }
 
-bool TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id) {
+void TrainingSubKey(TrainingSub sub, TrainingEdits* e, int id, uint8_t key) {
+    if (sub == TrainingSub::Controller && id >= 0 && id < kKeyFunctions) SetKey(&e->keys, id, key);
+}
+
+TrainingChoice TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id) {
     if (const RecordPage* p = PageOf(sub); p && p->kind && id >= kIdSlot && id < kIdSlot + kSlots) {
         e->recordKind = p->kind;
         e->recordSlot = id - kIdSlot;
-        return true;
+        return TrainingChoice::Close;
     }
     // The game's Restore Default Settings turns each shortcut off.
     if (sub == TrainingSub::Shortcuts && id == kIdDefaults) {
         for (const ShortcutRow& r : kShortcutRows) e->shortcuts[static_cast<size_t>(r.index)] = 0;
     }
-    return false;
+    if (sub == TrainingSub::Controller) {
+        if (id == kIdDefaults) e->keys = KeyConfigOfType(0, e->keys);
+        if (id == kIdPrevious) e->keys = e->keysBefore;
+        if (id == kIdPreview) return TrainingChoice::Preview;
+    }
+    return TrainingChoice::Stay;
 }
 
 } // namespace sfv::mod

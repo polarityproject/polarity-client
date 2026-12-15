@@ -970,6 +970,8 @@ training.row.shortcuts	Shortcut Settings
 training.row.save_status	Save Status
 training.row.replay_status	Replay Saved Status
 training.row.defaults	Restore Defaults
+training.row.previous	Restore Previous Settings
+training.row.preview	Button Preview
 training.row.main_menu	Go to Main Menu
 training.row.custom_room	Go to Custom Room
 training.row.leave_session	Leave the Session
@@ -1010,21 +1012,20 @@ training.row.p1_vtrigger	1P V-Trigger
 training.row.p2_vskill	2P V-Skill
 training.row.p2_vtrigger	2P V-Trigger
 training.row.controller_type	Controller Type
-training.key.lp	LP
-training.key.mp	MP
-training.key.hp	HP
-training.key.lk	LK
-training.key.mk	MK
-training.key.hk	HK
-training.key.3p	3P
-training.key.3k	3K
-training.key.throw	LP + LK (Throw)
-training.key.vskill	MP + MK (V-Skill)
-training.key.vtrigger	HP + HK (V-Trigger)
-training.key.lp_mp	LP + MP
-training.key.lk_mk	LK + MK
-training.key.mk_hp	MK + HP
-training.key.mp_lk	MP + LK
+training.key.lp	Light Punch
+training.key.mp	Medium Punch
+training.key.hp	Hard Punch
+training.key.lk	Light Kick
+training.key.mk	Medium Kick
+training.key.hk	Hard Kick
+training.key.throw	Throw (LP + LK)
+training.key.vskill	V-Skill (MP + MK)
+training.key.vtrigger	V-Trigger (HP + HK)
+training.key.vshift	V-Shift (MK + HP)
+training.key.combo1	Button Combo 1 (LP + MP)
+training.key.combo2	Button Combo 2 (LK + MK)
+training.key.combo3	Button Combo 3 (3P)
+training.key.combo4	Button Combo 4 (3K)
 training.value.left_corner	Left Corner
 training.value.center	Center
 training.value.right_corner	Right Corner
@@ -1078,7 +1079,11 @@ training.hint.characters	Both players pick again, then Training starts over.
 training.hint.chara_select	Pick the stage and both characters, then Training starts over.
 training.hint.record_slot	Starts recording into this slot.
 training.hint.versions	The battle restarts with these when the menu closes.
-training.hint.controller	Left and right change the button.
+training.hint.controller	Press a button to set it here.
+training.hint.controller_type	Left and right change the layout.
+training.hint.controller_defaults	Puts the buttons back to TYPE A.
+training.hint.previous	Puts the buttons back as they were when the menu opened.
+training.hint.preview	Lights each attack as you press its button.
 training.hint.shortcut_defaults	Turns every shortcut off.
 training.hint.start_mode	With Button Input, recording starts when you press a button.
 training.hint.record_interval	How long to wait before recording starts. 0 starts at once.
@@ -1134,6 +1139,7 @@ training.hint.vtimer_2p	How P2's V-Timer runs. Only fighters whose V-Trigger dra
 training.hint.main_menu	Leaves Training for the main menu.
 training.hint.custom_room	Leaves Training for the room.
 training.hint.leave_session	Ends the session for both players.
+training.preview.hold	Hold to close
 training.select.dummy	Dummy
 training.cmd.side_1p	1P %s
 training.cmd.side_2p	2P %s

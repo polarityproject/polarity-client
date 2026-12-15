@@ -13,7 +13,7 @@ own descriptions.
 Code: `src/mod/training_menu.{h,cpp}` (the menu),
 `src/mod/training_pages.{h,cpp}` (the sub-menus' rows),
 `src/mod/training_commands.{h,cpp}` and `src/mod/command_list.{h,cpp}` (the
-Command List), `src/mod/training_select.{h,cpp}` (Character / Stage Select),
+Command List), `src/mod/training_preview.{h,cpp}` (the Button Preview), `src/mod/training_select.{h,cpp}` (Character / Stage Select),
 `src/mod/training_extras.{h,cpp}` (shortcuts and Button Settings) and
 `src/mod/training_game.{h,cpp}` (the game side).
 
@@ -50,7 +50,7 @@ row is Leave the Session.
 | Record Wake-Up, Record Guard Recovery, Action Recording Settings | Interval, slowdown, Start Recording Settings; a slot starts a recording | On close; a slot closes the menu and starts the recording |
 | Set Wake-Up, Set Guard Recovery, Action Playback Settings | Replay interval, each slot on or off (an empty slot is dimmed) | On close |
 | Shortcut Settings | The nine shortcuts | On close |
-| Controller Setting | Controller type, then the button for each function | On close |
+| Controller Setting | Controller type, the button for each function, Restore Defaults, Restore Previous Settings; Button Preview | On close |
 | Command List | Nothing: both fighters' moves, LB and RB switch the side | |
 
 ### Version Select
@@ -118,8 +118,22 @@ Restore Defaults turns them all off, as the game's does.
 The Button Settings are the main profile's KWKeyConfigs (profile +0xB0):
 for each of 15 functions the pad key it is on, then the type (0-2 TYPE A to
 C, 3 CUSTOM). A type's keys come from the game's tables (rva 0x2EAAB58,
-0x2EAABE0, 0x2EAAC50). Changing a button swaps it with the function that
-had the key and makes the type CUSTOM. The menu applies them as the game's
+0x2EAABE0, 0x2EAAC50).
+
+The rows follow the game's screen: Controller Type (left and right step
+through TYPE A to C and CUSTOM), the six attacks, Throw, V-Skill, V-Trigger,
+V-Shift and Button Combo 1 to 4, then Restore Defaults (TYPE A), Restore
+Previous Settings (the buttons the menu opened with, dimmed until one
+changes) and Button Preview. Function 14 (MP + LK) has no row, as in the
+game. On a function's row a pad button (X, Y, A, B, LB, RB, LT or RT) is
+set there and the cursor moves down a row. The function that had that
+button takes the row's old one, the button the row already has clears it,
+and the type becomes CUSTOM. B is a button to set on those rows, so Back
+leaves the sub-menu from them. Button Preview lights the stick's direction
+and the six attacks as the edited Button Settings press them; B held for
+0.6 s, Start or Back closes it.
+
+The menu applies them as the game's
 screen does on close: `0x7A1660(profiles, 1)`, `0x7A0150(profile, &config)`,
 `0x69CC30(instance)`, then `0x9AD990(0, &main)` for the pad. Online each
 player's Button Settings stay their own: netplay sends the mapped input.

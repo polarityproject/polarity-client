@@ -65,6 +65,7 @@ struct TrainingSubRow {
     std::string label, value, hint;
     const char* glyph = nullptr; // a pad glyph shown as the value
     bool steps = false;          // left and right change it
+    bool takesKey = false;       // a pad button pressed on it is set there
     bool dim = false;            // nothing to change (an empty slot)
     bool gapBefore = false;
     int id = 0;
@@ -73,7 +74,12 @@ struct TrainingSubRow {
 std::string TrainingSubTitle(TrainingSub sub);
 std::vector<TrainingSubRow> TrainingSubRows(TrainingSub sub, const TrainingEdits& e);
 void TrainingSubStep(TrainingSub sub, TrainingEdits* e, int id, int delta);
-// A on a row: true when it closes the menu (Start Recording).
-bool TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id);
+// A pad button (4 X ... 11 RT) pressed on a row that takes one.
+void TrainingSubKey(TrainingSub sub, TrainingEdits* e, int id, uint8_t key);
+// What choosing a row leads to.
+enum class TrainingChoice { Stay,
+                            Close,     // the menu closes (Start Recording)
+                            Preview }; // the Button Preview opens
+TrainingChoice TrainingSubChoose(TrainingSub sub, TrainingEdits* e, int id);
 
 } // namespace sfv::mod

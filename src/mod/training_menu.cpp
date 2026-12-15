@@ -17,6 +17,7 @@
 #include "mod/training_game.h"
 #include "mod/training_net.h"
 #include "mod/training_pages.h"
+#include "mod/training_preview.h"
 #include "mod/training_select.h"
 #include "mod/ui_kit.h"
 #include "mod/ui_sound.h"
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <mutex>
 #include <optional>
 #include <utility>
@@ -69,6 +71,7 @@ struct Row {
     TrainingSub sub = TrainingSub::None; // Sub: the sub-menu it opens; in a sub-menu, the one it is in
     int subId = 0;                       // in a sub-menu: the row's id there
     bool subSteps = false;
+    bool takesKey = false; // a pad button pressed on it is set there
     bool dim = false;
     const char* glyph = nullptr;
 };
@@ -165,6 +168,7 @@ struct State {
     TrainingEdits editsRead; // from the game thread
     std::atomic<bool> editsArrived{false};
     bool launching = false; // the character select's picks are loading
+    bool preview = false;   // the Controller Setting's Button Preview is up
     // A recording started from this sub-menu: the menu opens on it again.
     TrainingSub afterRecording = TrainingSub::None;
 } g;
@@ -223,6 +227,7 @@ std::vector<Row> SubRowsOf(TrainingSub sub) {
         r.hint = s.hint;
         r.glyph = s.glyph;
         r.subSteps = s.steps;
+        r.takesKey = s.takesKey;
         r.dim = s.dim;
         r.gapBefore = s.gapBefore;
         r.sub = sub;
@@ -405,9 +410,14 @@ void Step(const Row& r, int delta) {
 
 void Choose(const Row& r) {
     if (r.action == Action::None && r.sub != TrainingSub::None && !r.subSteps) {
-        if (r.dim) return;
+        if (r.dim || r.takesKey) return;
         UiSoundPlay(UiSound::Decide);
-        if (TrainingSubChoose(r.sub, &g.edits, r.subId)) Close(After::Nothing);
+        const TrainingChoice c = TrainingSubChoose(r.sub, &g.edits, r.subId);
+        if (c == TrainingChoice::Close) Close(After::Nothing);
+        if (c == TrainingChoice::Preview) {
+            TrainingPreviewOpen();
+            g.preview = true;
+        }
         return;
     }
     switch (r.action) {
@@ -554,7 +564,19 @@ void DrawHeader(const HubFonts& f, ImDrawList* d) {
     Glyph(d, "button_lb", g_v.P(tx - 40, kY0 + 8), g_v.P(tx - 10, kY0 + 38));
 }
 
+// The pad button pressed this frame that a function can be on (4 X ... 11
+// RT), or -1.
+int PressedPadKey() {
+    constexpr ImGuiKey kKeys[] = {ImGuiKey_GamepadFaceLeft, ImGuiKey_GamepadFaceUp, ImGuiKey_GamepadFaceDown, ImGuiKey_GamepadFaceRight,
+                                  ImGuiKey_GamepadL1, ImGuiKey_GamepadR1, ImGuiKey_GamepadL2, ImGuiKey_GamepadR2};
+    for (int i = 0; i < static_cast<int>(std::size(kKeys)); i++) {
+        if (Pressed({kKeys[i]}, false)) return 4 + i;
+    }
+    return -1;
+}
+
 void LeaveSub() {
+    g.preview = false;
     g.sub = TrainingSub::None;
     g.first = 0;
     UiSoundPlay(UiSound::Close);
@@ -575,6 +597,10 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     const int count = static_cast<int>(rows.size());
     Pane(d, kX0, kY0, kX1, y1, Glass::Solid);
     DrawHeader(f, d);
+    if (g.preview) {
+        if (TrainingPreviewDraw(f, d, g.edits.keys, kX0, kY0 + kHeadH, kX1, y1)) g.preview = false;
+        return;
+    }
     if (!count) {
         if (Back()) LeaveSub();
         return;
@@ -588,7 +614,14 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
                          : Pressed({ImGuiKey_GamepadR1}, false) ? 1
                          : Pressed({ImGuiKey_GamepadL1}, false) ? -1
                                                                 : 0;
-        if (turn) {
+        // A pad button on a row that takes one is set there (B too), and
+        // the cursor moves on, as in the game's screen.
+        const int key = rows[focus].takesKey ? PressedPadKey() : -1;
+        if (key >= 0) {
+            TrainingSubKey(rows[focus].sub, &g.edits, rows[focus].subId, static_cast<uint8_t>(key));
+            UiSoundPlay(UiSound::Decide);
+            focus = std::min(focus + 1, count - 1);
+        } else if (turn) {
             g.page = static_cast<Page>((static_cast<int>(g.page) + turn + kPageCount) % kPageCount);
             g.first = 0;
             UiSoundPlay(UiSound::Step);
@@ -599,7 +632,7 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
         } else if (Pressed({ImGuiKey_GamepadStart}, false) || (Back() && !inSub)) {
             UiSoundPlay(UiSound::Cancel);
             Close(After::Nothing);
-        } else if (Back()) {
+        } else if (Back() || Pressed({ImGuiKey_GamepadBack}, false)) {
             LeaveSub();
         }
     }
@@ -637,10 +670,11 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
     if (from > 0 || end < count) ScrollBar(d, kX1 - 8, kY0 + kHeadH, y1 - 14, static_cast<float>(from), static_cast<float>(end - from), static_cast<float>(count), false);
     if (!g.open || (g.sub != TrainingSub::None) != inSub) return;
     const Row& on = rows[std::clamp(focus, 0, count - 1)];
-    const bool select = !Steps(on) && !on.dim;
+    const bool select = !Steps(on) && !on.dim && !on.takesKey;
     PromptList prompts;
     if (select) prompts.push_back({"button_a", TR(Str::common_prompt_select)});
-    prompts.push_back({"button_b", TR(inSub ? Str::common_prompt_back : Str::common_prompt_close)});
+    // B is a button to set on such a row: Back leaves instead.
+    prompts.push_back({on.takesKey ? "button_back" : "button_b", TR(inSub ? Str::common_prompt_back : Str::common_prompt_close)});
     int clicked = -1;
     if (!g.leaving) StripeLine(d, f.body, bold, on.hint, prompts, &clicked);
     if (select && clicked == 0) Choose(on);
@@ -702,6 +736,7 @@ void TrainingMenuFrame(const HubFonts& f) {
         if (TrainingReadOptions(&g.options)) {
             g.before = g.options;
             g.sub = std::exchange(g.afterRecording, TrainingSub::None);
+            g.preview = false;
             g.first = 0;
             g.edits = TrainingEdits{};
             FlowRunOnGameThread([] {
