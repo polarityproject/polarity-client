@@ -120,7 +120,8 @@ for each of 15 functions the pad key it is on, then the type (0-2 TYPE A to
 C, 3 CUSTOM). A type's keys come from the game's tables (rva 0x2EAAB58,
 0x2EAABE0, 0x2EAAC50).
 
-The rows follow the game's screen: Controller Type (left and right step
+It opens on Controller Type each time, as the game's screen does. The
+rows follow the game's screen: Controller Type (left and right step
 through TYPE A to C and CUSTOM), the six attacks, Throw, V-Skill, V-Trigger,
 V-Shift and Button Combo 1 to 4, then Restore Defaults (TYPE A), Restore
 Previous Settings (the buttons the menu opened with, dimmed until one

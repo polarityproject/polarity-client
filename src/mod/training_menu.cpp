@@ -425,6 +425,8 @@ void Choose(const Row& r) {
             if (!g.edits.ready) return;
             g.sub = r.sub;
             g.first = 0;
+            // The game's Controller Setting opens on Controller Type each time.
+            if (g.sub == TrainingSub::Controller) g.subFocus[static_cast<int>(g.sub)] = 0;
             if (g.sub == TrainingSub::CommandList) TrainingCommandsOpen(g.edits.charas, g.edits.charaVersions);
             Log("training menu: sub-menu %d", static_cast<int>(g.sub));
             break;
