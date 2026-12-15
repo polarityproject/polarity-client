@@ -799,9 +799,7 @@ void NettrainingCommand(const std::string&, std::stringstream& ss) {
         Log("nettraining: %s queued%s", arg.c_str(), TrainingNetOwnsMenu() ? "" : " (this game does not hold the menu: the other game ignores it)");
         return;
     }
-    const TrainingStatus status = dummy == "cpu" ? TrainingStatus::Cpu : dummy == "dummy" ? TrainingStatus::Dummy
-                                                                                          : TrainingStatus::Player;
-    if (arg == "on" || arg == "off") NetSetOnlineTrainingForTest(arg == "on", status);
+    if (arg == "on" || arg == "off") NetSetOnlineTrainingForTest(arg == "on");
     Log("nettraining: sessions jump into %s", NetOnlineTrainingForTest() ? "Training (research)" : "Versus");
 }
 

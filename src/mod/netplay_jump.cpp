@@ -14,12 +14,11 @@ namespace {
 constexpr auto kStatusSlot = static_cast<size_t>(TrainingOption::Status);
 
 // Online Training: both games start from the host's saved options (they come
-// with its recordings), or the game's defaults, with the dummy's status asked
-// for (P2 under the other player's control by default), whatever each save
-// holds.
+// with its recordings), or the game's defaults, with the dummy Player
+// Controlled (P2 under the other player's control), whatever each save holds.
 TrainingOptions OnlineTrainingStart(const TrainingRecordSet& host) {
     TrainingOptions start = host.haveTraining ? host.training : TrainingDefaults();
-    start[kStatusSlot] = static_cast<int>(g_onlineTrainingStatus.load());
+    start[kStatusSlot] = static_cast<int>(TrainingStatus::Player);
     return start;
 }
 

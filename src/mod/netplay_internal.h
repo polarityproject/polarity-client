@@ -88,7 +88,6 @@ inline std::atomic<bool> g_skewStart{false};
 inline std::atomic<int> g_gapStart{0};
 constexpr size_t kGapRegions = 8;
 inline std::atomic<bool> g_onlineTraining{false};
-inline std::atomic<TrainingStatus> g_onlineTrainingStatus{TrainingStatus::Player};
 inline std::mutex g_badPickMutex;
 inline std::optional<BadPick> g_badPick;
 constexpr auto kBeat = std::chrono::milliseconds(250);

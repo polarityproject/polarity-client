@@ -465,6 +465,16 @@ void Choose(const Row& r) {
     UiSoundPlay(UiSound::Decide);
 }
 
+// Online the dummy is the other player, so the Dummy page is left out.
+bool PageShown(Page p) { return !(g.online && p == Page::Dummy); }
+
+Page TurnPage(Page from, int turn) {
+    int i = static_cast<int>(from);
+    do i = (i + turn + kPageCount) % kPageCount;
+    while (!PageShown(static_cast<Page>(i)));
+    return static_cast<Page>(i);
+}
+
 bool PadsUp() {
     for (const PadInput& p : g_pads) {
         if (p.buttons || p.lt > XINPUT_GAMEPAD_TRIGGER_THRESHOLD || p.rt > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) return false;
@@ -559,6 +569,7 @@ void DrawHeader(const HubFonts& f, ImDrawList* d) {
     float tx = kX1 - 52;
     Glyph(d, "button_rb", g_v.P(tx, kY0 + 8), g_v.P(tx + 30, kY0 + 38));
     for (int i = kPageCount - 1; i >= 0; i--) {
+        if (!PageShown(static_cast<Page>(i))) continue;
         const std::string t = TR(pages[i]);
         tx -= TextW(bold, 18, t) + 22;
         Text(d, bold, g_v.L(18), g_v.P(tx, kY0 + 12), i == static_cast<int>(g.page) ? look::kGold : look::kMuted, t);
@@ -624,7 +635,7 @@ void DrawPage(const HubFonts& f, ImDrawList* d, const std::vector<Row>& rows, bo
             UiSoundPlay(UiSound::Decide);
             focus = std::min(focus + 1, count - 1);
         } else if (turn) {
-            g.page = static_cast<Page>((static_cast<int>(g.page) + turn + kPageCount) % kPageCount);
+            g.page = TurnPage(g.page, turn);
             g.first = 0;
             UiSoundPlay(UiSound::Step);
         } else if (Steps(rows[focus]) && (Left() || Right())) {
@@ -738,6 +749,7 @@ void TrainingMenuFrame(const HubFonts& f) {
         if (TrainingReadOptions(&g.options)) {
             g.before = g.options;
             g.sub = std::exchange(g.afterRecording, TrainingSub::None);
+            if (!PageShown(g.page)) g.page = Page::Basic;
             g.preview = false;
             g.first = 0;
             g.edits = TrainingEdits{};
@@ -783,7 +795,7 @@ void TrainingMenuFrame(const HubFonts& f) {
         return;
     }
     if (g.waitUp && PadsUp()) g.waitUp = false;
-    if (const int p = g.askPage.exchange(-1); p >= 0 && p < kPageCount) g.page = static_cast<Page>(p);
+    if (const int p = g.askPage.exchange(-1); p >= 0 && p < kPageCount && PageShown(static_cast<Page>(p))) g.page = static_cast<Page>(p);
     if (const int item = g.askScreen.exchange(-1); item >= 0) {
         g.gameItem = item;
         Close(After::GameMenu);

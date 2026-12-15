@@ -67,9 +67,9 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `watchchat toggle \| type <text> \| say <text>` | the chat box over a set (spectators and players): shows or hides it, starts typing that text, sends it |
 | `startskew` | this side's next frozen start hashes differently, so the session must end before the match |
 | `startgap` | this side's next frozen start leaves out its last 8 regions until it gathers them again while frozen, as a battle frozen before its objects finished loading does: the starts differ, then agree |
-| `nettraining [on\|off] [dummy\|cpu]` | tests: Direct Match sessions jump into Training as a Training table's do, with P2 under the other player's control (or the game's dummy or CPU) (docs/online-training.md); set it on both games |
+| `nettraining [on\|off]` | tests: Direct Match sessions jump into Training as a Training table's do, with P2 under the other player's control (docs/online-training.md); set it on both games |
 | `nettraining hold\|resume\|restart\|swap\|characters` | online Training: sends the menu's action as the menu owner would (docs/online-training.md) |
-| `nettraining set <slot> <value>` | online Training: sends one option change (slots as in docs/training-menu.md) |
+| `nettraining set <slot> <value>` | online Training: sends one option change (slots as in docs/training-menu.md; the Dummy page's are left out) |
 | `nettraining record <index> <value>` | online Training: sends one record option change (the 24 record options, docs/online-training.md) |
 | `nettraining recordstart <slot> <kind>` | online Training: starts a recording on both games as Start Recording does (kind 1 Playback Recording, 2 wake-up, 3 guard recovery) |
 | `setrounds <n>` | the battle data's round count (+0x08) that setups write, as a game that kept another count would; 0: the match's own |

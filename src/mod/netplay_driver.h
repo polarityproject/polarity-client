@@ -172,8 +172,7 @@ void NetSkewNextStartForTest();
 void NetGapNextStartForTest();
 // Research (docs/online-training.md): sessions jump into Training with the
 // same options on both sides and P2 under the other player's control.
-// The dummy's status there: Player (the other player), Dummy or Cpu.
-void NetSetOnlineTrainingForTest(bool on, TrainingStatus status);
+void NetSetOnlineTrainingForTest(bool on);
 bool NetOnlineTrainingForTest();
 // Testing: what this side sends from now on carries a pick or stage no game
 // has (core/bad_pick.h); nullopt stops it.

@@ -133,14 +133,22 @@ PackedInput Sending(bool owner) {
 
 int Owner() { return g_shared.swapped ? 1 : 0; }
 
-// Offline the dummy (fighter 1) takes a pad only while Status is Player
-// Controlled: control type 0 with a pad. Online the other player's input
-// reaches its pad slot whatever the type, so with any other Status that
-// player could still move the dummy. The control words roll back, so both
-// games decide this alike on every tick.
-bool DummyTakesPad() {
-    const auto [type, pad] = TrainingDummyControl(1);
-    return type == 0 && pad >= 0;
+// Online the dummy is the other player (Player Controlled): the Dummy page's
+// options never change.
+bool DummyOption(int slot) {
+    using O = TrainingOption;
+    switch (static_cast<O>(slot)) {
+        case O::Status:
+        case O::State:
+        case O::Guard:
+        case O::GuardSwitch:
+        case O::Recovery:
+        case O::Counter:
+        case O::Stun:
+        case O::CpuLevel:
+        case O::PlaybackInfo: return true;
+        default: return false;
+    }
 }
 
 // Whether this tick's state has something that runs on confirmed ticks only:
@@ -163,6 +171,10 @@ void Apply(uint8_t action, uint8_t seq, int32_t value) {
     g_shared.actions++;
     if (action >= kSetOptionFirst && action < kSetOptionFirst + kTrainingOptionCount * kValuesPerSlot) {
         const int slot = (action - kSetOptionFirst) / kValuesPerSlot, choice = (action - kSetOptionFirst) % kValuesPerSlot;
+        if (DummyOption(slot)) {
+            if (!replayed) Log("training net: option %d (the dummy's) left out", slot);
+            return;
+        }
         if (int32_t* live = TrainingLiveOptions()) live[slot] = choice;
         if (!replayed) Log("training net: option %d set to %d", slot, choice);
         return;
@@ -415,7 +427,6 @@ void TrainingNetTick(FrameInputs* in) {
     // confirmed tick's, the same on both games when a tick runs confirmed.
     const bool copy = g_shared.recording && TrainingDummyHasPad();
     if (copy) in->p[1] = in->p[0];
-    else if (!DummyTakesPad()) in->p[1] = 0;
     for (int p = 0; p < kNumPlayers && TrainingAiTickConfirmed(); p++) {
         if (const auto c = TrainingDummyControl(p); c != g_controlSeen[p]) {
             Log("training net: P%d control %d pad %d -> %d pad %d before tick %u", p + 1, g_controlSeen[p].first, g_controlSeen[p].second, c.first, c.second,
@@ -461,7 +472,7 @@ bool TrainingNetWatching() { return g_active && g_local < 0; }
 
 void TrainingNetMenuClosed(const TrainingOptions& before, const TrainingOptions& after, TrainingNetAction action, const TrainingNetEdits& edits) {
     for (int i = 0; i < kTrainingOptionCount; i++) {
-        if (before[i] == after[i]) continue;
+        if (before[i] == after[i] || DummyOption(i)) continue;
         Queue(static_cast<uint8_t>(kSetOptionFirst + i * kValuesPerSlot + std::clamp(after[i], 0, kValuesPerSlot - 1)));
     }
     for (int i = 0; edits.recordBefore && edits.recordAfter && i < kTrainingRecordOptionCount; i++) {

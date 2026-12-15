@@ -801,13 +801,12 @@ void NetSkewNextStartForTest() { g_skewStart = true; }
 
 void NetGapNextStartForTest() { g_gapStart = 1; }
 
-void NetSetOnlineTrainingForTest(bool on, TrainingStatus status) {
+void NetSetOnlineTrainingForTest(bool on) {
     if (on && !ConfigOnlineTraining()) {
         Log("nettraining: online Training is off ([debug] online_training)");
         return;
     }
     g_onlineTraining = on;
-    g_onlineTrainingStatus = status;
 }
 
 bool NetOnlineTrainingForTest() { return g_onlineTraining; }
