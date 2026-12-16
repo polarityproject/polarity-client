@@ -1,23 +1,31 @@
 #pragma once
 // Polarity settings (docs/online-lobby.md "The Polarity hub and settings"; mock-up
-// board "Settings"): Start in the hub. One scrolling list with a header per
-// category (Updates first, so a new version is seen at once; then Online,
-// Game, Reports), a side panel for the focused row, and the stripe's hint.
-// What the old F1 panel's Settings and Debug tabs offered a player, on a pad;
-// each change saves at once.
+// board "Settings"): Start in the hub. Tabs over a scrolling list (LB and RB,
+// or a click), a header per category on a tab that has more than one, a side
+// panel for the focused row, and the stripe's hint. A tab with no rows is not
+// shown. Each change saves at once.
 //
 // The screen only draws rows and reports what was done to them; the overlay
 // builds the rows from the live state and applies the changes.
 
 #include "mod/hub_screen.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 namespace sfv::mod {
 
+enum class SettingsTab : uint8_t { General,
+                                   Online,
+                                   Training,
+                                   Graphics,
+                                   Audio,
+                                   Count };
+
 struct SettingsRow {
-    std::string id;        // what the overlay calls it ("check", "name", ...)
+    std::string id; // what the overlay calls it ("check", "name", ...)
+    SettingsTab tab = SettingsTab::General;
     std::string section;   // "UPDATES"; a new header where it changes
     std::string label;     // "Check at start"
     std::string value;     // "On"
@@ -32,6 +40,7 @@ struct SettingsRow {
     std::string kicker, title;
     std::vector<std::string> lines; // the first in gold when `goldFirst`
     bool goldFirst = false;
+    bool notice = false; // its tab shows a dot (an update to install)
 };
 
 struct SettingsInput {

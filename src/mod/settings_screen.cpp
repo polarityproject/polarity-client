@@ -1,4 +1,5 @@
-// Polarity settings: the rows, typing a value, the side panel (docs/overlay.md).
+// Polarity settings: the tabs, the rows, typing a value, the side panel
+// (docs/overlay.md).
 
 #include "mod/settings_screen.h"
 
@@ -23,13 +24,21 @@ const ImU32 kGold = IM_COL32(233, 196, 106, 255);
 const ImU32 kCream = IM_COL32(244, 241, 232, 255);
 const ImU32 kSoft = IM_COL32(228, 224, 212, 255);
 
-constexpr float kTop = 98, kBottom = 830, kRowH = 50, kRowPitch = 50, kHeaderH = 38;
+constexpr float kTabY0 = 96, kTabY1 = 140; // the tab bar, over the list
+constexpr float kTop = 152, kBottom = 830, kRowH = 50, kRowPitch = 50, kHeaderH = 38;
+constexpr int kTabs = static_cast<int>(SettingsTab::Count);
+const Str kTabNames[kTabs] = {Str::settings_tab_general, Str::settings_tab_online, Str::settings_tab_training, Str::settings_tab_graphics,
+                              Str::settings_tab_audio};
 constexpr float kValueX = 766;
 constexpr size_t kMaxText = 96;
 
 std::atomic<bool> g_open{false};
 
 struct State {
+    SettingsTab tab = SettingsTab::General; // kept until the game closes
+    int focusOf[kTabs] = {};
+    float scrollOf[kTabs] = {};
+    int clickedTab = -1; // a tab clicked last frame
     int focus = 0;
     std::string focusId;
     float scroll = 0;
@@ -64,22 +73,65 @@ void SettingsScreenHide() {
 
 bool SettingsScreenOpen() { return g_open; }
 
-void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std::vector<SettingsRow>& rows, bool takeInput,
+void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std::vector<SettingsRow>& all, bool takeInput,
                         SettingsInput* in) {
     *in = SettingsInput{};
-    if (!g_open || !f.display || !f.strong || !f.body || rows.empty()) return;
+    if (!g_open || !f.display || !f.strong || !f.body || all.empty()) return;
     BeginScreen();
     ImDrawList* d = ImGui::GetBackgroundDrawList();
     Backdrop(d);
     d->PushClipRect(g_v.P(0, 0), g_v.P(1600, 900), true);
     g_inputOn = takeInput;
-    const int count = static_cast<int>(rows.size());
+
+    // The tabs that have rows, in order; the asked-for row's tab first.
+    std::vector<SettingsTab> tabs;
+    bool notice[kTabs] = {};
+    for (const SettingsRow& r : all) {
+        if (std::find(tabs.begin(), tabs.end(), r.tab) == tabs.end()) tabs.push_back(r.tab);
+        notice[static_cast<int>(r.tab)] |= r.notice;
+    }
+    std::sort(tabs.begin(), tabs.end());
+    auto showTab = [&](SettingsTab t) {
+        if (t == g.tab) return;
+        g.focusOf[static_cast<int>(g.tab)] = g.focus;
+        g.scrollOf[static_cast<int>(g.tab)] = g.scroll;
+        g.tab = t;
+        g.focus = g.focusOf[static_cast<int>(t)];
+        g.scroll = g.scrollOf[static_cast<int>(t)];
+        Log("settings: tab %d", static_cast<int>(t));
+    };
+    std::string wantId;
     if (!g.focusId.empty()) {
-        for (int i = 0; i < count; i++) {
-            if (rows[i].id == g.focusId) g.focus = i;
+        for (const SettingsRow& r : all) {
+            if (r.id == g.focusId) showTab(r.tab), wantId = r.id;
         }
         g.focusId.clear();
     }
+    if (g.clickedTab >= 0) showTab(static_cast<SettingsTab>(g.clickedTab));
+    g.clickedTab = -1;
+    if (std::find(tabs.begin(), tabs.end(), g.tab) == tabs.end()) showTab(tabs.front());
+    if (!g.typing && takeInput && tabs.size() > 1) {
+        const int at = static_cast<int>(std::find(tabs.begin(), tabs.end(), g.tab) - tabs.begin());
+        const int n = static_cast<int>(tabs.size());
+        const int turn = Pressed({ImGuiKey_GamepadR1}, false) ? 1 : Pressed({ImGuiKey_GamepadL1}, false) ? -1
+                                                                                                         : 0;
+        if (turn) {
+            UiSoundPlay(UiSound::Step);
+            showTab(tabs[((at + turn) % n + n) % n]);
+        }
+    }
+    std::vector<SettingsRow> rows;
+    for (const SettingsRow& r : all) {
+        if (r.tab == g.tab) rows.push_back(r);
+    }
+    const int count = static_cast<int>(rows.size());
+    for (int i = 0; i < count; i++) {
+        if (!wantId.empty() && rows[i].id == wantId) g.focus = i;
+    }
+    // Headers only where the tab holds more than one section.
+    bool headers = false;
+    for (const SettingsRow& r : rows) headers |= r.section != rows.front().section;
+    const float headerH = headers ? kHeaderH : 0;
     g.focus = std::clamp(g.focus, 0, count - 1);
     if (g.testType) {
         g.testType = false;
@@ -146,13 +198,43 @@ void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std
 
     StageText(d, f.display, 40, 48, 22, Rgba(255, 255, 255), TR(Str::settings_title));
     StageText(d, f.body, 20, 48 + TextW(f.display, 40, TR(Str::settings_title)) + 28, 39, kCream, TRF(Str::settings_version, version.c_str()));
+    {
+        ImFont* tb = f.bold ? f.bold : f.strong;
+        Pane(d, 48, kTabY0, 948, kTabY1);
+        Control(d, 48, kTabY0, 948, kTabY1, false);
+        const bool several = tabs.size() > 1;
+        if (several) {
+            Glyph(d, "button_lb", g_v.P(54, kTabY0 + 8), g_v.P(90, kTabY0 + 36));
+            Glyph(d, "button_rb", g_v.P(906, kTabY0 + 8), g_v.P(942, kTabY0 + 36));
+            if (takeInput && !g.typing && Clicked()) {
+                if (MouseIn(g_v.P(50, kTabY0), g_v.P(94, kTabY1))) ClickPad(ImGuiKey_GamepadL1);
+                if (MouseIn(g_v.P(902, kTabY0), g_v.P(946, kTabY1))) ClickPad(ImGuiKey_GamepadR1);
+            }
+        }
+        const float x0 = 96, x1 = 900, w = (x1 - x0) / static_cast<float>(tabs.size());
+        for (size_t k = 0; k < tabs.size(); k++) {
+            const float a = x0 + w * static_cast<float>(k), b = a + w;
+            const bool sel = tabs[k] == g.tab;
+            const std::string name = TR(kTabNames[static_cast<int>(tabs[k])]);
+            if (sel) d->AddRectFilled(g_v.P(a + 3, kTabY0 + 6), g_v.P(b - 3, kTabY1 - 6), Rgba(236, 228, 206, 56));
+            Text(d, tb, g_v.L(18), g_v.P((a + b) / 2, kTabY0 + 11), sel ? kCream : look::kMuted, name, 0.5f);
+            if (notice[static_cast<int>(tabs[k])]) {
+                const float dx = (a + b) / 2 + TextW(tb, 18, name) / 2 + 10;
+                d->AddCircleFilled(g_v.P(dx, kTabY0 + 15), g_v.L(4), kGold);
+            }
+            if (takeInput && !g.typing && !sel && Clicked() && MouseIn(g_v.P(a, kTabY0), g_v.P(b, kTabY1))) {
+                UiSoundPlay(UiSound::Step);
+                g.clickedTab = static_cast<int>(tabs[k]); // next frame: this one draws the rows it set up
+            }
+        }
+    }
     std::vector<float> ys(count);
     float y = 0;
     std::string section;
     for (int i = 0; i < count; i++) {
-        if (rows[i].section != section) {
+        if (headers && rows[i].section != section) {
             section = rows[i].section;
-            y += kHeaderH;
+            y += headerH;
         }
         ys[i] = y;
         y += kRowPitch;
@@ -161,8 +243,8 @@ void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std
     if (!g.typing) {
         if (const int w = WheelSteps(g_v.P(48, kTop), g_v.P(948, kBottom))) {
             g.scroll = std::clamp(g.scroll - w * kRowPitch, 0.0f, std::max(0.0f, total - view));
-            auto inView = [&](int i) { return ys[i] - kHeaderH >= g.scroll && ys[i] + kRowH <= g.scroll + view; };
-            const bool above = ys[g.focus] - kHeaderH<g.scroll, below = ys[g.focus] + kRowH> g.scroll + view;
+            auto inView = [&](int i) { return ys[i] - headerH >= g.scroll && ys[i] + kRowH <= g.scroll + view; };
+            const bool above = ys[g.focus] - headerH<g.scroll, below = ys[g.focus] + kRowH> g.scroll + view;
             for (int k = 0; (above || below) && k < count; k++) {
                 const int i = above ? k : count - 1 - k;
                 if (rows[i].enabled && inView(i)) {
@@ -173,7 +255,7 @@ void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std
         }
     }
     const float want = ys[g.focus];
-    if (want - kHeaderH < g.scroll) g.scroll = std::max(0.0f, want - kHeaderH);
+    if (want - headerH < g.scroll) g.scroll = std::max(0.0f, want - headerH);
     if (want + kRowH > g.scroll + view) g.scroll = want + kRowH - view;
     g.scroll = std::clamp(g.scroll, 0.0f, std::max(0.0f, total - view));
     Pane(d, 48, kTop - 2, 948, kBottom + 2);
@@ -183,10 +265,10 @@ void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std
     for (int i = 0; i < count; i++) {
         const SettingsRow& r = rows[i];
         const float ry = kTop + ys[i] - g.scroll;
-        if (r.section != section) {
+        if (headers && r.section != section) {
             section = r.section;
-            Strip(d, 50, ry - kHeaderH, 946, ry, false);
-            Text(d, bold, g_v.L(17), g_v.P(72, ry - kHeaderH + 9), kGold, r.section);
+            Strip(d, 50, ry - headerH, 946, ry, false);
+            Text(d, bold, g_v.L(17), g_v.P(72, ry - headerH + 9), kGold, r.section);
         }
         if (ry > kBottom || ry + kRowH < kTop) continue;
         const bool focused = i == g.focus;

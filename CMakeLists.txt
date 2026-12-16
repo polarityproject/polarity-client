@@ -263,6 +263,7 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/overlay_select.cpp
     src/mod/overlay_hud.cpp
     src/mod/overlay_hub.cpp
+    src/mod/overlay_settings.cpp
     src/mod/overlay_benchmark.cpp
     src/mod/overlay_my_character.cpp
     src/mod/overlay_frame.cpp

@@ -60,6 +60,11 @@ settings.section.benchmark	BENCHMARK
 settings.section.reports	REPORTS
 settings.section.about	ABOUT
 settings.section.startup	STARTUP
+settings.tab.general	General
+settings.tab.online	Online
+settings.tab.training	Training
+settings.tab.graphics	Graphics
+settings.tab.audio	Audio
 settings.install.label	Install %s
 settings.install.kicker	NEW VERSION
 settings.install.notes_from	From %s: %s

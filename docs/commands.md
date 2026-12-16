@@ -80,7 +80,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `vsync [on\|off]` | the swap chain's vsync, then logs its state |
 | `freeplay on\|off\|fail` | the free play check: passed by the mod (`on`), the game's own answer (`off`), or answered "ended" to show its dialog (`fail`) |
 | `overlay show \| hide \| toggle \| preview <words> \| select [stage\|grid\|loadout\|ready] [spectate] \| rooms \| hub \| battlelog \| training` | the overlay and its screens (`training`: the hub's Quick Training); on the hub the pad's A goes to the tile under the mouse |
-| `settings [row] \| settings <row> type [text] \| settings close` | the settings screen: on a row, typing text in it |
+| `settings [row] \| settings <row> type [text] \| settings close` | the settings screen: on a row (and its tab), typing text in it |
 | `wheel <x> <y> <notches>` | the mouse wheel over a spot of the mod's screens next frame (design coordinates, 1600 x 900; up is positive) |
 | `uistart [ms] [buttons]` | buttons (default `start`) on the game's own pad input |
 | `uipads 0\|1` | 1 lets the game see the local pads (with Start and Back) during a netplay match; 0 isolates them again |
