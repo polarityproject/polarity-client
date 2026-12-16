@@ -20,6 +20,7 @@
 #include "mod/mod_main.h"
 #include "mod/crash_report.h"
 #include "mod/flow.h"
+#include "mod/game_options.h"
 #include "mod/overlay.h"
 #include "mod/pak_hide.h"
 #include "mod/window_wait.h"
@@ -191,6 +192,7 @@ DWORD WINAPI ModMain(LPVOID self) {
     if (!config.noOverlay) OverlayInstall(panelPath);
     else Log("overlay: not installed ([debug] no_overlay=1)");
     UiSoundInstall(image);
+    GameOptionsInstall(image);
     AudioDevicesInstall(image, config.holdSoundOnDeviceChange);
     OverlaySetBuild(std::string("Polarity ") + kModVersion);
     if (migrated.moved) OverlaySetMigratedNotice();

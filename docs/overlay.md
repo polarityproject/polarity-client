@@ -292,6 +292,29 @@ In Polarity settings the cursor skips rows that can't be used. A value too
 long for its row (a folder's path) shows its end, and typed text sits where
 the value does.
 
+The Graphics and Audio tabs hold the main rows of the game's Graphics
+Settings (with its Picture Quality page) and Sound Settings, in the game's
+order (`game_options.{h,cpp}`). They read and write the objects the game's
+pages use, so a change on either side shows on the other. The sound rows
+are fields of `KWOptionSettingsSave`: five volumes from 0.0 to 1.0, shown as
+0 to 10, and Information Voice. A change marks the save changed (rva
+0x7A1650), so the game writes it, and sets the CriWare categories (rva
+0x79BDE0). While the mod mutes the game, the volumes come back with it.
+The graphics rows are fields of the engine's `KiwiGameUserSettings` (GEngine
++0x1A0):
+- resolution (+0x48, +0x4C), from the list `RHIGetAvailableResolutions`
+  gives (rva 0x1552ED0), as on the game's page;
+- the window mode (+0x64: 0 for full screen, 2 for a window);
+- the quality groups (bGroupQuality and a level each, from +0x74).
+
+The Picture Quality preset is the options save's +0x120. A preset sets every
+group (rva 0x1BE6150), Automatic Settings runs the engine's benchmark (rva
+0x1BCCA80), and a change to one group makes it Custom. Each change then runs
+the game's own `ApplySettings` (vtable slot 0x1D8, rva 0x7AB6A0) on the game
+thread. It applies the resolution and window mode and the groups as the
+engine's scalability levels, then writes `GameUserSettings.ini`. The game's
+Graphics page calls the same function when it closes.
+
 The mod's menu sounds are the game's own: `PlayGameSE` (rva 0x80DD30 maps a
 `GameSoundSECue` to the system cue sheet's id, rva 0x777F40 plays it on the
 system SE player), through the CriWare plugin's play request, which takes

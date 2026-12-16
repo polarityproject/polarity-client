@@ -1,0 +1,346 @@
+// The game's Graphics Settings and Sound Settings (game_options.h).
+
+#include "mod/game_options.h"
+
+#include "mod/flow.h"
+#include "mod/log.h"
+#include "mod/sfv_offsets.h"
+#include "mod/ui_sound.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstring>
+#include <utility>
+#include <vector>
+
+namespace sfv::mod {
+
+namespace {
+
+// GEngine; its GameUserSettings (a KiwiGameUserSettings, known by its
+// vtable) at +0x1A0. Slot 0x1D8 of that vtable is ApplySettings(bool), the
+// game's own (rva 0x7AB6A0): the resolution and window mode, the quality
+// groups below as the engine's scalability levels, then the ini written.
+// The Graphics page calls it with true when it closes after a change.
+constexpr uint32_t kEngine = 0x3D878C8, kKiwiSettingsVtable = 0x2E40210;
+constexpr size_t kUserSettingsOff = 0x1A0, kApplySlot = 0x1D8;
+constexpr game::CodeSite kApplySettings{
+    "apply settings", 0x7AB6A0, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x0F, 0xB6, 0xB9, 0x70, 0x06, 0x00}};
+// GameUserSettings fields: ResolutionSizeX/Y, FullscreenMode (0 full
+// screen, 2 windowed: the page's ON and OFF).
+constexpr size_t kWidthOff = 0x48, kHeightOff = 0x4C, kWindowModeOff = 0x64;
+constexpr int32_t kModeFullscreen = 0, kModeWindowed = 2;
+// KiwiGameUserSettings' quality groups (KiwiScalability*): bGroupQuality at
+// +0, the group's level at +4. In the engine's FQualityLevels order:
+// resolution, view distance, anti-aliasing, shadow, post-processing,
+// texture, effects. View distance is not on the page; presets set it too.
+constexpr size_t kGroupOffs[7] = {0x74, 0x80, 0x90, 0xA0, 0xCC, 0x108, 0x11C};
+// The page's six rows, as indexes into kGroupOffs.
+constexpr int kRowGroup[static_cast<size_t>(GameQualityGroup::Count)] = {0, 2, 4, 3, 5, 6};
+
+struct QualityLevels {
+    int32_t level[7];
+};
+
+// FQualityLevels::SetFromSingleQualityLevel and the engine's benchmark (the
+// page's Automatic Settings, work scale 10).
+constexpr game::CodeSite kSingleLevel{
+    "single quality level", 0x1BE6150, {0x4C, 0x8D, 0x05, 0x91, 0xDF, 0x68, 0x01, 0x48, 0x63, 0xC2, 0x89, 0x51, 0x04, 0x41, 0x8B, 0x04}};
+constexpr game::CodeSite kBenchmark{
+    "quality benchmark", 0x1BCCA80, {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x18, 0x57, 0x48, 0x81, 0xEC, 0x90, 0x01, 0x00, 0x00, 0x0F}};
+constexpr int kBenchmarkWork = 10;
+// RHIGetAvailableResolutions(&modes, ignore refresh rates), as the page
+// builds its list; FMemory::Free for the array it fills.
+constexpr game::CodeSite kResolutions{
+    "available resolutions", 0x1552ED0, {0x4C, 0x8B, 0xC9, 0x48, 0x8B, 0x0D, 0xB6, 0x51, 0x5A, 0x02, 0x44, 0x0F, 0xB6, 0xC2, 0x48, 0x8B}};
+constexpr game::CodeSite kFree{"memory free", 0x1130C40, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0x48, 0x8B, 0x0D, 0xA8, 0x67, 0x99, 0x02}};
+
+struct ScreenMode {
+    uint32_t width, height, refresh;
+};
+
+struct ModeArray {
+    ScreenMode* data;
+    int32_t count, capacity;
+};
+
+// The game instance (rva 0x521690), its system save (rva 0x68E0D0) and that
+// save's KWOptionSettingsSave (+0x60). Its KWSoundConfigs at +0x30: BGM, SE,
+// voice, system voice and extra voice volumes (0.0 to 1.0), Information
+// Voice at +0x78. The Picture Quality preset at +0x120.
+constexpr uint32_t kGameInstance = 0x521690, kSystemSave = 0x68E0D0;
+constexpr size_t kInstanceSavesOff = 0x50, kOptionsSaveOff = 0x60, kInformationVoiceOff = 0x78, kPresetOff = 0x120;
+constexpr size_t kVolumeOffs[static_cast<size_t>(GameVolume::Count)] = {0x30, 0x34, 0x38, 0x3C, 0xA4};
+// (options save, 1): marks it changed, so the game writes it to disk.
+constexpr game::CodeSite kMarkOptionsChanged{"options changed", 0x7A1650, {0x88, 0x91, 0xE3, 0x00, 0x00, 0x00, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
+// (options save): sets the sound categories from its volumes, as the Sound
+// page does.
+constexpr game::CodeSite kApplySound{
+    "sound options apply", 0x79BDE0, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x30, 0xF3, 0x0F, 0x10, 0x49, 0x30, 0x0F, 0x29, 0x74, 0x24, 0x20}};
+
+// How often the objects are looked for again: while found, and until then.
+constexpr uint64_t kRefreshMs = 2000, kRetryMs = 200;
+
+uintptr_t g_base = 0;
+bool g_graphics = false, g_sound = false;
+// Found on the game thread, read from any.
+std::atomic<uint8_t*> g_settings{nullptr}, g_options{nullptr};
+std::atomic<uint64_t> g_lookedAt{0};
+
+template <class T>
+T At(uint32_t rva) {
+    return reinterpret_cast<T>(g_base + rva);
+}
+
+template <class T>
+T& FieldAt(uint8_t* object, size_t off) {
+    return *reinterpret_cast<T*>(object + off);
+}
+
+bool Matches(const GameImage& image, const game::CodeSite& site) {
+    return std::memcmp(image.At<const void*>(site.rva), site.bytes, sizeof(site.bytes)) == 0;
+}
+
+// Game thread.
+void LookUp() {
+    uint8_t* settings = nullptr;
+    // The game instance getter reads GEngine without checking it, and it is
+    // still null early in the game's start.
+    auto* engine = *At<uint8_t**>(kEngine);
+    if (!engine) return;
+    if (IsReadable(engine + kUserSettingsOff, sizeof(void*))) {
+        auto* s = FieldAt<uint8_t*>(engine, kUserSettingsOff);
+        if (s && IsReadable(s, 0x130) && *reinterpret_cast<uintptr_t*>(s) == g_base + kKiwiSettingsVtable) settings = s;
+    }
+    using GetFn = void* (*)();
+    using OfFn = uint8_t* (*)(void*);
+    void* instance = At<GetFn>(kGameInstance)();
+    // The system save getter reads the instance's +0x50 unchecked too.
+    auto* savesAt = static_cast<uint8_t*>(instance) + kInstanceSavesOff;
+    const bool saves = instance && IsReadable(savesAt, sizeof(void*)) && *reinterpret_cast<void**>(savesAt);
+    uint8_t* system = saves ? At<OfFn>(kSystemSave)(instance) : nullptr;
+    uint8_t* options = system && IsReadable(system + kOptionsSaveOff, sizeof(void*)) ? FieldAt<uint8_t*>(system, kOptionsSaveOff) : nullptr;
+    options = options && IsReadable(options, kPresetOff + sizeof(int32_t)) ? options : nullptr;
+    const bool changed = settings != g_settings.exchange(settings);
+    if (options != g_options.exchange(options) || changed)
+        Log("game options: user settings %p, options save %p", static_cast<void*>(settings), static_cast<void*>(options));
+}
+
+// Any thread: asks the game thread to find the objects again now and then.
+void LookUpSoon() {
+    const uint64_t now = GetTickCount64();
+    uint64_t last = g_lookedAt;
+    const uint64_t wait = g_settings && g_options ? kRefreshMs : kRetryMs;
+    if (now - last < wait || !g_lookedAt.compare_exchange_strong(last, now)) return;
+    FlowRunOnGameThread(LookUp);
+}
+
+void ApplyGraphics(uint8_t* settings) {
+    auto* vtable = *reinterpret_cast<uint8_t**>(settings);
+    using ApplyFn = void (*)(void*, bool);
+    auto apply = *reinterpret_cast<ApplyFn*>(vtable + kApplySlot);
+    if (reinterpret_cast<uintptr_t>(apply) != g_base + kApplySettings.rva) {
+        Log("game options: ApplySettings is not the game's: graphics not applied");
+        return;
+    }
+    apply(settings, true);
+}
+
+void SetPresetSaved(uint8_t* options, GamePreset preset) {
+    At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(options, true);
+    FieldAt<int32_t>(options, kPresetOff) = static_cast<int32_t>(preset);
+}
+
+void SetGroup(uint8_t* settings, int group, int level) {
+    FieldAt<uint8_t>(settings, kGroupOffs[group]) = 1;
+    FieldAt<int32_t>(settings, kGroupOffs[group] + 4) = level;
+}
+
+// The display's sizes, smallest first, as the game's page lists them.
+std::vector<std::pair<int, int>> Resolutions() {
+    ModeArray modes{};
+    using ResolutionsFn = bool (*)(ModeArray*, bool);
+    const bool ok = At<ResolutionsFn>(kResolutions.rva)(&modes, true);
+    std::vector<std::pair<int, int>> list;
+    for (int32_t i = 0; ok && i < modes.count; ++i) {
+        const std::pair<int, int> size{static_cast<int>(modes.data[i].width), static_cast<int>(modes.data[i].height)};
+        if (std::find(list.begin(), list.end(), size) == list.end()) list.push_back(size);
+    }
+    if (modes.data) At<void (*)(void*)>(kFree.rva)(modes.data);
+    std::sort(list.begin(), list.end());
+    return list;
+}
+
+// A press, run on the game thread against the values there at that moment,
+// so presses quicker than the game thread each count. `change` returns false
+// when there is nothing to change (the end of a list); otherwise the game's
+// ApplySettings follows.
+template <class F>
+void ChangeGraphics(const char* what, F change) {
+    if (!g_graphics) return;
+    FlowRunOnGameThread([what, change] {
+        LookUp();
+        uint8_t* settings = g_settings;
+        uint8_t* options = g_options;
+        if (!settings || !options) {
+            Log("game options: the game's settings not found: %s not changed", what);
+            return;
+        }
+        if (!change(settings, options)) return;
+        ApplyGraphics(settings);
+        Log("game options: %s changed and applied", what);
+    });
+}
+
+template <class F>
+void ChangeSound(const char* what, F change) {
+    if (!g_sound) return;
+    FlowRunOnGameThread([what, change] {
+        LookUp();
+        uint8_t* options = g_options;
+        if (!options) {
+            Log("game options: the options save not found: %s not changed", what);
+            return;
+        }
+        if (!change(options)) return;
+        At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(options, true);
+        // While the mod mutes the game, the volumes come back with it.
+        if (!UiSoundGameMuted()) At<void (*)(void*)>(kApplySound.rva)(options);
+        Log("game options: %s changed", what);
+    });
+}
+
+} // namespace
+
+bool GameOptionsInstall(const GameImage& image) {
+    g_base = image.base;
+    g_graphics = g_sound = true;
+    for (const game::CodeSite* site : {&kApplySettings, &kSingleLevel, &kBenchmark, &kResolutions, &kFree, &kMarkOptionsChanged}) {
+        if (!Matches(image, *site)) {
+            Log("game options: signature mismatch at %s: the Graphics tab stays empty", site->name);
+            g_graphics = false;
+        }
+    }
+    for (const game::CodeSite* site : {&kMarkOptionsChanged, &kApplySound}) {
+        if (!Matches(image, *site)) {
+            Log("game options: signature mismatch at %s: the Audio tab stays empty", site->name);
+            g_sound = false;
+        }
+    }
+    // Found ahead of the settings screen's first frame, so its rows are there
+    // when it opens; the reads find them again now and then.
+    if (g_graphics || g_sound) FlowRunOnGameThread(LookUp);
+    return g_graphics || g_sound;
+}
+
+bool GameSoundRead(GameSound* out) {
+    if (!g_sound) return false;
+    LookUpSoon();
+    uint8_t* options = g_options;
+    if (!options) return false;
+    for (size_t i = 0; i < out->volume.size(); ++i) {
+        const float v = FieldAt<float>(options, kVolumeOffs[i]);
+        out->volume[i] = std::clamp(static_cast<int>(std::lround(v * kGameVolumeMax)), 0, kGameVolumeMax);
+    }
+    out->informationVoice = FieldAt<uint8_t>(options, kInformationVoiceOff) != 0;
+    return true;
+}
+
+void GameSoundStep(GameVolume which, int delta) {
+    const size_t off = kVolumeOffs[static_cast<size_t>(which)];
+    ChangeSound("a volume", [off, delta](uint8_t* options) {
+        float& v = FieldAt<float>(options, off);
+        const int level = static_cast<int>(std::lround(v * kGameVolumeMax));
+        const int next = std::clamp(level + delta, 0, kGameVolumeMax);
+        if (next == level) return false;
+        v = static_cast<float>(next) / kGameVolumeMax;
+        return true;
+    });
+}
+
+void GameSoundToggleInformationVoice() {
+    ChangeSound("Information Voice", [](uint8_t* options) {
+        uint8_t& on = FieldAt<uint8_t>(options, kInformationVoiceOff);
+        on = on ? 0 : 1;
+        return true;
+    });
+}
+
+bool GameGraphicsRead(GameGraphics* out) {
+    if (!g_graphics) return false;
+    LookUpSoon();
+    uint8_t* settings = g_settings;
+    uint8_t* options = g_options;
+    if (!settings || !options) return false;
+    out->width = static_cast<int>(FieldAt<uint32_t>(settings, kWidthOff));
+    out->height = static_cast<int>(FieldAt<uint32_t>(settings, kHeightOff));
+    out->fullscreen = FieldAt<int32_t>(settings, kWindowModeOff) == kModeFullscreen;
+    const int32_t preset = FieldAt<int32_t>(options, kPresetOff);
+    out->preset = preset >= 0 && preset < static_cast<int32_t>(GamePreset::Count) ? static_cast<GamePreset>(preset) : GamePreset::Custom;
+    for (size_t i = 0; i < out->group.size(); ++i) out->group[i] = FieldAt<int32_t>(settings, kGroupOffs[kRowGroup[i]] + 4);
+    return true;
+}
+
+void GameGraphicsStepResolution(int delta) {
+    ChangeGraphics("Resolution", [delta](uint8_t* settings, uint8_t*) {
+        const std::vector<std::pair<int, int>> modes = Resolutions();
+        uint32_t& w = FieldAt<uint32_t>(settings, kWidthOff);
+        uint32_t& h = FieldAt<uint32_t>(settings, kHeightOff);
+        // The next size up or down from the current one, which may not be a
+        // listed one; no wrapping, as on the game's page.
+        const std::pair<int, int> now{static_cast<int>(w), static_cast<int>(h)};
+        auto at = delta > 0 ? std::upper_bound(modes.begin(), modes.end(), now) : std::lower_bound(modes.begin(), modes.end(), now);
+        if (delta > 0 ? at == modes.end() : at == modes.begin()) return false;
+        if (delta < 0) --at;
+        w = static_cast<uint32_t>(at->first);
+        h = static_cast<uint32_t>(at->second);
+        return true;
+    });
+}
+
+void GameGraphicsToggleFullscreen() {
+    ChangeGraphics("Full Screen Mode", [](uint8_t* settings, uint8_t*) {
+        int32_t& mode = FieldAt<int32_t>(settings, kWindowModeOff);
+        mode = mode == kModeFullscreen ? kModeWindowed : kModeFullscreen;
+        return true;
+    });
+}
+
+void GameGraphicsStepPreset(int delta) {
+    ChangeGraphics("Picture Quality", [delta](uint8_t* settings, uint8_t* options) {
+        const int now = FieldAt<int32_t>(options, kPresetOff);
+        const int next = now + delta;
+        if (next < 0 || next >= static_cast<int>(GamePreset::Count)) return false;
+        const auto preset = static_cast<GamePreset>(next);
+        SetPresetSaved(options, preset);
+        if (preset == GamePreset::Custom) return true;
+        QualityLevels levels{};
+        if (preset == GamePreset::Auto) {
+            using BenchmarkFn = QualityLevels* (*)(QualityLevels*, int32_t);
+            At<BenchmarkFn>(kBenchmark.rva)(&levels, kBenchmarkWork);
+        } else {
+            using SingleFn = void (*)(QualityLevels*, int32_t);
+            At<SingleFn>(kSingleLevel.rva)(&levels, next);
+        }
+        for (int g = 0; g < 7; ++g) SetGroup(settings, g, levels.level[g]);
+        return true;
+    });
+}
+
+void GameGraphicsStepGroup(GameQualityGroup group, int delta) {
+    const int g = kRowGroup[static_cast<size_t>(group)];
+    const bool scaling = group == GameQualityGroup::ResolutionScaling;
+    ChangeGraphics("a quality group", [g, scaling, delta](uint8_t* settings, uint8_t* options) {
+        const int now = FieldAt<int32_t>(settings, kGroupOffs[g] + 4);
+        const int next = now + delta;
+        if (next < (scaling ? kScalingMin : 0) || next > (scaling ? kScalingMax : kQualityLevelMax)) return false;
+        SetPresetSaved(options, GamePreset::Custom);
+        SetGroup(settings, g, next);
+        return true;
+    });
+}
+
+} // namespace sfv::mod

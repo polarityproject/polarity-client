@@ -60,6 +60,9 @@ settings.section.benchmark	BENCHMARK
 settings.section.reports	REPORTS
 settings.section.about	ABOUT
 settings.section.startup	STARTUP
+settings.section.display	DISPLAY
+settings.section.quality	PICTURE QUALITY
+settings.section.sound	SOUND
 settings.tab.general	General
 settings.tab.online	Online
 settings.tab.training	Training
@@ -137,6 +140,45 @@ settings.bench_last.none	None yet
 settings.reports.label	Send reports
 settings.reports.line	Sends desync and crash reports to help fix bugs.
 settings.reports.what	A desync report has the match's recording and log (names, picks, inputs). A crash report has the end of the log and a small crash dump, sent at the next start.
+settings.game.line	The same setting as in the game's Options menu.
+settings.resolution.label	Resolution
+settings.resolution.line	The size the game draws at. Some sizes may not display correctly.
+settings.resolution.value	%d x %d
+settings.fullscreen.label	Full Screen Mode
+settings.fullscreen.line	On: the game fills the screen. Off: it runs in a window.
+settings.quality.label	Picture Quality
+settings.quality.line	A preset for the six quality settings below. Changing one of them makes it Custom.
+settings.quality.auto_line	Automatic Settings measures this PC and picks the levels.
+settings.quality.low	Low
+settings.quality.medium	Medium
+settings.quality.high	High
+settings.quality.max	Max
+settings.quality.auto	Automatic Settings
+settings.quality.custom	Custom
+settings.scaling.label	Resolution Scaling
+settings.scaling.line	The share of the resolution the 3D scene draws at, from 50 to 100.
+settings.antialiasing.label	Anti-Aliasing
+settings.antialiasing.line	Smooths jagged edges.
+settings.postprocessing.label	Post-Processing
+settings.postprocessing.line	Effects applied to the whole picture, such as bloom and motion blur.
+settings.shadow.label	Shadow
+settings.shadow.line	The detail of shadows.
+settings.texture.label	Texture
+settings.texture.line	The detail of surfaces.
+settings.effects.label	Effects
+settings.effects.line	The detail of visual effects.
+settings.bgm.label	BGM Volume
+settings.bgm.line	Music in battle, cut scenes and menus.
+settings.sfx.label	SFX Volume
+settings.sfx.line	Sound effects.
+settings.character_voice.label	Character Voice Volume
+settings.character_voice.line	The fighters' voices in battle and cut scenes.
+settings.announcer.label	Announcer Voice Volume
+settings.announcer.line	The system voice in battle and on menu screens.
+settings.other_voice.label	Other Voice Volume
+settings.other_voice.line	Voices in the Shop.
+settings.information_voice.label	Information Voice
+settings.information_voice.line	Plays at the Announcer Voice volume.
 settings.folder.label	Polarity folder
 settings.folder.action	Open
 settings.folder.kicker	POLARITY FOLDER

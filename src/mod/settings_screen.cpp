@@ -31,6 +31,9 @@ const Str kTabNames[kTabs] = {Str::settings_tab_general, Str::settings_tab_onlin
                               Str::settings_tab_audio};
 constexpr float kValueX = 766;
 constexpr size_t kMaxText = 96;
+// A row asked for may come a few frames late: the game's Graphics and Audio
+// rows appear once the game thread has found the game's objects.
+constexpr int kFocusWaitFrames = 30;
 
 std::atomic<bool> g_open{false};
 
@@ -41,6 +44,7 @@ struct State {
     int clickedTab = -1; // a tab clicked last frame
     int focus = 0;
     std::string focusId;
+    int focusWait = 0; // frames the asked-for row may still take to appear
     float scroll = 0;
     bool typing = false;
     std::string text;
@@ -57,6 +61,7 @@ void Wrapped(ImDrawList* d, ImFont* f, float size, float x, float y, float width
 
 void SettingsScreenShow(const std::string& focusRow) {
     g.focusId = focusRow;
+    g.focusWait = kFocusWaitFrames;
     g.typing = false;
     if (!g_open.exchange(true)) Log("settings: open");
 }
@@ -105,7 +110,7 @@ void SettingsScreenDraw(const HubFonts& f, const std::string& version, const std
         for (const SettingsRow& r : all) {
             if (r.id == g.focusId) showTab(r.tab), wantId = r.id;
         }
-        g.focusId.clear();
+        if (!wantId.empty() || --g.focusWait <= 0) g.focusId.clear();
     }
     if (g.clickedTab >= 0) showTab(static_cast<SettingsTab>(g.clickedTab));
     g.clickedTab = -1;

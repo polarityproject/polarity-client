@@ -4,6 +4,7 @@
 #include "mod/overlay_internal.h"
 
 #include "core/text.h"
+#include "mod/game_options.h"
 
 namespace sfv::mod::overlay {
 
@@ -32,14 +33,104 @@ std::vector<std::string> ServerChoices() {
 
 std::string ServerLabel(const std::string& server) { return server == kDefaultServer ? std::string(TR(Str::common_public_server)) : server; }
 
+namespace {
+
+constexpr Str kPresetNames[] = {Str::settings_quality_low, Str::settings_quality_medium, Str::settings_quality_high,
+                                Str::settings_quality_max, Str::settings_quality_auto, Str::settings_quality_custom};
+constexpr Str kLevelNames[] = {Str::settings_quality_low, Str::settings_quality_medium, Str::settings_quality_high, Str::settings_quality_max};
+
+struct GroupRow {
+    const char* id;
+    Str label, line;
+};
+
+constexpr GroupRow kGroupRows[] = {{"scaling", Str::settings_scaling_label, Str::settings_scaling_line},
+                                   {"antialiasing", Str::settings_antialiasing_label, Str::settings_antialiasing_line},
+                                   {"postprocessing", Str::settings_postprocessing_label, Str::settings_postprocessing_line},
+                                   {"shadow", Str::settings_shadow_label, Str::settings_shadow_line},
+                                   {"texture", Str::settings_texture_label, Str::settings_texture_line},
+                                   {"effects", Str::settings_effects_label, Str::settings_effects_line}};
+constexpr GroupRow kVolumeRows[] = {{"bgm", Str::settings_bgm_label, Str::settings_bgm_line},
+                                    {"sfx", Str::settings_sfx_label, Str::settings_sfx_line},
+                                    {"charactervoice", Str::settings_character_voice_label, Str::settings_character_voice_line},
+                                    {"announcer", Str::settings_announcer_label, Str::settings_announcer_line},
+                                    {"othervoice", Str::settings_other_voice_label, Str::settings_other_voice_line}};
+
+// The game's Graphics Settings and Sound Settings rows, in the game's order.
+template <class Row>
+void AddGameRows(Row& row) {
+    auto describe = [](SettingsRow& r, Str section, Str line) {
+        r.arrows = true;
+        r.kicker = TR(section);
+        r.title = r.label;
+        r.lines = {TR(line), TR(Str::settings_game_line)};
+    };
+    GameGraphics g;
+    if (GameGraphicsRead(&g)) {
+        SettingsRow& res = row("resolution", Str::settings_section_display, TR(Str::settings_resolution_label));
+        res.value = TRF(Str::settings_resolution_value, g.width, g.height);
+        describe(res, Str::settings_section_display, Str::settings_resolution_line);
+        SettingsRow& full = row("fullscreen", Str::settings_section_display, TR(Str::settings_fullscreen_label));
+        full.value = TR(g.fullscreen ? Str::common_on : Str::common_off);
+        describe(full, Str::settings_section_display, Str::settings_fullscreen_line);
+        SettingsRow& quality = row("quality", Str::settings_section_quality, TR(Str::settings_quality_label));
+        quality.value = TR(kPresetNames[static_cast<size_t>(g.preset)]);
+        describe(quality, Str::settings_section_quality, Str::settings_quality_line);
+        quality.lines.insert(quality.lines.begin() + 1, TR(Str::settings_quality_auto_line));
+        for (size_t i = 0; i < std::size(kGroupRows); ++i) {
+            SettingsRow& r = row(kGroupRows[i].id, Str::settings_section_quality, TR(kGroupRows[i].label));
+            const int v = g.group[i];
+            r.value = i == 0 ? std::to_string(v) : TR(kLevelNames[std::clamp(v, 0, kQualityLevelMax)]);
+            describe(r, Str::settings_section_quality, kGroupRows[i].line);
+        }
+    }
+    GameSound s;
+    if (GameSoundRead(&s)) {
+        for (size_t i = 0; i < std::size(kVolumeRows); ++i) {
+            SettingsRow& r = row(kVolumeRows[i].id, Str::settings_section_sound, TR(kVolumeRows[i].label));
+            r.value = std::to_string(s.volume[i]);
+            describe(r, Str::settings_section_sound, kVolumeRows[i].line);
+        }
+        SettingsRow& r = row("informationvoice", Str::settings_section_sound, TR(Str::settings_information_voice_label));
+        r.value = TR(s.informationVoice ? Str::common_on : Str::common_off);
+        describe(r, Str::settings_section_sound, Str::settings_information_voice_line);
+    }
+}
+
+// A press on one of the game's rows; false when the row is not one.
+bool ApplyGameSetting(const SettingsInput& in) {
+    if (!in.delta) return false;
+    const int step = in.delta > 0 ? 1 : -1;
+    for (size_t i = 0; i < std::size(kVolumeRows); ++i) {
+        if (in.row != kVolumeRows[i].id) continue;
+        GameSoundStep(static_cast<GameVolume>(i), step);
+        return true;
+    }
+    for (size_t i = 0; i < std::size(kGroupRows); ++i) {
+        if (in.row != kGroupRows[i].id) continue;
+        GameGraphicsStepGroup(static_cast<GameQualityGroup>(i), step);
+        return true;
+    }
+    if (in.row == "informationvoice") GameSoundToggleInformationVoice();
+    else if (in.row == "resolution") GameGraphicsStepResolution(step);
+    else if (in.row == "fullscreen") GameGraphicsToggleFullscreen();
+    else if (in.row == "quality") GameGraphicsStepPreset(step);
+    else return false;
+    return true;
+}
+
+} // namespace
+
 std::vector<SettingsRow> SettingsRows() {
     std::vector<SettingsRow> rows;
     auto row = [&](const char* id, Str section, const std::string& label) -> SettingsRow& {
         SettingsRow& r = rows.emplace_back();
         r.id = id;
-        r.tab = section == Str::settings_section_online     ? SettingsTab::Online
-                : section == Str::settings_section_training ? SettingsTab::Training
-                                                            : SettingsTab::General;
+        r.tab = section == Str::settings_section_online                                                ? SettingsTab::Online
+                : section == Str::settings_section_training                                            ? SettingsTab::Training
+                : section == Str::settings_section_display || section == Str::settings_section_quality ? SettingsTab::Graphics
+                : section == Str::settings_section_sound                                               ? SettingsTab::Audio
+                                                                                                       : SettingsTab::General;
         r.section = TR(section);
         r.label = label;
         return r;
@@ -202,6 +293,7 @@ std::vector<SettingsRow> SettingsRows() {
         r.title = TR(Str::settings_meter_label);
         r.lines = {TR(Str::settings_meter_line)};
     }
+    AddGameRows(row);
     {
         SettingsRow& r = row("bench", Str::settings_section_benchmark, TR(Str::settings_bench_label));
         r.highlight = true;
@@ -273,6 +365,7 @@ std::vector<SettingsRow> SettingsRows() {
 }
 
 void ApplySetting(const SettingsInput& in) {
+    if (ApplyGameSetting(in)) return;
     if (in.row == "install" && in.confirm) {
         if (UpdateViewNow().state == UpdateView::State::Ready) {
             std::string error;
