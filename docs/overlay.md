@@ -297,9 +297,13 @@ Settings (with its Picture Quality page) and Sound Settings, in the game's
 order (`game_options.{h,cpp}`). They read and write the objects the game's
 pages use, so a change on either side shows on the other. The sound rows
 are fields of `KWOptionSettingsSave`: five volumes from 0.0 to 1.0, shown as
-0 to 10, and Information Voice. A change marks the save changed (rva
-0x7A1650), so the game writes it, and sets the CriWare categories (rva
-0x79BDE0). While the mod mutes the game, the volumes come back with it.
+0 to 10, and Information Voice. A change sets the CriWare categories (rva
+0x79BDE0); while the mod mutes the game, the volumes come back with it.
+The save is written to disk as the game's Sound page writes it when it
+closes after a change: slot 0x228 of the save object's vtable (rva
+0xE11D90) flags it, and rva 0x69CC30 on the game instance writes the save
+files of flagged objects. Polarity writes one second after the last
+change, so a run of presses writes once.
 The graphics rows are fields of the engine's `KiwiGameUserSettings` (GEngine
 +0x1A0):
 - resolution (+0x48, +0x4C), from the list `RHIGetAvailableResolutions`

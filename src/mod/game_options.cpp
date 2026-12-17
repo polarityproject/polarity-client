@@ -74,8 +74,14 @@ struct ModeArray {
 constexpr uint32_t kGameInstance = 0x521690, kSystemSave = 0x68E0D0;
 constexpr size_t kInstanceSavesOff = 0x50, kOptionsSaveOff = 0x60, kInformationVoiceOff = 0x78, kPresetOff = 0x120;
 constexpr size_t kVolumeOffs[static_cast<size_t>(GameVolume::Count)] = {0x30, 0x34, 0x38, 0x3C, 0xA4};
-// (options save, 1): marks it changed, so the game writes it to disk.
-constexpr game::CodeSite kMarkOptionsChanged{"options changed", 0x7A1650, {0x88, 0x91, 0xE3, 0x00, 0x00, 0x00, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
+// Saving, as the Sound page does when it closes after a change: slot 0x228
+// of a save object's vtable (rva 0xE11D90) flags it to be written, and rva
+// 0x69CC30 (the game instance) writes the save files of flagged objects.
+// The writes wait a second after a change, so a run of presses writes once.
+constexpr size_t kFlagSaveSlot = 0x228;
+constexpr game::CodeSite kFlagSave{"save flag", 0xE11D90, {0xC6, 0x41, 0x28, 0x01, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
+constexpr game::CodeSite kWriteSaves{"saves write", 0x69CC30, {0xE9, 0x9B, 0x8A, 0x77, 0x00, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
+constexpr int kSaveDelayFrames = 60;
 // (options save): sets the sound categories from its volumes, as the Sound
 // page does.
 constexpr game::CodeSite kApplySound{
@@ -89,6 +95,8 @@ bool g_graphics = false, g_sound = false;
 // Found on the game thread, read from any.
 std::atomic<uint8_t*> g_settings{nullptr}, g_options{nullptr};
 std::atomic<uint64_t> g_lookedAt{0};
+bool g_saves = false;
+std::atomic<bool> g_savePending{false};
 
 template <class T>
 T At(uint32_t rva) {
@@ -98,6 +106,12 @@ T At(uint32_t rva) {
 template <class T>
 T& FieldAt(uint8_t* object, size_t off) {
     return *reinterpret_cast<T*>(object + off);
+}
+
+template <class R, class... A>
+R Virtual(void* object, size_t slot, A... args) {
+    auto* vtable = *static_cast<uint8_t**>(object);
+    return (*reinterpret_cast<R (**)(void*, A...)>(vtable + slot))(object, args...);
 }
 
 bool Matches(const GameImage& image, const game::CodeSite& site) {
@@ -149,9 +163,29 @@ void ApplyGraphics(uint8_t* settings) {
     apply(settings, true);
 }
 
+// Game thread: flags the options save and writes the game's saves a
+// second from now (once for any number of calls before then).
+void SaveSoon(uint8_t* options) {
+    if (!g_saves) return;
+    auto* vtable = *reinterpret_cast<uint8_t**>(options);
+    if (*reinterpret_cast<uintptr_t*>(vtable + kFlagSaveSlot) != g_base + kFlagSave.rva) {
+        Log("game options: the options save's flag is not the game's: not saved");
+        return;
+    }
+    Virtual<void>(options, kFlagSaveSlot);
+    if (g_savePending.exchange(true)) return;
+    FlowRunOnGameThreadAfter(kSaveDelayFrames, [] {
+        g_savePending = false;
+        void* instance = At<void* (*)()>(kGameInstance)();
+        if (!instance) return;
+        At<void (*)(void*)>(kWriteSaves.rva)(instance);
+        Log("game options: the game's saves written");
+    });
+}
+
 void SetPresetSaved(uint8_t* options, GamePreset preset) {
-    At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(options, true);
     FieldAt<int32_t>(options, kPresetOff) = static_cast<int32_t>(preset);
+    SaveSoon(options);
 }
 
 void SetGroup(uint8_t* settings, int group, int level) {
@@ -206,7 +240,7 @@ void ChangeSound(const char* what, F change) {
             return;
         }
         if (!change(options)) return;
-        At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(options, true);
+        SaveSoon(options);
         // While the mod mutes the game, the volumes come back with it.
         if (!UiSoundGameMuted()) At<void (*)(void*)>(kApplySound.rva)(options);
         Log("game options: %s changed", what);
@@ -218,17 +252,23 @@ void ChangeSound(const char* what, F change) {
 bool GameOptionsInstall(const GameImage& image) {
     g_base = image.base;
     g_graphics = g_sound = true;
-    for (const game::CodeSite* site : {&kApplySettings, &kSingleLevel, &kBenchmark, &kResolutions, &kFree, &kMarkOptionsChanged}) {
+    for (const game::CodeSite* site : {&kApplySettings, &kSingleLevel, &kBenchmark, &kResolutions, &kFree}) {
         if (!Matches(image, *site)) {
             Log("game options: signature mismatch at %s: the Graphics tab stays empty", site->name);
             g_graphics = false;
         }
     }
-    for (const game::CodeSite* site : {&kMarkOptionsChanged, &kApplySound}) {
+    for (const game::CodeSite* site : {&kApplySound}) {
         if (!Matches(image, *site)) {
             Log("game options: signature mismatch at %s: the Audio tab stays empty", site->name);
             g_sound = false;
         }
+    }
+    // Without saving, a change would be gone at the next start.
+    g_saves = Matches(image, kFlagSave) && Matches(image, kWriteSaves);
+    if (!g_saves) {
+        Log("game options: signature mismatch at the save: the Graphics and Audio tabs stay empty");
+        g_graphics = g_sound = false;
     }
     // Found ahead of the settings screen's first frame, so its rows are there
     // when it opens; the reads find them again now and then.
@@ -340,6 +380,13 @@ void GameGraphicsStepGroup(GameQualityGroup group, int delta) {
         SetPresetSaved(options, GamePreset::Custom);
         SetGroup(settings, g, next);
         return true;
+    });
+}
+
+void GameOptionsSaveSoon() {
+    FlowRunOnGameThread([] {
+        LookUp();
+        if (uint8_t* options = g_options) SaveSoon(options);
     });
 }
 

@@ -3,6 +3,7 @@
 #include "mod/training_extras.h"
 
 #include "core/game.h"
+#include "mod/game_options.h"
 #include "mod/log.h"
 #include "mod/sfv_offsets.h"
 
@@ -17,9 +18,6 @@ namespace {
 // (rva 0x4CF330) read its keys again (rva 0x4D8B90).
 constexpr game::CodeSite kStoreShortcuts{
     "shortcuts store", 0x7A1600, {0x48, 0x81, 0xC1, 0x10, 0x01, 0x00, 0x00, 0x48, 0x3B, 0xCA, 0x74, 0x08, 0x45, 0x33, 0xC0, 0xE9}};
-// (options save, 1): marks the options save changed (its +0xE3), so the game
-// writes it to disk; the Shortcuts screen does this before it stores.
-constexpr game::CodeSite kMarkOptionsChanged{"options changed", 0x7A1650, {0x88, 0x91, 0xE3, 0x00, 0x00, 0x00, 0xC3, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC, 0xCC}};
 constexpr game::CodeSite kInputManager{
     "input manager", 0x4CF330, {0x48, 0x83, 0xEC, 0x28, 0x8B, 0x05, 0x9E, 0x5D, 0x5A, 0x03, 0xA8, 0x01, 0x75, 0x4F, 0x83, 0xC8}};
 constexpr game::CodeSite kInputRefresh{
@@ -34,9 +32,9 @@ constexpr game::CodeSite kApplyKeyConfig{
     "key config apply", 0x9AD990, {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x56, 0x57, 0x41, 0x54, 0x41, 0x56}};
 // The game instance (rva 0x521690), its profile save (rva 0x68E080, the
 // user's profiles at +0xD0, the main one at +0x30 of that) and its system
-// save (rva 0x68E0D0, the options save at +0x60). Rva 0x69CC30 tells every
-// local player the profile changed.
-constexpr uint32_t kGameInstance = 0x521690, kProfileSave = 0x68E080, kSystemSave = 0x68E0D0, kProfilesChanged = 0x69CC30;
+// save (rva 0x68E0D0, the options save at +0x60). Rva 0x69CC30 writes the
+// save files whose objects are flagged (the profiles' flag is +0xB4).
+constexpr uint32_t kGameInstance = 0x521690, kProfileSave = 0x68E080, kSystemSave = 0x68E0D0, kWriteSaves = 0x69CC30;
 constexpr size_t kProfilesOff = 0xD0, kMainProfileOff = 0x30, kProfilesDirtyOff = 0xB4, kOptionsSaveOff = 0x60;
 constexpr size_t kShortcutsOff = 0x110, kKeyConfigOff = 0xB0;
 // The Button Settings types' layouts (TYPE A, B, C), 15 int32 each.
@@ -96,7 +94,7 @@ bool Matches(const GameImage& image, const game::CodeSite& site) {
 
 bool TrainingExtrasInstall(const GameImage& image) {
     g_base = image.base;
-    for (const game::CodeSite* site : {&kStoreShortcuts, &kMarkOptionsChanged, &kInputManager, &kInputRefresh, &kSetKeyConfig, &kApplyKeyConfig}) {
+    for (const game::CodeSite* site : {&kStoreShortcuts, &kInputManager, &kInputRefresh, &kSetKeyConfig, &kApplyKeyConfig}) {
         if (!Matches(image, *site)) {
             Log("training extras: signature mismatch at %s: the training menu's sub-menus stay off", site->name);
             return false;
@@ -118,8 +116,8 @@ bool TrainingWriteShortcuts(const TrainingShortcuts& values) {
     if (!save || !Shortcuts()) return false;
     TrainingShortcuts copy = values;
     const GameArray from{copy.data(), kShortcutCount, kShortcutCount};
-    At<void (*)(void*, bool)>(kMarkOptionsChanged.rva)(save, true);
     At<StoreShortcutsFn>(kStoreShortcuts.rva)(save, &from);
+    GameOptionsSaveSoon();
     using InputRefreshFn = void (*)(void*);
     if (void* input = At<GetFn>(kInputManager.rva)()) At<InputRefreshFn>(kInputRefresh.rva)(input);
     Log("training extras: shortcuts stored");
@@ -139,7 +137,7 @@ bool KeyConfigWrite(const KeyConfig& config) {
     if (std::memcmp(p + kKeyConfigOff, config.data(), sizeof(KeyConfig)) != 0) {
         static_cast<uint8_t*>(Profiles())[kProfilesDirtyOff] = 1;
         At<SetKeyConfigFn>(kSetKeyConfig.rva)(p, config.data());
-        At<void (*)(void*)>(kProfilesChanged)(At<GetFn>(kGameInstance)());
+        At<void (*)(void*)>(kWriteSaves)(At<GetFn>(kGameInstance)());
     }
     const uint8_t main = 1;
     At<ApplyKeyConfigFn>(kApplyKeyConfig.rva)(0, &main);

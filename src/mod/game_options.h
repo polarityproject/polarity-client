@@ -13,6 +13,9 @@
 namespace sfv::mod {
 
 bool GameOptionsInstall(const GameImage& image);
+// Writes the options save to disk a second from now, as the game's pages do
+// when they close after a change (any thread).
+void GameOptionsSaveSoon();
 
 // Sound Settings: the five volumes (0 to 10, as the game's page shows them)
 // and Information Voice.
