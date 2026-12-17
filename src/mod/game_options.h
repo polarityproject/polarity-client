@@ -9,6 +9,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 namespace sfv::mod {
 
@@ -70,5 +71,15 @@ void GameGraphicsStepResolution(int delta);
 void GameGraphicsToggleFullscreen();
 void GameGraphicsStepPreset(int delta);
 void GameGraphicsStepGroup(GameQualityGroup group, int delta);
+
+// Motion blur, which the game's pages leave out: off holds the engine's
+// r.MotionBlurQuality at 0 (polarity.ini [graphics] motion_blur, on by
+// default). It shows only at Post-Processing High and Max.
+bool GameMotionBlur();
+void GameMotionBlurToggle();
+
+// Research (`cvar`): logs a console variable, after setting it if `value`
+// is given (as the console would).
+void GameCvarResearch(const std::string& name, const std::string& value);
 
 } // namespace sfv::mod

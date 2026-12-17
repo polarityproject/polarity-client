@@ -167,6 +167,8 @@ settings.texture.label	Texture
 settings.texture.line	The detail of surfaces.
 settings.effects.label	Effects
 settings.effects.line	The detail of visual effects.
+settings.motion_blur.label	Motion Blur
+settings.motion_blur.line	Blurs fast moves and camera moves. The game draws it only at Post-Processing High and Max.
 settings.bgm.label	BGM Volume
 settings.bgm.line	Music in battle, cut scenes and menus.
 settings.sfx.label	SFX Volume

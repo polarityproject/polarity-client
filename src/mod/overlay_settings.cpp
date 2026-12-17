@@ -83,6 +83,10 @@ void AddGameRows(Row& row) {
             r.value = i == 0 ? std::to_string(v) : TR(kLevelNames[std::clamp(v, 0, kQualityLevelMax)]);
             describe(r, Str::settings_section_quality, kGroupRows[i].line);
         }
+        SettingsRow& blur = row("motionblur", Str::settings_section_quality, TR(Str::settings_motion_blur_label));
+        blur.value = TR(GameMotionBlur() ? Str::common_on : Str::common_off);
+        describe(blur, Str::settings_section_quality, Str::settings_motion_blur_line);
+        blur.lines.pop_back();
     }
     GameSound s;
     if (GameSoundRead(&s)) {
@@ -115,6 +119,7 @@ bool ApplyGameSetting(const SettingsInput& in) {
     else if (in.row == "resolution") GameGraphicsStepResolution(step);
     else if (in.row == "fullscreen") GameGraphicsToggleFullscreen();
     else if (in.row == "quality") GameGraphicsStepPreset(step);
+    else if (in.row == "motionblur") GameMotionBlurToggle();
     else return false;
     return true;
 }

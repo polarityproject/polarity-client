@@ -2,6 +2,7 @@
 
 #include "mod/game_options.h"
 
+#include "mod/config.h"
 #include "mod/flow.h"
 #include "mod/log.h"
 #include "mod/sfv_offsets.h"
@@ -13,6 +14,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -87,14 +89,27 @@ constexpr int kSaveDelayFrames = 60;
 constexpr game::CodeSite kApplySound{
     "sound options apply", 0x79BDE0, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x30, 0xF3, 0x0F, 0x10, 0x49, 0x30, 0x0F, 0x29, 0x74, 0x24, 0x20}};
 
+// The engine's console manager (made at start, before the mod's commands
+// run). FindConsoleVariable takes a wide name; a variable's Set takes the
+// value as text and who set it, which ranks: a Set by a lower rank than the
+// last is ignored. The game's own helper (rva 0x7A5C20) sets by code.
+constexpr uint32_t kConsoleManager = 0x3AB0FE8;
+constexpr size_t kFindVariableSlot = 0x90, kGetFlagsSlot = 0x18, kSetFlagsSlot = 0x20, kSetSlot = 0x58, kGetIntSlot = 0x60,
+                 kGetFloatSlot = 0x68;
+constexpr uint32_t kSetByMask = 0xFF000000u, kSetByScalability = 0x01000000u, kSetByCode = 0x08000000u,
+                   kSetByConsole = 0x09000000u;
+
 // How often the objects are looked for again: while found, and until then.
 constexpr uint64_t kRefreshMs = 2000, kRetryMs = 200;
+// The start's lookups, 30 frames apart, until the game's objects are there.
+constexpr int kStartRetryFrames = 30, kStartTries = 400;
 
 uintptr_t g_base = 0;
 bool g_graphics = false, g_sound = false;
 // Found on the game thread, read from any.
 std::atomic<uint8_t*> g_settings{nullptr}, g_options{nullptr};
 std::atomic<uint64_t> g_lookedAt{0};
+std::atomic<bool> g_motionBlur{true};
 bool g_saves = false;
 std::atomic<bool> g_savePending{false};
 
@@ -112,6 +127,12 @@ template <class R, class... A>
 R Virtual(void* object, size_t slot, A... args) {
     auto* vtable = *static_cast<uint8_t**>(object);
     return (*reinterpret_cast<R (**)(void*, A...)>(vtable + slot))(object, args...);
+}
+
+// Game thread.
+void* FindVariable(const wchar_t* name) {
+    void* manager = *At<void**>(kConsoleManager);
+    return manager ? Virtual<void*>(manager, kFindVariableSlot, name) : nullptr;
 }
 
 bool Matches(const GameImage& image, const game::CodeSite& site) {
@@ -208,6 +229,39 @@ std::vector<std::pair<int, int>> Resolutions() {
     return list;
 }
 
+// Game thread. Off: r.MotionBlurQuality held at 0, set at the console's
+// rank so the quality groups, which set it at a lower one, leave it. On:
+// back to the groups' rank, and the game's ApplySettings sets it as the
+// post-processing group says (0 at Low and Medium).
+void ApplyMotionBlur(bool on) {
+    void* v = FindVariable(L"r.MotionBlurQuality");
+    if (!v) {
+        Log("game options: r.MotionBlurQuality not found: motion blur unchanged");
+        return;
+    }
+    if (!on) {
+        Virtual<void>(v, kSetSlot, L"0", kSetByConsole);
+        return;
+    }
+    const uint32_t flags = Virtual<uint32_t>(v, kGetFlagsSlot);
+    Virtual<void>(v, kSetFlagsSlot, (flags & ~kSetByMask) | kSetByScalability);
+    if (uint8_t* settings = g_settings) ApplyGraphics(settings);
+}
+
+// Game thread: finds the objects ahead of the settings screen's first
+// frame, then turns motion blur off if the player has.
+void StartUp(int tries) {
+    LookUp();
+    if (!g_settings) {
+        if (tries > 0) FlowRunOnGameThreadAfter(kStartRetryFrames, [tries] { StartUp(tries - 1); });
+        return;
+    }
+    if (g_graphics && !g_motionBlur) {
+        ApplyMotionBlur(false);
+        Log("game options: motion blur off");
+    }
+}
+
 // A press, run on the game thread against the values there at that moment,
 // so presses quicker than the game thread each count. `change` returns false
 // when there is nothing to change (the end of a list); otherwise the game's
@@ -270,9 +324,8 @@ bool GameOptionsInstall(const GameImage& image) {
         Log("game options: signature mismatch at the save: the Graphics and Audio tabs stay empty");
         g_graphics = g_sound = false;
     }
-    // Found ahead of the settings screen's first frame, so its rows are there
-    // when it opens; the reads find them again now and then.
-    if (g_graphics || g_sound) FlowRunOnGameThread(LookUp);
+    g_motionBlur = ConfigReadMainIni(L"graphics", L"motion_blur", 1) != 0;
+    if (g_graphics || g_sound) FlowRunOnGameThread([] { StartUp(kStartTries); });
     return g_graphics || g_sound;
 }
 
@@ -387,6 +440,38 @@ void GameOptionsSaveSoon() {
     FlowRunOnGameThread([] {
         LookUp();
         if (uint8_t* options = g_options) SaveSoon(options);
+    });
+}
+
+bool GameMotionBlur() { return g_motionBlur; }
+
+void GameMotionBlurToggle() {
+    if (!g_graphics) return;
+    const bool on = !g_motionBlur;
+    g_motionBlur = on;
+    ConfigSaveMainIni(L"graphics", L"motion_blur", on ? 1 : 0);
+    FlowRunOnGameThread([on] {
+        LookUp();
+        ApplyMotionBlur(on);
+        Log("game options: motion blur %s", on ? "on" : "off");
+    });
+}
+
+void GameCvarResearch(const std::string& name, const std::string& value) {
+    FlowRunOnGameThread([name, value] {
+        const std::wstring wide(name.begin(), name.end());
+        void* v = FindVariable(wide.c_str());
+        if (!v) {
+            Log("cvar %s: not found", name.c_str());
+            return;
+        }
+        if (!value.empty()) {
+            const std::wstring text(value.begin(), value.end());
+            Virtual<void>(v, kSetSlot, text.c_str(), kSetByConsole);
+        }
+        const uintptr_t vtable = *static_cast<uintptr_t*>(v);
+        Log("cvar %s at %p (vtable rva 0x%llX): %d / %.3f, flags 0x%08X", name.c_str(), v, static_cast<unsigned long long>(vtable - g_base),
+            Virtual<int32_t>(v, kGetIntSlot), static_cast<double>(Virtual<float>(v, kGetFloatSlot)), Virtual<uint32_t>(v, kGetFlagsSlot));
     });
 }
 

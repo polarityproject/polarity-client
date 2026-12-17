@@ -6,6 +6,7 @@
 #include "mod/local_input.h"
 #include "mod/files.h"
 #include "mod/flow.h"
+#include "mod/game_options.h"
 
 #include "mod/log.h"
 #include "mod/memscan.h"
@@ -665,6 +666,12 @@ void PeekCommand(const std::string&, std::stringstream& ss) {
     }
 }
 
+void CvarCommand(const std::string&, std::stringstream& ss) {
+    std::string name, value;
+    ss >> name >> value;
+    GameCvarResearch(name, value);
+}
+
 constexpr Command kCommands[] = {
     {"uobj", UobjCommand},
     {"members", MembersCommand},
@@ -707,6 +714,7 @@ constexpr Command kCommands[] = {
     {"stages", StagesCommand},
     {"worldctx", WorldctxCommand},
     {"peek", PeekCommand},
+    {"cvar", CvarCommand},
 };
 
 } // namespace

@@ -104,6 +104,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | Command | What it does |
 | --- | --- |
 | `peek <hex address> [qwords]` | logs memory, with image addresses as RVAs |
+| `cvar <name> [value]` | logs a console variable (int, float, flags), after setting it as the console would |
 | `poke <hex address> <hex value> [bytes 1\|4\|8]` | writes memory (testing only) |
 | `findbytes <hex bytes>` | where the bytes are in writable memory |
 | `findptr <hex value>` | up to 32 addresses holding the 8-byte value (who points at an object) |

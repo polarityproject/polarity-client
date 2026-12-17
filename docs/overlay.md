@@ -319,6 +319,16 @@ thread. It applies the resolution and window mode and the groups as the
 engine's scalability levels, then writes `GameUserSettings.ini`. The game's
 Graphics page calls the same function when it closes.
 
+Motion Blur, the one Graphics row the game's pages leave out, is the
+engine's `r.MotionBlurQuality` (polarity.ini `[graphics] motion_blur`, on by
+default). The post-processing group sets it at the scalability rank: 0 at
+Low and Medium, 3 at High, 4 at Max. Off sets it to 0 at the console's rank,
+which the groups' later sets can't override; the console manager is the
+global at rva 0x3AB0FE8 (FindConsoleVariable at vtable +0x90, a variable's
+Set at +0x58). On puts it back to the scalability rank and runs
+`ApplySettings`, so the group sets it again. The mod applies Off at start,
+once the engine exists. It changes only what is drawn.
+
 The mod's menu sounds are the game's own: `PlayGameSE` (rva 0x80DD30 maps a
 `GameSoundSECue` to the system cue sheet's id, rva 0x777F40 plays it on the
 system SE player), through the CriWare plugin's play request, which takes
