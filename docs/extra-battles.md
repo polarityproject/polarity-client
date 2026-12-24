@@ -36,7 +36,10 @@ version 500 of their character's data and soldiers 500 (gold) or 501
 (silver): the versions that carry their moves and stats.
 
 The soldiers' AI levels are 5 (Normal), 7 (Hard) and 8 (Very Hard). Bosses
-are Extremely Hard (8).
+are Extremely Hard (8). Polarity picks the numbers: the client has only the
+labels. The message's level goes from 1 to 8 (the setup at rva 0x5F310D
+takes 1 off it, and any other value plays as 4), as Training's CPU
+Difficulty shows it.
 
 ## Starting a fight
 
@@ -117,15 +120,16 @@ context around the focused fight.
 
 The right pane shows the focused fight over its stage. For soldiers it
 also shows the difficulty and the game's description: the
-`LOCDescriptionText` of the fight's `ChallengeExtraBattleSpec` row in the
-game's language, cut to its flavor lines (2 for gold, 4 for silver). Some
-rows start with a "Difficulty" paragraph, which is skipped; the silver rows
-have no blank line between the flavor and the rule lines. Text of another
-shape falls back to a line from `data/strings.tsv`. A longer description
-takes room from the stage picture, and past six lines its type gets
-smaller. The pane's
-bottom shows the fighter: My character's pick, or the favorite character
-when the pick is Eleven. X opens My character to change it.
+`LOCDescriptionText` of the fight's `ChallengeExtraBattleSpec` row, cut to
+its flavor lines (2 for gold, 4 for silver). Some rows start with a
+"Difficulty" paragraph, which is skipped; the silver rows have no blank
+line between the flavor and the rule lines. The field follows the game's
+language, and the menu is in English only: with the game in another
+language the pane shows a line from `data/strings.tsv`, as it does for text
+of another shape. A longer description takes room from the stage picture,
+and past six lines its type gets smaller. The pane's bottom shows the
+fighter: My character's pick, or the favorite character when the pick is
+Eleven. X opens My character to change it.
 
 A starts the fight. The list stays up with the hub's loading modal until the
 fight's scenes start, then goes to black.

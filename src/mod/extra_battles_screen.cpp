@@ -151,14 +151,14 @@ std::vector<std::string> Wrap(ImFont* f, float size, const std::string& text, fl
 }
 
 // The soldier's own description, cut to its flavor lines; strings.tsv's
-// when the game's text is not there or has another shape.
+// when the game's text is not there, not in English or of another shape.
 std::string Description(const eb::Fight& f) {
     static std::map<std::string, std::string> cache;
     if (const auto it = cache.find(f.key); it != cache.end()) return it->second;
     const std::string raw = FlowExtraBattleSpecText(f.specRow);
     std::string text = eb::FlavorLines(raw, f.flavorLines);
     if (!raw.empty()) {
-        if (text.empty()) Log("extra battles: spec row %d has another shape: the description from strings.tsv", f.specRow);
+        if (text.empty()) Log("extra battles: spec row %d is not in English or has another shape: the description from strings.tsv", f.specRow);
         cache[f.key] = text.empty() ? std::string(TR(Silver(f) ? Str::eb_soldier_silver : Str::eb_soldier_gold)) : text;
         return cache[f.key];
     }

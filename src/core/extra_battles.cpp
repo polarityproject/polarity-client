@@ -17,6 +17,9 @@ constexpr GaugeRules kStartFull{0, 2, 3, 0, 0, 0, 0};
 constexpr GaugeRules kStartFullNoDrain{0, 2, 3, 3, 0, 0, 0};
 constexpr GaugeRules kNeverFill{0, 4, 6, 0, 0, 0, 0};
 
+// A line of every spec row in the game's English.
+constexpr std::string_view kEnglishRule = "Defeat the opponent to get the Clear Reward.";
+
 const std::vector<Fight> kFights = {
     // Boss battles, all Extremely Hard. Shin Akuma, Shin-Bison and Shadow
     // keep V-Trigger from their movesets; Necalli's never drains; The
@@ -58,8 +61,9 @@ std::vector<const Fight*> FightsOf(Set set) {
 }
 
 int AiLevel(Difficulty d) {
-    // Guessed (the live numbers came from the server): Normal 5, Hard 7,
-    // Very Hard and Extremely Hard 8, the boss movesets doing the rest.
+    // Polarity's numbers (the live ones came from the server): Normal 5, Hard 7,
+    // Very Hard and Extremely Hard 8, the boss movesets doing the rest. The
+    // game's setup takes 1 to 8 (rva 0x5F310D).
     switch (d) {
         case Difficulty::Normal: return 5;
         case Difficulty::Hard: return 7;
@@ -84,6 +88,7 @@ bool ParseRecord(std::string_view text, uint32_t* ms) {
 }
 
 std::string FlavorLines(std::string_view text, int lines) {
+    if (text.find(kEnglishRule) == std::string_view::npos) return "";
     // Paragraphs, split at blank lines.
     std::vector<std::vector<std::string_view>> paragraphs(1);
     size_t at = 0;
@@ -107,11 +112,10 @@ std::string FlavorLines(std::string_view text, int lines) {
     const int have = static_cast<int>(paragraphs[flavor].size());
     if (have < lines || (have == lines && paragraphs.size() <= flavor + 1)) return "";
     const std::vector<std::string_view>& all = paragraphs[flavor];
-    // The game breaks its lines for its own panel: one paragraph here, a
-    // space between lines in a language that has them.
+    // The game breaks its lines for its own panel: one paragraph here.
     std::string out(all[0]);
     for (int i = 1; i < lines; i++) {
-        if (static_cast<unsigned char>(out.back()) < 0x80) out += ' ';
+        out += ' ';
         out += all[i];
     }
     return out;

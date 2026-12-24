@@ -12,7 +12,7 @@ namespace sfv::mod {
 
 struct ExtraBattlesLive {
     std::string chara;      // the player's fighter (My Character's pick)
-    std::string charaName;  // its name in the game's language
+    std::string charaName;  // its English name
     bool launching = false; // a fight loads: the screen stays until its battle starts
 };
 
@@ -27,7 +27,7 @@ void ExtraBattlesHide();
 bool ExtraBattlesOpen();
 // The hub tile's line: "3 of 13 cleared".
 std::string ExtraBattlesInfo();
-// A fight's name in the game's language (strings.tsv eb.fight.<key>).
+// A fight's name (strings.tsv eb.fight.<key>).
 std::string ExtraBattleName(const eb::Fight& f);
 void ExtraBattlesDraw(const HubFonts& f, const ExtraBattlesLive& live, bool takeInput, ExtraBattlesInput* in);
 

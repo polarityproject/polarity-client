@@ -2,7 +2,7 @@
 // Extra Battles (docs/extra-battles.md): the 13 special fights the game's
 // offline Extra Battle scene runs, rebuilt from old sources, since CFN no
 // longer sends them. Seven bosses and six Shadaloo soldiers. Values are what
-// videos of the live fights show; the AI levels are guesses (the client has
+// videos of the live fights show; the AI levels are Polarity's (the client has
 // only their labels).
 
 #include <cstdint>
@@ -47,7 +47,7 @@ const std::vector<Fight>& Fights();
 const Fight* FindFight(std::string_view key);
 // The fights of one set, in the menu's order.
 std::vector<const Fight*> FightsOf(Set set);
-// The AI level a difficulty plays at (guessed; see the catalog).
+// The AI level a difficulty plays at (Polarity's numbers).
 int AiLevel(Difficulty d);
 
 // A clear time in ms as the menu shows it: "1:05.32" (m:ss.cc).
@@ -58,7 +58,7 @@ bool ParseRecord(std::string_view text, uint32_t* ms);
 // first `lines` lines after any Difficulty block (a paragraph of its label
 // and value), joined into one paragraph (the rule and reward lines follow
 // them). "" when the text does not have that shape (fewer lines than that
-// plus one more).
+// plus one more), or is not the game's English: the menu is in English only.
 std::string FlavorLines(std::string_view text, int lines);
 // The round's frames (fight start to the KO) in ms, at 60 frames a second.
 uint32_t FramesToMs(int frames);

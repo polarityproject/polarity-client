@@ -544,15 +544,20 @@ void TestExtraBattles() {
           !ParseRecord("99999999999", &ms));
     // The spec rows' shapes: gold with and without a Difficulty block, silver
     // with one and without (no blank lines at all).
-    CHECK(FlavorLines("One.\r\nTwo.\n\nDefeat the opponent.\n\nClear Reward\n{common1}", 2) == "One. Two.");
-    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo.\n\nDefeat the opponent.\n\nClear Reward", 2) == "One. Two.");
-    CHECK(FlavorLines("Difficulty\nVery Hard\n\nOne,\nand two.\nThree.\nFour.\n\nDefeat.", 4) == "One, and two. Three. Four.");
-    CHECK(FlavorLines("A  \nB\nC\nD\n\nE", 4) == "A B C D");
-    CHECK(FlavorLines("One.\nTwo,\nthree.\nFour.\nDefeat the opponent.\nClear Reward\n{common1}\nNote.", 4) == "One. Two, three. Four.");
-    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo,\nthree.\nFour.\nDefeat.\nClear Reward\n{common1}\n\nNote.", 4) == "One. Two, three. Four.");
-    CHECK(FlavorLines("One.\nTwo.\nThree.\nFour.", 4).empty());
-    CHECK(FlavorLines("One.\nTwo.", 2).empty());
-    CHECK(FlavorLines("One.\n\nTwo.", 2).empty());
-    CHECK(FlavorLines("", 2).empty() && FlavorLines("One.\nTwo.\n\nThree.", 0).empty());
-    CHECK(FlavorLines("\xE3\x81\x82\n\xE3\x81\x84\n\nX", 2) == "\xE3\x81\x82\xE3\x81\x84");
+    const std::string rule = "Defeat the opponent to get the Clear Reward.";
+    CHECK(FlavorLines("One.\r\nTwo.\n\n" + rule + "\n\nClear Reward\n{common1}", 2) == "One. Two.");
+    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo.\n\n" + rule + "\n\nClear Reward", 2) == "One. Two.");
+    CHECK(FlavorLines("Difficulty\nVery Hard\n\nOne,\nand two.\nThree.\nFour.\n\n" + rule, 4) == "One, and two. Three. Four.");
+    CHECK(FlavorLines("A  \nB\nC\nD\n\n" + rule, 4) == "A B C D");
+    CHECK(FlavorLines("One.\nTwo,\nthree.\nFour.\n" + rule + "\nClear Reward\n{common1}\nNote.", 4) == "One. Two, three. Four.");
+    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo,\nthree.\nFour.\n" + rule + "\nClear Reward\n{common1}\n\nNote.", 4) == "One. Two, three. Four.");
+    CHECK(FlavorLines("One.\nTwo.\nThree.\n" + rule, 4).empty());
+    CHECK(FlavorLines("One.\n" + rule, 2).empty());
+    CHECK(FlavorLines("One.\n\n" + rule, 2).empty());
+    CHECK(FlavorLines("", 2).empty() && FlavorLines("One.\nTwo.\n\n" + rule, 0).empty());
+    // Another language's text, the right shape or not: the menu's own line.
+    CHECK(FlavorLines("Un.\nDeux.\n\nBattez l'adversaire.\n\nR\xC3\xA9"
+                      "compense",
+                      2)
+              .empty());
 }
