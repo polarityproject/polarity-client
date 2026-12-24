@@ -6,6 +6,7 @@
 #include "mod/game_restart.h"
 #include "mod/local_input.h"
 #include "mod/battle_log_screen.h"
+#include "mod/extra_battles_screen.h"
 #include "mod/rooms_screen.h"
 #include "mod/settings_screen.h"
 #include "mod/room_screen.h"
@@ -554,6 +555,11 @@ void OverlayCommand(const std::string&, std::stringstream& ss) {
     } else if (what == "battlelog") {
         HubShow();
         BattleLogShow();
+    } else if (what == "extra") {
+        HubShow();
+        ExtraBattlesShow();
+    } else if (what == "close") {
+        HubHide();
     } else if (what == "preview") {
         std::string rest;
         std::getline(ss, rest);

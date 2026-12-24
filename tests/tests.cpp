@@ -55,6 +55,7 @@ int main() {
         {"shown setup", TestShownSetup},
         {"pick check", TestPickCheck},
         {"rules format", TestRulesFormat},
+        {"extra battles", TestExtraBattles},
         {"random stage", TestRandomStage},
         {"battle log", TestBattleLog},
         {"match ticket", TestMatchTicket},

@@ -489,10 +489,10 @@ int FlowCharaIndex(const std::string& code) {
 
 namespace flow {
 
-std::string FTextText(const uint8_t* text) {
+std::string FTextText(const uint8_t* text, int maxChars) {
     if (!text || !IsReadable(text, 8)) return "";
     const uint8_t* display = *reinterpret_cast<const uint8_t* const*>(text);
-    return display ? FStringText(display) : "";
+    return display ? FStringText(display, maxChars) : "";
 }
 
 } // namespace flow

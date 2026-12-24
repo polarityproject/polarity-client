@@ -28,6 +28,8 @@
 #include "mod/netplay_driver.h"
 #include "mod/select_screen.h"
 #include "mod/battle_log_screen.h"
+#include "mod/extra_battle.h"
+#include "mod/extra_battles_screen.h"
 #include "mod/battle_setup.h"
 #include "mod/benchmark.h"
 #include "mod/replay_driver.h"
@@ -655,7 +657,8 @@ enum class HubScreen { None,
                        RoomBrowser,
                        Room,
                        Settings,
-                       MyCharacter };
+                       MyCharacter,
+                       ExtraBattles };
 inline HubScreen g_hubScreen = HubScreen::None;
 
 void DrawHubFrame(bool takeInput);
@@ -685,6 +688,7 @@ struct HubLaunch {
 
 inline HubLaunch g_logLaunch;
 inline HubLaunch g_trainingLaunch;
+inline HubLaunch g_extraLaunch;
 // Quick Training's way back: the hub comes back once the game reaches its
 // main menu, after Training's battle scene (Asked: launched; InBattle: seen).
 enum class TrainingReturn { Off,
@@ -703,6 +707,14 @@ bool StepHubLaunch(HubLaunch& launch, const char* what);
 
 // Quick Training behind the hub's loading modal (StartQuickTraining).
 bool LaunchQuickTraining(const char* why);
+// An Extra Battle with My Character's pick: the hub's loading modal until
+// the fight's scene, then black.
+bool LaunchExtraBattle(const eb::Fight& fight);
+// The fighter Extra Battles use: My Character's pick (the favorite for Eleven).
+ExtraBattlePick ExtraBattleFighter();
+// A launch's black once the Extra Battle's scenes have started (they are
+// the game's own, so FlowBattleSceneSwitches does not count them).
+void StepExtraBattleLaunch();
 
 std::string StageLabelOf(uint16_t stage);
 

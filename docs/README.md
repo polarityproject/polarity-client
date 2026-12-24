@@ -19,6 +19,7 @@
 | [input-delay.md](input-delay.md) | how a session's input delay is suggested |
 | [frame-meter.md](frame-meter.md) | the frame meter: what it shows and how it reads the game |
 | [hitbox-display.md](hitbox-display.md) | the hitbox display: where the boxes come from and how they're drawn |
+| [extra-battles.md](extra-battles.md) | Extra Battles: the fights, starting one in the game's own scenes, results and records |
 | [training-menu.md](training-menu.md) | the Polarity training menu and the game's training options it drives |
 | [online-training.md](online-training.md) | research: two players in Training over a session, and what a release needs |
 | [updater.md](updater.md) | updates from the site, the release key, and making a release |

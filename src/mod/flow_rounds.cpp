@@ -686,6 +686,13 @@ void FlowForgetPresentationStart() {
 
 bool FlowMatchDecided() { return MatchOver(g_roundFlow.lastCode) || g_roundFlow.lastCode == kResults; }
 
+int32_t FlowLastRoundCode() { return g_roundFlow.lastCode; }
+
+void FlowSetHoldExtraBattleResults(bool hold) {
+    g_holdExtraResults = hold;
+    g_loginPromptHeld = false;
+}
+
 void FlowSetHoldResults(bool hold) {
     g_holdResults = hold;
     if (!hold) g_resultsHeld = false;

@@ -215,6 +215,9 @@ inline std::atomic<bool> g_holdResults{false};
 
 inline std::atomic<bool> g_resultsHeld{false};
 
+inline std::atomic<bool> g_holdExtraResults{false};
+inline std::atomic<bool> g_loginPromptHeld{false}; // logged once a hold
+
 uint8_t* LiveRoundDirector();
 
 inline std::atomic<int> g_taskCensus{0};
@@ -318,7 +321,10 @@ uint64_t TaskThunkDetour(void* closure, void* a2, void* a3, void* a4);
 
 inline int g_otherDirectors = 0;
 
-std::string FStringText(const uint8_t* fstring);
+// Names and short lines: the first 200 characters; kLongText for a
+// description.
+constexpr int kShortText = 200, kLongText = 4000;
+std::string FStringText(const uint8_t* fstring, int maxChars = kShortText);
 
 struct FStringArg {
     explicit FStringArg(const std::wstring& text) : chars(text) {
@@ -354,7 +360,7 @@ const uint8_t* CharaEntries(int* count);
 
 bool PackageExists(const std::string& path);
 
-std::string FTextText(const uint8_t* text);
+std::string FTextText(const uint8_t* text, int maxChars = kShortText);
 
 uint8_t* GameSingleton();
 

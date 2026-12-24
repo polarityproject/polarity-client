@@ -516,3 +516,43 @@ void TestText() {
     TextSetLanguage(kLanguageCount + 4);
     CHECK(TextLanguage() == 0 && std::string(TR(Str::fight_leave_stay)) == "Stay");
 }
+
+void TestExtraBattles() {
+    using namespace sfv::eb;
+    CHECK(Fights().size() == 13 && FightsOf(Set::Boss).size() == 7 && FightsOf(Set::Shadaloo).size() == 6);
+    std::set<std::string> keys;
+    for (const Fight& f : Fights()) {
+        CHECK(keys.insert(f.key).second);
+        CHECK(FindFight(f.key) == &f);
+        CHECK(std::strlen(f.chara) == 3 && std::strlen(f.stage) == 3);
+        CHECK(f.rounds == 1 && f.timeLimit == 2 && (f.version == 500 || f.version == 501));
+        // Bosses are all Extremely Hard with no spec text; soldiers name their
+        // spec row and keep 2 (gold) or 4 (silver) lines of it.
+        if (f.set == Set::Boss) CHECK(f.difficulty == Difficulty::ExtremelyHard && f.specRow == 0);
+        else CHECK(f.difficulty != Difficulty::ExtremelyHard && f.specRow > 0 && f.flavorLines == (f.color == 0 ? 2 : 4));
+        CHECK(std::string(f.stage) != "SX1" && std::string(f.stage) != "DBI" && std::string(f.stage) != "KPB");
+    }
+    CHECK(!FindFight("") && !FindFight("shin"));
+    CHECK(FightsOf(Set::Boss).front() == FindFight("shin_akuma") && FightsOf(Set::Shadaloo).back() == FindFight("officer_silver"));
+    CHECK(AiLevel(Difficulty::Normal) < AiLevel(Difficulty::Hard) && AiLevel(Difficulty::Hard) <= AiLevel(Difficulty::VeryHard) &&
+          AiLevel(Difficulty::VeryHard) <= AiLevel(Difficulty::ExtremelyHard));
+    CHECK(FormatClearTime(0) == "0:00.00" && FormatClearTime(65320) == "1:05.32" && FormatClearTime(600000) == "10:00.00");
+    CHECK(FramesToMs(60) == 1000 && FramesToMs(1) == 17 && FramesToMs(0) == 0 && FramesToMs(-5) == 0 && FramesToMs(3919) == 65317);
+    uint32_t ms = 0;
+    CHECK(ParseRecord("65320", &ms) && ms == 65320);
+    CHECK(!ParseRecord("", &ms) && !ParseRecord("0", &ms) && !ParseRecord("12a", &ms) && !ParseRecord("-5", &ms) &&
+          !ParseRecord("99999999999", &ms));
+    // The spec rows' shapes: gold with and without a Difficulty block, silver
+    // with one and without (no blank lines at all).
+    CHECK(FlavorLines("One.\r\nTwo.\n\nDefeat the opponent.\n\nClear Reward\n{common1}", 2) == "One. Two.");
+    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo.\n\nDefeat the opponent.\n\nClear Reward", 2) == "One. Two.");
+    CHECK(FlavorLines("Difficulty\nVery Hard\n\nOne,\nand two.\nThree.\nFour.\n\nDefeat.", 4) == "One, and two. Three. Four.");
+    CHECK(FlavorLines("A  \nB\nC\nD\n\nE", 4) == "A B C D");
+    CHECK(FlavorLines("One.\nTwo,\nthree.\nFour.\nDefeat the opponent.\nClear Reward\n{common1}\nNote.", 4) == "One. Two, three. Four.");
+    CHECK(FlavorLines("Difficulty\nHard\n\nOne.\nTwo,\nthree.\nFour.\nDefeat.\nClear Reward\n{common1}\n\nNote.", 4) == "One. Two, three. Four.");
+    CHECK(FlavorLines("One.\nTwo.\nThree.\nFour.", 4).empty());
+    CHECK(FlavorLines("One.\nTwo.", 2).empty());
+    CHECK(FlavorLines("One.\n\nTwo.", 2).empty());
+    CHECK(FlavorLines("", 2).empty() && FlavorLines("One.\nTwo.\n\nThree.", 0).empty());
+    CHECK(FlavorLines("\xE3\x81\x82\n\xE3\x81\x84\n\nX", 2) == "\xE3\x81\x82\xE3\x81\x84");
+}

@@ -235,6 +235,10 @@ hub.tile.my	MY CHARACTER
 hub.tile.my_text	The character, loadout and stage you play in Custom Rooms.
 hub.tile.training	QUICK TRAINING
 hub.tile.training_text	Enter training mode quickly.
+hub.tile.extra	EXTRA BATTLES
+hub.tile.extra_info	%d of %d cleared
+hub.tile.extra_text	Boss fights and Shadaloo soldiers against the CPU.
+hub.extra_load.title	Loading the fight
 hub.tile.discord	DISCORD
 hub.tile.discord_info	Polarity's Discord server
 hub.tile.discord_text	News, help and players to play with.
@@ -1217,3 +1221,44 @@ settings.training_menu.polarity	Polarity
 settings.training_menu.game	Game
 settings.training_menu.line	Start in Training opens the Polarity menu. Turn it off for the game's own menu.
 settings.training_menu.moved	The frame meter and hitboxes are on the Polarity menu's Basic page.
+
+# Extra Battles: the fight list, the fighter, and the result over the fight (extra_battles_screen.cpp).
+eb.title	Extra Battles
+eb.cleared	%d of %d cleared
+eb.set.boss	BOSS BATTLES
+eb.set.shadaloo	SHADALOO SOLDIERS
+eb.kicker.boss	BOSS BATTLE
+eb.kicker.shadaloo	SHADALOO SOLDIER
+eb.not_cleared	Not cleared
+eb.difficulty.normal	Normal
+eb.difficulty.hard	Hard
+eb.difficulty.very_hard	Very Hard
+eb.difficulty.extremely_hard	Extremely Hard
+eb.your_fighter	Your fighter
+eb.prompt.fight	Fight
+eb.prompt.fighter	Fighter
+eb.prompt.set	Set
+eb.hint	One round against the CPU. A time out loses.
+eb.soldier.gold	A golden Shadaloo soldier, powered up.
+eb.soldier.silver	A silver Shadaloo soldier with a lot of health and new tricks.
+eb.result.cleared	CLEARED
+eb.result.lost	DEFEATED
+eb.result.time	Clear time %s
+eb.result.best	Best %s
+eb.result.new_record	NEW RECORD
+eb.prompt.retry	Retry
+eb.fight.shin_akuma	Shin Akuma
+eb.fight.shin_bison	Shin-Bison
+eb.fight.shadow	Shadow
+eb.fight.shadow_lady	Shadow Lady
+eb.fight.ultra_heavyweight	Ultra Heavyweight Champion
+eb.fight.triggered_necalli	Triggered Necalli
+eb.fight.the_master	The Master
+eb.fight.grunt_gold	Middle Class Shadaloo Grunt
+eb.fight.soldier_gold	Upper Class Shadaloo Soldier
+eb.fight.elite_gold	High Roller Shadaloo Elite
+eb.fight.grunt_silver	Rapidly Advancing Shadaloo Grunt
+eb.fight.soldier_silver	Experienced Shadaloo Soldier
+eb.fight.officer_silver	Cunning Veteran Shadaloo Officer
+eb.difficulty	Difficulty
+eb.start_failed	The fight could not start.

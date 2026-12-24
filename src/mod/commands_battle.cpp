@@ -12,6 +12,7 @@
 
 #include "mod/battle_setup.h"
 #include "mod/camera_rollback.h"
+#include "mod/extra_battle.h"
 #include "mod/hud_step.h"
 #include "mod/training_extras.h"
 #include "mod/training_records.h"
@@ -27,6 +28,7 @@
 #include "mod/replay_driver.h"
 
 #include <cstdlib>
+#include <cstring>
 
 namespace sfv::mod {
 
@@ -545,7 +547,82 @@ void SkipcallbacksCommand(const std::string&, std::stringstream& ss) {
     GameSetSkippedLoadCallbacks(std::move(keys));
 }
 
+void EbCommand(const std::string&, std::stringstream& ss) {
+    std::string word;
+    ss >> word;
+    if (word == "list") {
+        for (const eb::Fight& f : eb::Fights()) {
+            Log("eb: %s: %s costume %d color %d version %d, stage %s, AI %d", f.key, f.chara, f.costume, f.color, f.version, f.stage,
+                eb::AiLevel(f.difficulty));
+        }
+    } else if (word == "start") {
+        std::string key, code = "RYU";
+        ExtraBattlePick pick;
+        ss >> key >> code >> pick.costume >> pick.color;
+        pick.code = code;
+        const eb::Fight* f = eb::FindFight(key);
+        if (!f) Log("eb: no fight %s", key.c_str());
+        else ExtraBattleStart(*f, pick, std::wstring(key.begin(), key.end()), "command");
+    } else if (word == "set") {
+        std::string off, value, kind;
+        ss >> off >> value >> kind;
+        uint32_t bits = 0;
+        if (kind == "f") {
+            const float v = std::stof(value);
+            std::memcpy(&bits, &v, sizeof(bits));
+        } else {
+            bits = static_cast<uint32_t>(std::stol(value));
+        }
+        ExtraBattleSetOverride(static_cast<uint32_t>(std::stoul(off, nullptr, 16)), bits);
+        Log("eb: next starts%s", ExtraBattleOverridesText().c_str());
+    } else if (word == "reset") {
+        ExtraBattleClearOverrides();
+        Log("eb: overrides cleared");
+    } else if (word == "rules") {
+        // Each side's battle rule table (record +0x230, 42 rules of value,
+        // default, min, max; set at rva 0x309330).
+        constexpr uint32_t kRuleTable = 0x230;
+        constexpr int kRuleCount = 0x2A;
+        uint8_t* data = BattleData();
+        for (int side = 0; data && side < 2; side++) {
+            const auto* r = reinterpret_cast<const int32_t*>(data + side * battledata::kRecordStride + kRuleTable);
+            std::string line;
+            for (int id = 0; id < kRuleCount; id++, r += 4) {
+                char one[48];
+                std::snprintf(one, sizeof(one), " %02X=%d(%d %d..%d)", id, r[0], r[1], r[2], r[3]);
+                line += one;
+            }
+            Log("eb: P%d rules%s", side + 1, line.c_str());
+        }
+    } else if (word == "hold") {
+        // The game's own result flow held (1, as a start sets it) or not.
+        int on = 1;
+        ss >> on;
+        FlowSetHoldExtraBattleResults(on != 0);
+        Log("eb: the game's result flow %s", on ? "held" : "not held");
+    } else if (word == "spec") {
+        // A spec row's whole description, its line breaks shown as |.
+        int id = 0;
+        ss >> id;
+        std::string text = FlowExtraBattleSpecText(id);
+        for (char& c : text) {
+            if (c == '\n') c = '|';
+        }
+        Log("eb: spec %d (%zu bytes): %s", id, text.size(), text.c_str());
+    } else if (word == "retry") {
+        ExtraBattleRetry();
+    } else if (word == "back") {
+        ExtraBattleBack();
+    } else {
+        const ExtraBattleState s = ExtraBattleNow();
+        Log("eb: %s running %d finished %d cleared %d new record %d time %s%s", s.key.c_str(), s.running, s.finished, s.cleared,
+            s.newRecord, eb::FormatClearTime(s.ms).c_str(), ExtraBattleOverridesText().c_str());
+        for (const auto& [key, ms] : ExtraBattleRecords()) Log("eb: record %s %s", key.c_str(), eb::FormatClearTime(ms).c_str());
+    }
+}
+
 constexpr Command kCommands[] = {
+    {"eb", EbCommand},
     {"watchname", WatchnameCommand},
     {"watchphase", WatchphaseCommand},
     {"camrollback", CamrollbackCommand},

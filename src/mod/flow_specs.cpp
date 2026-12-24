@@ -336,6 +336,27 @@ void FlowLogDataTable(const std::string& name, const std::string& filter, int li
     }
 }
 
+std::string FlowExtraBattleSpecText(int extraBattleId) {
+    static std::mutex m;
+    static std::map<int, std::string> texts;
+    static uint64_t triedAt = 0;
+    std::lock_guard lock(m);
+    const uint64_t now = GetTickCount64();
+    if (texts.empty() && (!triedAt || now - triedAt > 2000) && g_base && ue4::EnsureObjects(g_base)) {
+        triedAt = now;
+        if (const std::optional<DataTable> table = FindDataTable("ChallengeExtraBattleSpec")) {
+            const int id = PropertyOffset(table->rowStruct, "ExtraBattleId"), text = PropertyOffset(table->rowStruct, "LOCDescriptionText");
+            for (int i = 0; id >= 0 && text >= 0 && i < table->count; i++) {
+                const uint8_t* row = table->Row(i);
+                if (row && IsReadable(row, std::max(id, text) + sizeof(void*))) texts[*reinterpret_cast<const int32_t*>(row + id)] = FTextText(row + text, kLongText);
+            }
+            Log("flow: %zu Extra Battle spec rows", texts.size());
+        }
+    }
+    const auto it = texts.find(extraBattleId);
+    return it == texts.end() ? std::string() : it->second;
+}
+
 std::string FlowStageAvailableCode(int index) {
     static std::mutex m;
     static std::map<int, std::string> codes;

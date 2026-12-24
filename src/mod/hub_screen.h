@@ -35,6 +35,7 @@ struct HubLive {
     std::string version;    // "Polarity 0.3.0-rooms.1"
     std::string roomsInfo;  // Custom Rooms' live line ("3 public rooms")
     std::string logInfo;    // the Battle Log's ("214 matches")
+    std::string extraInfo;  // Extra Battles' ("3 of 13 cleared")
     std::string roomsState; // on the Custom Rooms tile's strip: "9 public rooms · 31 players", or what is wrong
     // The pictures: Play Offline shows the player's favorite (Fighter
     // Profile), Custom Rooms its own.
@@ -81,7 +82,8 @@ enum class HubAction { None,
                        MyCharacter,
                        QuickTraining, // Training with My Character's pick and stage, no select screen
                        Discord,       // after its modal: the Discord invite in the browser
-                       ConnectCfn };  // after its modal: the game again without Polarity
+                       ConnectCfn,    // after its modal: the game again without Polarity
+                       ExtraBattles };
 
 // `fromBlack`: at launch, in place of the game's main menu: it fades in
 // from black (the menu never shows), else over whatever is there.

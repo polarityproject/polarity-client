@@ -348,6 +348,7 @@ void DrawHubScreens(bool takeInput) {
                   : g_myCharacterOpen                     ? HubScreen::MyCharacter
                   : rooms.state == RoomsView::State::Room ? HubScreen::Room
                   : RoomsScreenOpen()                     ? HubScreen::RoomBrowser
+                  : ExtraBattlesOpen()                    ? HubScreen::ExtraBattles
                                                           : HubScreen::Hub;
     static uint64_t failedSince = 0;
     if (rooms.state == RoomsView::State::Failed) {
@@ -411,6 +412,7 @@ void DrawHubScreens(bool takeInput) {
     else if (rooms.state == S::NoLobby || !rooms.keeper) live.roomsProblem = RP::Offline;
     live.roomsInfo = TR(Str::hub_rooms_info);
     live.logInfo = BattleLogInfo();
+    live.extraInfo = ExtraBattlesInfo();
     {
         std::lock_guard lock(g_favoritesMutex);
         live.offlineChara = g_favorites.chara.empty() ? "RYU" : g_favorites.chara;
@@ -571,6 +573,19 @@ void DrawHubScreens(bool takeInput) {
         DrawMyCharacter(rooms, takeInput);
         return;
     }
+    if (ExtraBattlesOpen()) {
+        ExtraBattlesLive el;
+        el.chara = ExtraBattleFighter().code;
+        el.charaName = CharaLabel(el.chara);
+        el.launching = g_extraLaunch.active;
+        ExtraBattlesInput in;
+        const bool loading = g_extraLaunch.active && HubDrawLoadingOver(fonts);
+        ExtraBattlesDraw(fonts, el, takeInput && !loading, &in);
+        if (in.back) ExtraBattlesHide();
+        if (in.fighter && g_tables.loaded) OpenMyCharacter();
+        if (in.fight) LaunchExtraBattle(*in.fight);
+        return;
+    }
     if (!RoomsScreenOpen()) RoomsPeek("");
     if (RoomsScreenOpen()) {
         RoomsScreenInput in;
@@ -629,6 +644,7 @@ void DrawHubScreens(bool takeInput) {
             break;
         }
         case HubAction::ConnectCfn: ConnectCfn(); break;
+        case HubAction::ExtraBattles: ExtraBattlesShow(); break;
         case HubAction::UpdateRetry:
             UpdateCheck();
             break;

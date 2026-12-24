@@ -27,6 +27,7 @@ enum class Icon { Pad,
                   Log,
                   Chat,
                   Globe,
+                  Star,
                   None };
 
 struct Entry {
@@ -45,9 +46,9 @@ struct Frame {
 std::atomic<bool> g_open{false};
 // The tiles, in the entries' order.
 constexpr int kPlayOffline = 0, kCustomRooms = 1, kBattleLog = 2, kMyCharacter = 3, kQuickTraining = 4, kDiscord = 5,
-              kConnectCfn = 6;
+              kConnectCfn = 6, kExtraBattles = 7;
 // The left column, top to bottom; a tile that isn't offered leaves no gap.
-constexpr int kColumnOrder[] = {kQuickTraining, kBattleLog, kPlayOffline, kConnectCfn, kDiscord};
+constexpr int kColumnOrder[] = {kQuickTraining, kExtraBattles, kBattleLog, kPlayOffline, kConnectCfn, kDiscord};
 int g_focus = kCustomRooms;
 int g_column = kPlayOffline;
 double g_openedAt = 0;
@@ -100,6 +101,7 @@ std::vector<Entry> Entries(const HubLive& live) {
          live.offlineChara, live.offlineStage},
         {HubAction::ConnectCfn, TR(Str::hub_tile_cfn), Icon::Globe, TR(Str::hub_tile_cfn_info), TR(Str::hub_tile_cfn_text),
          live.offlineChara, live.offlineStage},
+        {HubAction::ExtraBattles, TR(Str::hub_tile_extra), Icon::Star, live.extraInfo, TR(Str::hub_tile_extra_text), "Z21", "S01"},
     };
 }
 
@@ -146,6 +148,12 @@ void DrawIcon(ImDrawList* d, Icon icon, float cx, float cy, float size, ImU32 co
         d->AddLine(at(2.5f, 12), at(21.5f, 12), col, stroke);
         d->AddLine(at(4, 7.5f), at(20, 7.5f), col, stroke);
         d->AddLine(at(4, 16.5f), at(20, 16.5f), col, stroke);
+    } else if (icon == Icon::Star) {
+        for (int i = 0; i < 10; i++) {
+            const float a = -1.5707964f + i * 0.62831855f, r = i % 2 ? 4.2f : 10.0f;
+            d->PathLineTo(at(12 + r * std::cos(a), 12.6f + r * std::sin(a)));
+        }
+        d->PathStroke(col, ImDrawFlags_Closed, stroke);
     } else if (icon == Icon::Log) {
         d->AddTriangleFilled(at(3, 4.5f), at(3, 9.5f), at(7, 7), col);
         d->AddLine(at(9.5f, 7), at(21, 7), col, stroke);
@@ -528,6 +536,7 @@ const char* ActionName(HubAction action) {
         case HubAction::QuickTraining: return "quick training";
         case HubAction::Discord: return "discord";
         case HubAction::ConnectCfn: return "connect to cfn";
+        case HubAction::ExtraBattles: return "extra battles";
     }
     return "?";
 }

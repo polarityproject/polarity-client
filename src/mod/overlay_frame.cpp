@@ -41,6 +41,55 @@ bool LaunchQuickTraining(const char* why) {
     return true;
 }
 
+ExtraBattlePick ExtraBattleFighter() {
+    InitChoices();
+    const NetplayOptions o = ChosenOptions();
+    ExtraBattlePick pick;
+    if (o.hasPick && o.pick.character && !IsElevenSetup(o.pick)) {
+        pick.code = UnpackCode(o.pick.character);
+        pick.costume = o.pick.costume;
+        pick.color = o.pick.color;
+        pick.vskill = o.pick.vskill;
+        pick.vtrigger = o.pick.vtrigger;
+        return pick;
+    }
+    // Eleven takes a random fighter each match: the favorite fights here.
+    std::lock_guard lock(g_favoritesMutex);
+    pick.code = g_favorites.chara.empty() ? "RYU" : g_favorites.chara;
+    return pick;
+}
+
+bool LaunchExtraBattle(const eb::Fight& fight) {
+    if (g_extraLaunch.active) return false;
+    const ExtraBattlePick pick = ExtraBattleFighter();
+    const std::string name = ExtraBattleName(fight);
+    if (!ExtraBattleStart(fight, pick, Widen(name), "extra battles")) {
+        UiSoundPlay(UiSound::Error);
+        return false;
+    }
+    RoomsClose();
+    g_extraLaunch = StartHubLaunch();
+    HubSetLoading(TR(Str::hub_tile_extra), TR(Str::hub_extra_load_title), name);
+    return true;
+}
+
+void StepExtraBattleLaunch() {
+    HubLaunch& launch = g_extraLaunch;
+    if (!launch.active) return;
+    if (ExtraBattleNow().failed) {
+        Log("overlay: the Extra Battle did not start");
+        launch = {};
+        HubSetLoading("", "", "");
+        AddToast(TR(Str::eb_start_failed), kRed, 4);
+        return;
+    }
+    if (launch.blackFrom < 0 && FlowCurrentScene().rfind("ExtraBattle", 0) == 0) launch.blackFrom = ImGui::GetTime();
+    if (StepHubLaunch(launch, "overlay: Extra Battle")) {
+        HubSetLoading("", "", "");
+        HubHide();
+    }
+}
+
 void DrawPreviews() {
     std::string words;
     {
@@ -283,10 +332,11 @@ void Draw(IDXGISwapChain* swapChain) {
         hubBooted = true;
         HubShow(true);
     }
-    if (HubOpen() && !atMenus && !g_logLaunch.active && !g_trainingLaunch.active && !g_benchLaunch.active) {
+    if (HubOpen() && !atMenus && !g_logLaunch.active && !g_trainingLaunch.active && !g_benchLaunch.active && !g_extraLaunch.active) {
         HubHide();
         RoomsScreenHide();
         BattleLogHide();
+        ExtraBattlesHide();
     }
     if (g_benchReturn && atMenus && !ReplayViewNow().active) {
         g_benchReturn = false;
@@ -304,6 +354,11 @@ void Draw(IDXGISwapChain* swapChain) {
         HubShow();
         BattleLogShow();
         BattleLogRefresh();
+    }
+    if (atMenus && g_tables.loaded && ExtraBattleTakeReturn()) {
+        Log("overlay: back from the Extra Battle: the hub's Extra Battles");
+        HubShow(true);
+        ExtraBattlesShow();
     }
     if (g_trainingReturn == TrainingReturn::Asked && !atMenus && InTrainingScene()) g_trainingReturn = TrainingReturn::InBattle;
     // Training's own select screens keep it waiting; the main menu ends it.
@@ -340,7 +395,9 @@ void Draw(IDXGISwapChain* swapChain) {
         HubSetLoading("", "", "");
         HubHide();
     }
+    StepExtraBattleLaunch();
     TrainingMenuFrame(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold});
+    const bool extraResult = ExtraBattleResultDraw(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, !g_visible);
     if (ReplayViewNow().active && !g_benchLaunch.active) BattleLogDrawStripe(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold}, !g_visible);
     if (g_benchLaunch.active) DrawBenchmarkLaunch(HubFonts{g_fontHuge, g_fontBig, g_fontBody, g_fontBold});
     if (preview) {
@@ -459,7 +516,7 @@ void Draw(IDXGISwapChain* swapChain) {
     }
     UiSoundFlush();
     const bool draw = visible || preview || liveAlpha > 0 || session || hint || HubOpen() || !g_toasts.empty() || g_preview.Any() || texture ||
-                      ReplayViewNow().active || HitboxesVisible() || FrameMeterVisible() || TrainingMenuOpen();
+                      ReplayViewNow().active || HitboxesVisible() || FrameMeterVisible() || TrainingMenuOpen() || extraResult;
     if (!draw || (!g_rtv && !CreateTarget(swapChain))) {
         ImGui::EndFrame();
         return;

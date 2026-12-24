@@ -36,14 +36,14 @@ uint64_t CharaCacheRequestDetour(void* cache, const void* code, int costume, int
     return g_origCacheRequest(cache, code, costume, color, x, y);
 }
 
-std::string FStringText(const uint8_t* fstring) {
+std::string FStringText(const uint8_t* fstring, int maxChars) {
     const wchar_t* data = nullptr;
     int32_t num = 0;
     if (!IsReadable(fstring, 16)) return "";
     std::memcpy(&data, fstring, 8);
     std::memcpy(&num, fstring + 8, 4);
     std::wstring wide;
-    for (int i = 0; data && i < num && i < 200 && IsReadable(data + i, 2) && data[i]; i++) wide += data[i];
+    for (int i = 0; data && i < num && i < maxChars && IsReadable(data + i, 2) && data[i]; i++) wide += data[i];
     if (wide.empty()) return "";
     std::string out(wide.size() * 3, '\0');
     const int len = WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), out.data(),

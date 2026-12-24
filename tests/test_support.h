@@ -19,6 +19,7 @@
 #include "keeper/connector.h"
 #include "keeper/sign.h"
 #include "core/rules.h"
+#include "core/extra_battles.h"
 #include "core/random_stage.h"
 #include "core/match_code.h"
 #include "core/mux.h"
@@ -43,6 +44,7 @@
 #include <thread>
 #include <cstdio>
 #include <cstring>
+#include <set>
 #include <map>
 #include <random>
 #include <windows.h>
@@ -156,6 +158,7 @@ void TestMigrateFromSfvr();
 void TestShownSetup();
 void TestPickCheck();
 void TestRulesFormat();
+void TestExtraBattles();
 void TestRandomStage();
 void TestMatchTicket();
 

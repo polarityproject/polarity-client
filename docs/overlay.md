@@ -262,10 +262,10 @@ connecting the modal waits, and Custom Rooms opens by itself once the server
 answers. The update modal shows the release's first paragraph of notes, the
 download's progress, then Restart now or why it failed.
 
-The hub's left column holds, top to bottom, Quick Training, the Battle Log,
-Play Offline, Connect to CFN and Discord, in one height that fills the
-column. A tile that isn't offered (Connect to CFN with an older loader)
-leaves no gap. Moving left from Custom Rooms goes back to the column tile
+The hub's left column holds, top to bottom, Quick Training, Extra Battles,
+the Battle Log, Play Offline, Connect to CFN and Discord, in one height
+that fills the column. A tile that isn't offered (Connect to CFN with an
+older loader) leaves no gap. Moving left from Custom Rooms goes back to the column tile
 last focused in this run. Quick Training starts the same
 Training: My character's pick against Ryu on The Grid. The hub stays up with a
 loading modal through the preload and the stage load, then goes to black
@@ -526,12 +526,17 @@ match: a match left early keeps its rounds' frames for playback, not who
 won them. The replay viewer's stripe is `battle_log_stripe.cpp`
 ([replays.md](replays.md)).
 
+## Extra Battles
+
+The Extra Battles list (`extra_battles_screen.cpp`) and the result panel
+over a finished fight are in [extra-battles.md](extra-battles.md).
+
 ## Launches
 
-Watching a replay from the Battle Log, running the benchmark and Quick
-Training keep their screen up, taking no input, while the recording is read
-(for a replay), the characters and stage load and the jump switches to the
-battle scene. Then the screen goes to black, held while the game's own
+Watching a replay from the Battle Log, running the benchmark, Quick
+Training and an Extra Battle keep their screen up, taking no input, while
+the recording is read (for a replay), the characters and stage load and the
+jump switches to the battle scene. Then the screen goes to black, held while the game's own
 screen goes black, and closes. Gone at once, the main menu showed for the seconds of the preload.
 
 ## Screenshots

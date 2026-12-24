@@ -57,6 +57,16 @@ void FlowReturnToMainMenu(int delayFrames);
 // Switches the scene flow to a scene state class by name ("MainMenuState"),
 // with an init message object by name (none when empty).
 void FlowChangeScene(const std::string& stateClassName, const std::string& paramName = "");
+// Game thread: a new init message of class `className`
+// ("ExtraBattleInitMessage"), made as the game makes its own (the scene
+// manager its outer), or nullptr. Change the scene with it in the same task:
+// until a scene state holds it, the garbage collector may take it.
+void* FlowNewSceneMessage(const std::string& className);
+// Game thread: FlowChangeScene with a message object FlowNewSceneMessage made.
+void FlowChangeSceneWith(const std::string& stateClassName, void* param);
+// Game thread: `text` into an empty FString of a game object, in memory the
+// game allocates (and frees later).
+void FlowSetFString(void* fstring, const std::wstring& text);
 // The scene state class the game last switched to ("MainMenuState",
 // "VersusBattleState"); empty before the first switch.
 std::string FlowCurrentScene();
@@ -242,6 +252,9 @@ int FlowCharaIndex(const std::string& code);
 // Eleven's stand-in: the `roll`-th (modulo) of the fighters that have a 0C
 // costume, and that costume's index. False when there is none.
 bool FlowElevenStandIn(uint32_t roll, std::string* code, int* costume);
+// The description of a ChallengeExtraBattleSpec row (its ExtraBattleId) in
+// the game's language, "" when the table is not loaded or has no such row.
+std::string FlowExtraBattleSpecText(int extraBattleId);
 // Index of a stage code, or -1.
 int FlowStageIndex(const std::string& code);
 constexpr uint16_t kKeepStage = 0xFFFF; // MatchSetup::stage: whatever the game has prepared
@@ -333,11 +346,19 @@ void FlowForgetPresentationStart();
 // The match is over (after its last KO, from the round flow state): the win
 // screens that follow take their input from each game's own pads.
 bool FlowMatchDecided();
+// The battle's last round flow event among "FIGHT!", a round's end and what
+// follows it, and the match's end (6 to 13), 0 before any. A one-round Extra
+// Battle ends with 7 and 8 and never sends 11 or 12.
+int32_t FlowLastRoundCode();
 // While held (a netplay match is over and the players have not agreed on
 // what follows), the battle's results screen (flow event 13, where the
 // game's own Rematch / Character select menu opens) does not open: the event
 // is dropped, and FlowResultsHeld() tells the session to stop ticking the battle.
 void FlowSetHoldResults(bool hold);
+// While on, an Extra Battle's result flow does not open: the CFN login
+// dialog (ExtraBattleState's login prompt) and the result menu (flow events
+// 23 to 25 in ExtraBattleState).
+void FlowSetHoldExtraBattleResults(bool hold);
 bool FlowResultsHeld();
 constexpr size_t kRoundFlowStateSize = 176;
 // A new battle starts in its intro.

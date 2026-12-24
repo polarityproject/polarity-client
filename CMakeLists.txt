@@ -158,6 +158,7 @@ add_library(sfvcore STATIC
   src/core/battle_log.cpp
   src/core/display_name.cpp
   src/core/rules.cpp
+  src/core/extra_battles.cpp
   src/core/pak_index.cpp
   src/core/match_ticket.cpp
   src/core/keeper_protocol.cpp
@@ -336,6 +337,8 @@ if(SFV_BUILD_MOD AND WIN32)
     src/mod/rooms_screen.cpp
     src/mod/room_screen.cpp
     src/mod/room_modals.cpp
+    src/mod/extra_battle.cpp
+    src/mod/extra_battles_screen.cpp
     src/mod/room_parts.cpp
     src/mod/watch_chat.cpp
     src/mod/watch_panel.cpp

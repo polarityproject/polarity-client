@@ -245,6 +245,14 @@ uint64_t EventDetour(void* node, void* event, void* a3, void* a4) {
     if (event && IsReadable(static_cast<uint8_t*>(event), kEventCodeOff + sizeof(int32_t))) {
         const int code = *reinterpret_cast<const int32_t*>(static_cast<uint8_t*>(event) + kEventCodeOff);
         const uintptr_t vtable = *static_cast<const uintptr_t*>(event);
+        // An Extra Battle's result flow (the game's result menu) never
+        // opens: Polarity's own result shows.
+        constexpr int32_t kExtraResultsFirst = 23, kExtraResultsLast = 25;
+        if (vtable - g_base == kFlowEventType && g_holdExtraResults && code >= kExtraResultsFirst && code <= kExtraResultsLast &&
+            LastScene() == "ExtraBattleState") {
+            Log("flow: Extra Battle result flow held (flow event %d dropped)", code);
+            return 0;
+        }
         if (vtable - g_base == kFlowEventType && g_holdResults && (code == kResults || code == kResults + 1)) {
             if (!g_resultsHeld.exchange(true)) Log("flow: results screen held (flow event %d dropped)", code);
             return 0;
@@ -307,6 +315,30 @@ bool Hook(const GameImage& image, const game::CodeSite& site, void* detour, void
     return MH_CreateHook(target, detour, original) == MH_OK && MH_EnableHook(target) == MH_OK;
 }
 
+// (scene state): a scene's CFN login prompt, stepped each tick while +0x43C
+// is 1 (not logged in). In ExtraBattleState, after the fight (a clear or a
+// loss), its step +0x478 0 shows the system message Dialog_QA_Y_0037 ("You
+// are not logged in to the server. Would you like to log in?", rva 0x763170
+// called from 0x603791) and waits for the answer (step 1). The dialog stays
+// over the next scene, a retried fight included, and takes its input. Only
+// step 0 is held: the others run as the game has them.
+constexpr game::CodeSite kExtraLoginPrompt{"extra battle login prompt", 0x6032F0, {0x48, 0x8B, 0xC4, 0x55, 0x56, 0x48, 0x8D, 0x68, 0xA1, 0x48, 0x81, 0xEC, 0xC8, 0x00, 0x00, 0x00}};
+
+using LoginPromptFn = void (*)(void*);
+LoginPromptFn g_origLoginPrompt = nullptr;
+
+constexpr size_t kLoginPromptOn = 0x43C, kLoginPromptStep = 0x478;
+
+void LoginPromptDetour(void* state) {
+    const auto* s = static_cast<const uint8_t*>(state);
+    if (g_holdExtraResults && IsReadable(s + kLoginPromptOn, kLoginPromptStep - kLoginPromptOn + 4) &&
+        *reinterpret_cast<const int32_t*>(s + kLoginPromptOn) == 1 && *reinterpret_cast<const int32_t*>(s + kLoginPromptStep) == 0) {
+        if (!g_loginPromptHeld.exchange(true)) Log("flow: Extra Battle login prompt held");
+        return;
+    }
+    g_origLoginPrompt(state);
+}
+
 constexpr game::CodeSite kKoWaitCtorSite{"round end wait object", kKoWaitCtor, {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0xE8, 0x42, 0x45, 0xF2, 0xFF, 0xC7, 0x83}};
 
 using KoWaitCtorFn = void* (*)(uint8_t*);
@@ -359,6 +391,9 @@ bool FlowInstallProbes(const GameImage& image) {
         g_sharedAssign = reinterpret_cast<SharedAssignFn>(g_base + kSharedAssign);
     } else {
         Log("flow: the game's shared pointer assign is not at rva 0x%X: the round end wait's object is not put back by loads", kSharedAssign);
+    }
+    if (!Hook(image, kExtraLoginPrompt, reinterpret_cast<void*>(&LoginPromptDetour), reinterpret_cast<void**>(&g_origLoginPrompt))) {
+        Log("flow: an Extra Battle's CFN login dialog is not held");
     }
     if (!Hook(image, kRoundHitTally, reinterpret_cast<void*>(&HitTallyDetour), reinterpret_cast<void**>(&g_origHitTally))) {
         Log("flow: the round's hit tallies stay unguarded (a trade can count differently on each side)");

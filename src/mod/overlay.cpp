@@ -1,5 +1,7 @@
 #include "mod/overlay_internal.h"
 
+#include "mod/extra_battle.h"
+
 namespace sfv::mod::overlay {
 
 std::string BuildVersion() {
@@ -312,6 +314,7 @@ void InstallPresentHooks() {
 
 bool OverlayInstall(const std::wstring& panelPath) {
     g_panelPath = panelPath;
+    ExtraBattleSetPanelPath(panelPath);
     std::thread([] {
         const auto start = std::chrono::steady_clock::now();
         while (!GameWindow()) {
@@ -395,7 +398,8 @@ bool OverlayVisible() {
 namespace {
 
 bool ScreensTakeInput() {
-    return g_visible || g_voting || g_watchHold || g_selectLive || SelectPreviewOpen() || HubOpen() || TrainingMenuOpen() || (g_playerChat && WatchChatTyping());
+    return g_visible || g_voting || g_watchHold || g_selectLive || SelectPreviewOpen() || HubOpen() || TrainingMenuOpen() || ExtraBattleResultUp() ||
+           (g_playerChat && WatchChatTyping());
 }
 
 bool AnyInputDown() {

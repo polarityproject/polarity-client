@@ -356,6 +356,41 @@ void FlowChangeScene(const std::string& stateClassName, const std::string& param
     });
 }
 
+void* FlowNewSceneMessage(const std::string& className) {
+    // StaticConstructObject_Internal(class, outer, name, flags, template,
+    // copy transients, instance graph), called as the game's own message
+    // maker (rva 0x586050) calls it: outer the scene manager, no name, no flags.
+    using ConstructFn = void* (*)(const void*, void*, uint64_t, uint32_t, void*, bool, void*);
+    constexpr uint32_t kConstructObject = 0x1240C40;
+    void* cls = CachedObject(className, "Class");
+    void* manager = g_manager.load();
+    if (!manager) g_manager = manager = ue4::FindObject("GameScene_0", "GameScene");
+    void* object = cls && manager ? reinterpret_cast<ConstructFn>(g_base + kConstructObject)(cls, manager, 0, 0, nullptr, false, nullptr)
+                                  : nullptr;
+    Log("flow: new %s: %s", className.c_str(), ue4::Describe(object).c_str());
+    return object;
+}
+
+void FlowChangeSceneWith(const std::string& stateClassName, void* param) {
+    void* stateClass = CachedObject(stateClassName, "Class");
+    void* manager = g_manager.load();
+    if (!manager) g_manager = manager = ue4::FindObject("GameScene_0", "GameScene");
+    Log("flow: change scene to %s with %s", stateClassName.c_str(), ue4::Describe(param).c_str());
+    if (!stateClass || !manager || !param || !g_origChange) return;
+    RememberScene(stateClassName);
+    g_origChange(manager, stateClass, param);
+    TraceSceneSteps(stateClassName);
+}
+
+void FlowSetFString(void* fstring, const std::wstring& text) {
+    // The game's FString copy into an empty one (rva 0x190FF90; its own
+    // allocator, so the game frees it later).
+    using CopyFn = void (*)(void*, const void*, int);
+    constexpr uint32_t kFStringCopyToEmpty = 0x190FF90;
+    const FStringArg arg(text);
+    reinterpret_cast<CopyFn>(g_base + kFStringCopyToEmpty)(fstring, arg.Get(), 0);
+}
+
 void WaitForStageThenSwitch(void* manager, void* stateClass, uint8_t* loader, int frames, uint64_t sceneAt, int generation) {
     if (g_sceneChangedAt != sceneAt || g_jumpGeneration != generation) {
         Log("flow: jump to battle cancelled (%s while its stage loaded)",

@@ -2,6 +2,8 @@
 
 #include "mod/sfv_game_internal.h"
 
+#include "mod/extra_battle.h"
+
 namespace sfv::mod {
 
 using namespace snapshot;
@@ -28,6 +30,7 @@ void SfvGame::OnInputUnit(uint8_t* inputUnit) {
     BattleCineLogTick();
     BattleCamTraceRecord(TraceAt::TickEnd);
     FrameMeterTick(*this);
+    ExtraBattleTick();
     BattleFtraceTick();
     if (injecting_) {
         values[0] = inject_[0];

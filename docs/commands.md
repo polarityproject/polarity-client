@@ -79,7 +79,7 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `voicelang ja\|en\|auto` | every character's voice in the next battles; `auto`: each one's from the Sound options |
 | `vsync [on\|off]` | the swap chain's vsync, then logs its state |
 | `freeplay on\|off\|fail` | the free play check: passed by the mod (`on`), the game's own answer (`off`), or answered "ended" to show its dialog (`fail`) |
-| `overlay show \| hide \| toggle \| preview <words> \| select [stage\|grid\|loadout\|ready] [spectate] \| rooms \| hub \| battlelog \| training` | the overlay and its screens (`training`: the hub's Quick Training); on the hub the pad's A goes to the tile under the mouse |
+| `overlay show \| hide \| toggle \| preview <words> \| select [stage\|grid\|loadout\|ready] [spectate] \| rooms \| hub \| battlelog \| extra \| training \| close` | the overlay and its screens (`training`: the hub's Quick Training; `extra`: the Extra Battles list; `close`: the hub away, as Play Offline); on the hub the pad's A goes to the tile under the mouse |
 | `settings [row] \| settings <row> type [text] \| settings close` | the settings screen: on a row (and its tab), typing text in it |
 | `wheel <x> <y> <notches>` | the mouse wheel over a spot of the mod's screens next frame (design coordinates, 1600 x 900; up is positive) |
 | `uistart [ms] [buttons]` | buttons (default `start`) on the game's own pad input |
@@ -147,6 +147,8 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `rsnap`, `rdiff side\|all [prefix]` | snapshots the regions; logs the words changed since |
 | `rpeek <region> <hex offset> [qwords]`, `rcmp <a> <b> <hex from> <hex to>` | a region's words; two regions compared (offsets may be negative) |
 | `rdump <region> <tag>` | a region's bytes to `Polarity\research\<tag>.bin` |
+| `eb list \| start <key> [code costume color] \| retry \| back` | Extra Battles ([extra-battles.md](extra-battles.md)): the fights; one started with a fighter (Ryu when none); the last one again; back to the main menu. `eb` alone logs the state and the records |
+| `eb set <hex offset> <value> [f] \| reset \| rules \| spec <id> \| hold 0\|1` | an Extra Battle message field for the next starts (`f`: a float), until `reset`; both sides' battle rule tables; a ChallengeExtraBattleSpec row's whole description; the game's result flow held or not until the next start |
 | `bddump [tag]` | the battle data (rules, both players' records, the stage name) to `Polarity\research\<tag>.bin` |
 | `rfind f <float> \| i <int> \| bac <name>` | a value in the snapshot regions |
 | `ptrscan <from region> <hex before> <hex after> <to region>` | pointers from one region into another |
