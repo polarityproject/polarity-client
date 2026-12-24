@@ -57,9 +57,17 @@ enum class GameQualityGroup : uint8_t { ResolutionScaling,
 // Resolution Scaling runs 50 to 100; the other groups 0 (Low) to 3 (Max).
 constexpr int kScalingMin = 50, kScalingMax = 100, kQualityLevelMax = 3;
 
+// The engine's window modes, its FullscreenMode values. The game's page
+// offers Fullscreen (ON) and Windowed (OFF); Borderless is a window the size
+// of the screen, drawn at the screen's resolution.
+enum class GameWindowMode : uint8_t { Fullscreen,
+                                      Borderless,
+                                      Windowed,
+                                      Count };
+
 struct GameGraphics {
     int width = 0, height = 0;
-    bool fullscreen = false;
+    GameWindowMode window = GameWindowMode::Windowed;
     GamePreset preset = GamePreset::Low;
     std::array<int, static_cast<size_t>(GameQualityGroup::Count)> group{};
 };
@@ -68,7 +76,7 @@ bool GameGraphicsRead(GameGraphics* out);
 // Presses: a step through the sizes the game's page offers (the display's
 // modes), through the presets, or through a group's levels, none wrapping.
 void GameGraphicsStepResolution(int delta);
-void GameGraphicsToggleFullscreen();
+void GameGraphicsStepWindowMode(int delta);
 void GameGraphicsStepPreset(int delta);
 void GameGraphicsStepGroup(GameQualityGroup group, int delta);
 

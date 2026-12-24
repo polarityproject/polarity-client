@@ -37,6 +37,7 @@ namespace {
 
 constexpr Str kPresetNames[] = {Str::settings_quality_low, Str::settings_quality_medium, Str::settings_quality_high,
                                 Str::settings_quality_max, Str::settings_quality_auto, Str::settings_quality_custom};
+constexpr Str kWindowModeNames[] = {Str::common_on, Str::settings_fullscreen_borderless, Str::common_off};
 constexpr Str kLevelNames[] = {Str::settings_quality_low, Str::settings_quality_medium, Str::settings_quality_high, Str::settings_quality_max};
 
 struct GroupRow {
@@ -70,8 +71,9 @@ void AddGameRows(Row& row) {
         SettingsRow& res = row("resolution", Str::settings_section_display, TR(Str::settings_resolution_label));
         res.value = TRF(Str::settings_resolution_value, g.width, g.height);
         describe(res, Str::settings_section_display, Str::settings_resolution_line);
+        if (g.window == GameWindowMode::Borderless) res.lines.insert(res.lines.begin() + 1, TR(Str::settings_resolution_borderless_line));
         SettingsRow& full = row("fullscreen", Str::settings_section_display, TR(Str::settings_fullscreen_label));
-        full.value = TR(g.fullscreen ? Str::common_on : Str::common_off);
+        full.value = TR(kWindowModeNames[static_cast<size_t>(g.window)]);
         describe(full, Str::settings_section_display, Str::settings_fullscreen_line);
         SettingsRow& quality = row("quality", Str::settings_section_quality, TR(Str::settings_quality_label));
         quality.value = TR(kPresetNames[static_cast<size_t>(g.preset)]);
@@ -117,7 +119,7 @@ bool ApplyGameSetting(const SettingsInput& in) {
     }
     if (in.row == "informationvoice") GameSoundToggleInformationVoice();
     else if (in.row == "resolution") GameGraphicsStepResolution(step);
-    else if (in.row == "fullscreen") GameGraphicsToggleFullscreen();
+    else if (in.row == "fullscreen") GameGraphicsStepWindowMode(step);
     else if (in.row == "quality") GameGraphicsStepPreset(step);
     else if (in.row == "motionblur") GameMotionBlurToggle();
     else return false;

@@ -31,10 +31,10 @@ constexpr uint32_t kEngine = 0x3D878C8, kKiwiSettingsVtable = 0x2E40210;
 constexpr size_t kUserSettingsOff = 0x1A0, kApplySlot = 0x1D8;
 constexpr game::CodeSite kApplySettings{
     "apply settings", 0x7AB6A0, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x0F, 0xB6, 0xB9, 0x70, 0x06, 0x00}};
-// GameUserSettings fields: ResolutionSizeX/Y, FullscreenMode (0 full
-// screen, 2 windowed: the page's ON and OFF).
+// GameUserSettings fields: ResolutionSizeX/Y, FullscreenMode (GameWindowMode;
+// the page's ON and OFF write 0 and 2, rva 0xBCB160, only when changed
+// there). 3, the engine's windowed mirror, reads as Windowed.
 constexpr size_t kWidthOff = 0x48, kHeightOff = 0x4C, kWindowModeOff = 0x64;
-constexpr int32_t kModeFullscreen = 0, kModeWindowed = 2;
 // KiwiGameUserSettings' quality groups (KiwiScalability*): bGroupQuality at
 // +0, the group's level at +4. In the engine's FQualityLevels order:
 // resolution, view distance, anti-aliasing, shadow, post-processing,
@@ -370,7 +370,8 @@ bool GameGraphicsRead(GameGraphics* out) {
     if (!settings || !options) return false;
     out->width = static_cast<int>(FieldAt<uint32_t>(settings, kWidthOff));
     out->height = static_cast<int>(FieldAt<uint32_t>(settings, kHeightOff));
-    out->fullscreen = FieldAt<int32_t>(settings, kWindowModeOff) == kModeFullscreen;
+    const int32_t mode = FieldAt<int32_t>(settings, kWindowModeOff);
+    out->window = mode >= 0 && mode < static_cast<int32_t>(GameWindowMode::Count) ? static_cast<GameWindowMode>(mode) : GameWindowMode::Windowed;
     const int32_t preset = FieldAt<int32_t>(options, kPresetOff);
     out->preset = preset >= 0 && preset < static_cast<int32_t>(GamePreset::Count) ? static_cast<GamePreset>(preset) : GamePreset::Custom;
     for (size_t i = 0; i < out->group.size(); ++i) out->group[i] = FieldAt<int32_t>(settings, kGroupOffs[kRowGroup[i]] + 4);
@@ -394,10 +395,13 @@ void GameGraphicsStepResolution(int delta) {
     });
 }
 
-void GameGraphicsToggleFullscreen() {
-    ChangeGraphics("Full Screen Mode", [](uint8_t* settings, uint8_t*) {
+void GameGraphicsStepWindowMode(int delta) {
+    ChangeGraphics("Full Screen Mode", [delta](uint8_t* settings, uint8_t*) {
         int32_t& mode = FieldAt<int32_t>(settings, kWindowModeOff);
-        mode = mode == kModeFullscreen ? kModeWindowed : kModeFullscreen;
+        const int32_t last = static_cast<int32_t>(GameWindowMode::Count) - 1;
+        const int32_t next = std::clamp(mode, 0, last) + delta;
+        if (next < 0 || next > last) return false;
+        mode = next;
         return true;
     });
 }

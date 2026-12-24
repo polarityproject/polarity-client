@@ -144,8 +144,10 @@ settings.game.line	The same setting as in the game's Options menu.
 settings.resolution.label	Resolution
 settings.resolution.line	The size the game draws at. Some sizes may not display correctly.
 settings.resolution.value	%d x %d
+settings.resolution.borderless_line	In Borderless the game draws at the screen's size instead.
 settings.fullscreen.label	Full Screen Mode
-settings.fullscreen.line	On: the game fills the screen. Off: it runs in a window.
+settings.fullscreen.line	On fills the screen. Borderless fills it with a window, which is quicker to switch away from. Off runs the game in a window.
+settings.fullscreen.borderless	Borderless
 settings.quality.label	Picture Quality
 settings.quality.line	A preset for the six quality settings below. Changing one of them makes it Custom.
 settings.quality.auto_line	Automatic Settings measures this PC and picks the levels.
