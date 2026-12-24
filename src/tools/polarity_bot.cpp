@@ -417,6 +417,11 @@ struct Bot {
                 if (comma != std::string::npos) s.title.chara[0] = title.substr(comma + 1);
             }
             s.isPublic = pub != 0;
+            std::string flag;
+            while (ss >> flag) {
+                if (flag == "wired") s.wiredOnly = true;
+                else if (flag.size() > 3 && flag.rfind("cap", 0) == 0) s.capacity = std::atoi(flag.c_str() + 3);
+            }
             Ask(RoomRequest(++seq, s));
             Log("asks for a room");
         } else if (cmd == "setdata") {
@@ -466,7 +471,7 @@ struct Bot {
             room.clear();
             if (mode == Mode::Desk && !lobby.empty()) weyve_join_room(c, lobby.c_str(), nullptr);
         } else if (cmd == "sit" || cmd == "queue" || cmd == "ready" || cmd == "decline" || cmd == "stand" || cmd == "unqueue" ||
-                   cmd == "kick") {
+                   cmd == "kick" || cmd == "cap") {
             std::vector<std::string> args;
             std::string a;
             while (ss >> a) args.push_back(a);
@@ -489,7 +494,10 @@ struct Bot {
             for (int i = 0; i < n; i++) weyve_send_chat(c, ("flood " + std::to_string(i)).c_str());
             Log("sent " + std::to_string(n) + " chat lines at once");
         } else if (cmd == "status") {
-            Log("room " + (room.empty() ? std::string("-") : room) + ", self " + std::to_string(weyve_id(c)));
+            uint32_t members = 0;
+            weyve_members(c, &members);
+            Log("room " + (room.empty() ? std::string("-") : room) + ", self " + std::to_string(weyve_id(c)) + ", " + std::to_string(members) +
+                " members, cap '" + Data(kCapacity) + "'");
             Log("listings: " + std::to_string(deskLists) + " of the desks, " + std::to_string(roomLists) + " of the rooms; " +
                 std::to_string(publicRooms.size()) + " public rooms, revision " + std::to_string(rev));
             for (int t = 0; t < kMaxTables; t++) {

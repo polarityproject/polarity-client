@@ -88,6 +88,7 @@ std::vector<ListedRoom> Keeper::PublicList() const {
         l.code = r->code;
         l.title = r->settings.title;
         l.wiredOnly = r->settings.wiredOnly;
+        l.capacity = r->settings.capacity;
         l.version = r->version;
         const auto owner = r->members.find(r->owner);
         l.owner = owner != r->members.end() ? ShownName(*r, r->owner) : std::string();

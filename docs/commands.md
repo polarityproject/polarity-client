@@ -60,8 +60,8 @@ are ready at once, and the player is named "Player <instance + 1>" unless
 | `relayonly on\|off` | the next sessions' links go only through TURN |
 | `link wired\|wifi\|unknown\|auto` | the connection the next rooms connection and session report, for tests; `auto` detects it |
 | `presence open\|status\|close` | a second Weyvelength connection beside the session's, with a room of its own, logging what it sees |
-| `rooms open \| close \| status \| create [tables] [public 0\|1] [title] [wired] \| join <code> \| leave \| chat <text>` | the hub's presence connection (rooms_client.h), driven by hand; `open` and `create` work from the keeper's desk, as the rooms screen does |
-| `rooms table <seat\|stand\|queue\|unqueue\|ready\|decline\|rules\|kick> [args]`, `rooms watch <table \| -1>`, `rooms mute <member id>` | a table request; watching a table (tables count from 0), as X on the room screen; muting a member, as A on their row |
+| `rooms open \| close \| status \| create [tables] [public 0\|1] [title] [wired] [cap<2-16>] \| join <code> \| leave \| chat <text>` | the hub's presence connection (rooms_client.h), driven by hand; `open` and `create` work from the keeper's desk, as the rooms screen does |
+| `rooms table <seat\|stand\|queue\|unqueue\|ready\|decline\|rules\|kick\|cap> [args]`, `rooms watch <table \| -1>`, `rooms mute <member id>` | a table request; watching a table (tables count from 0), as X on the room screen; muting a member, as A on their row |
 | `matchchat <text>` | chats into the session's match room |
 | `watchmatch <n \| live>` | a spectator watches the n-th kept match (1: the oldest) or the newest from its start |
 | `watchchat toggle \| type <text> \| say <text>` | the chat box over a set (spectators and players): shows or hides it, starts typing that text, sends it |

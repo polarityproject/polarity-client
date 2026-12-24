@@ -48,6 +48,9 @@ constexpr const char* kPublic = "pub";    // "1" listed in the lobby, "0" by cod
 constexpr const char* kTables = "tables"; // 1..kMaxTables
 // "1": players on Wi-Fi stay out (a wired or an unknown connection joins).
 constexpr const char* kWiredOnly = "wired";
+// The player limit, kRoomCapMin..kRoomCap; absent: kRoomCap (keepers before
+// it). Watchers count toward it.
+constexpr const char* kCapacity = "cap";
 // t0..t7: each table's rules (FormatRules).
 std::string TableKey(int table);
 // Member data.
@@ -56,7 +59,8 @@ constexpr const char* kRequest = "rq";
 constexpr const char* kAck = "ak";
 
 constexpr int kLobbyCap = 250; // members of a desk (the lobby channel)
-constexpr int kRoomCap = 16;   // members of a custom room
+constexpr int kRoomCap = 16;   // members of a custom room, at most (kCapacity)
+constexpr int kRoomCapMin = 2;
 constexpr int kMaxTables = 8;
 constexpr int kDefaultTables = 4;
 
@@ -99,8 +103,10 @@ std::string TitleText(const RoomTitle& title);          // in English with the n
 
 // --- requests (member data `rq`) ---
 // "<seq>:<kind>[:<arg>]..."; args hold no ':'.
-//   room:<tables>:<public 0|1>:<title>[:w] create a custom room (FormatTitle;
-//                                         w: wired only, from a wired maker);
+//   room:<tables>:<public 0|1>:<title>[:w][:c<limit>]
+//                                         create a custom room (FormatTitle;
+//                                         w: wired only, from a wired maker;
+//                                         c: the player limit, 16 without);
 //                                         answered with its code (the requester
 //                                         is its owner)
 struct Request {
@@ -117,7 +123,13 @@ struct RoomSettings {
     bool isPublic = true;
     RoomTitle title;
     bool wiredOnly = false;
+    int capacity = kRoomCap; // the player limit, kRoomCapMin..kRoomCap
 };
+
+// A player limit as room data and requests carry it ("8"): false unless
+// kRoomCapMin..kRoomCap. ParseCapacity of "" (no key) gives kRoomCap.
+bool ValidCapacity(int capacity);
+bool ParseCapacity(std::string_view text, int* out);
 
 Request RoomRequest(uint32_t seq, const RoomSettings& settings);
 bool ParseRoomSettings(const Request& request, RoomSettings* out);
@@ -151,6 +163,7 @@ struct ListedRoom {
     std::vector<std::string> faces; // up to six character codes of members
     std::string version;            // the room's Polarity version ("" from a keeper before versions)
     bool wiredOnly = false;         // players on Wi-Fi stay out (kWiredOnly)
+    int capacity = kRoomCap;        // the player limit (kCapacity)
 
     // Every member, in join order, for the rooms API only (FormatRoomListJson;
     // the lobby's keys have no room for them).
@@ -186,8 +199,10 @@ void SortRoomList(std::vector<ListedRoom>* rooms);
 // (docs/room-listing-plan.md) Public custom rooms are listed by the rooms
 // server itself: anyone connected lists them (ListRooms) without joining a
 // room. The keeper, as each room's host, sets four listing slots:
-constexpr const char* kListingKind = "k";  // "c<protocol>/<version>": what players filter on
-constexpr const char* kListingRoom = "a";  // "<title>|<members>|<tables>|<open seats>|<rules>|<faces>[|w]" (w: wired only)
+constexpr const char* kListingKind = "k"; // "c<protocol>/<version>": what players filter on
+// "<title>|<members>|<tables>|<open seats>|<rules>|<faces>[|w][|c<limit>]"
+// (w: wired only; c: the player limit, 16 without).
+constexpr const char* kListingRoom = "a";
 constexpr const char* kListingOwner = "o"; // "<country>|<owner's name>"
 constexpr const char* kListingSig = "s";   // the keeper's signature (base64) of ListingMessage
 // The desk (the lobby channel, joined only to ask the keeper for something)
@@ -253,7 +268,7 @@ struct RoomTotals {
 // {"version":1,"updated":<unix ms>,"totals":{"online":..,"in_public_rooms":..,
 // "public_rooms":..},"rooms":[{"code":..,
 // "title":"Beginners Welcome!"|null,"title_id":10,"title_characters":[..],"owner":..,"client_version":"0.4.0"|null,"sfvr_version": the same,
-// "members":..,"capacity":16,"tables":..,
+// "members":..,"capacity":<the player limit>,"tables":..,
 // "open_seats":..,"rules":..,"faces":[..],"players":[{"name":..,"country":"DE"|null,
 // "face":"RYU"|null}]}]}; strings escaped for JSON.
 std::string FormatRoomListJson(const std::vector<ListedRoom>& rooms, const RoomTotals& totals, int64_t unixMs);

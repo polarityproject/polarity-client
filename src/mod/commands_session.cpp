@@ -173,10 +173,17 @@ void RoomsCommand(const std::string&, std::stringstream& ss) {
     } else if (what == "create") {
         keeper::RoomSettings s;
         int pub = 1;
-        std::string title = "0", wired;
-        ss >> s.tables >> pub >> title >> wired;
+        std::string title = "0", flag;
+        ss >> s.tables >> pub >> title;
         s.isPublic = pub != 0;
-        s.wiredOnly = wired == "wired";
+        while (ss >> flag) {
+            if (flag == "wired") s.wiredOnly = true;
+            else if (flag.size() > 3 && flag.rfind("cap", 0) == 0 && keeper::ParseCapacity(flag.substr(3), &s.capacity)) continue;
+            else {
+                Log("rooms: '%s' is neither wired nor cap<2-16>", flag.c_str());
+                return;
+            }
+        }
         if (!keeper::ParseTitle(title, &s.title)) {
             Log("rooms: no such title '%s' (5, or 3,RYU,KEN)", title.c_str());
             return;
@@ -220,8 +227,8 @@ void RoomsCommand(const std::string&, std::stringstream& ss) {
         const RoomsView v = RoomsSnapshot();
         Log("rooms: %s", RoomsDescribe(v).c_str());
         for (const keeper::ListedRoom& r : v.publicRooms)
-            Log("rooms:   public %s '%s' by %s, %d members, %d tables, %d open seats", r.code.c_str(),
-                keeper::TitleText(r.title).c_str(), r.owner.c_str(), r.members, r.tables, r.openSeats);
+            Log("rooms:   public %s '%s' by %s, %d of %d members, %d tables, %d open seats", r.code.c_str(),
+                keeper::TitleText(r.title).c_str(), r.owner.c_str(), r.members, r.capacity, r.tables, r.openSeats);
         for (size_t i = v.chat.size() > 5 ? v.chat.size() - 5 : 0; i < v.chat.size(); i++)
             Log("rooms:   chat %s: %s", v.chat[i].from ? v.chat[i].name.c_str() : "*", v.chat[i].text.c_str());
     }

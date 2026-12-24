@@ -302,6 +302,7 @@ void Client::Mirror(const WeyveRoomView& v) {
         shared.view.isPublic = data(keeper::kPublic) == "1";
         shared.view.wiredOnly = data(keeper::kWiredOnly) == "1";
         shared.view.tables = std::atoi(data(keeper::kTables).c_str());
+        if (!keeper::ParseCapacity(data(keeper::kCapacity), &shared.view.capacity)) shared.view.capacity = keeper::kRoomCap;
         shared.view.owner = static_cast<uint32_t>(std::strtoul(data(keeper::kOwner).c_str(), nullptr, 10));
         shared.view.tableRules.clear();
         shared.view.tableViews.clear();

@@ -62,7 +62,7 @@ std::atomic<bool> g_open{false};
 ImU32 Alpha(ImU32 c, int a) { return (c & ~IM_COL32_A_MASK) | (static_cast<ImU32>(a) << IM_COL32_A_SHIFT); }
 
 std::string OpenSeatsText(const keeper::ListedRoom& r, ImU32* col) {
-    if (r.members >= keeper::kRoomCap) {
+    if (r.members >= r.capacity) {
         *col = kRed;
         return TR(Str::rooms_row_full);
     }
@@ -109,6 +109,7 @@ enum FormRow { kRowTitle,
                kRowVisibility,
                kRowConnection,
                kRowTables,
+               kRowPlayers,
                kRowRules };
 
 std::vector<FormRow> FormRows() {
@@ -119,6 +120,7 @@ std::vector<FormRow> FormRows() {
     rows.push_back(kRowVisibility);
     rows.push_back(kRowConnection);
     rows.push_back(kRowTables);
+    rows.push_back(kRowPlayers);
     rows.push_back(kRowRules);
     return rows;
 }
@@ -164,6 +166,7 @@ void StepRow(FormRow row, int dir) {
     } else if (row == kRowVisibility) g.settings.isPublic = !g.settings.isPublic;
     else if (row == kRowConnection) g.settings.wiredOnly = !g.settings.wiredOnly && g.myLink == 1;
     else if (row == kRowTables) g.settings.tables = std::clamp(g.settings.tables + dir, 1, keeper::kMaxTables);
+    else if (row == kRowPlayers) g.settings.capacity = std::clamp(g.settings.capacity + dir, keeper::kRoomCapMin, keeper::kRoomCap);
     else return;
     SyncTitle();
     g.formRow = std::min(g.formRow, static_cast<int>(FormRows().size()) - 1);
@@ -182,7 +185,7 @@ void ActionRow(ImDrawList* d, const HubFonts& f, float y, const char* glyph, con
 }
 
 void RoomRow(ImDrawList* d, const HubFonts& f, float y, const keeper::ListedRoom& r, bool on) {
-    const bool full = r.members >= keeper::kRoomCap;
+    const bool full = r.members >= r.capacity;
     if (on) {
         DropShadow(d, 48, y, 868, y + kRowH, 6, 18, 0.32f, true);
         Control(d, 48, y, 868, y + kRowH, true);
@@ -205,7 +208,7 @@ void RoomRow(ImDrawList* d, const HubFonts& f, float y, const keeper::ListedRoom
         RoomsScreenDrawFace(d, r.faces[i], fx, y + 22, 30, 40);
         fx += 32;
     }
-    const std::string count = std::to_string(r.members) + " / " + std::to_string(keeper::kRoomCap);
+    const std::string count = std::to_string(r.members) + " / " + std::to_string(r.capacity);
     const float cw = TextW(bold, 20, count);
     Text(d, bold, g_v.L(20), g_v.P(848, y + 14), title, count, 1);
     RoomsScreenDrawPerson(d, 848 - cw - 24, y + 26, 16, on ? look::kInk : Alpha(kSoft, fade));
@@ -226,8 +229,8 @@ void Kicker(ImDrawList* d, const HubFonts& f, const char* kicker, ImU32 col = kG
 }
 
 void RoomPanel(ImDrawList* d, const HubFonts& f, const keeper::ListedRoom& r, const keeper::RoomDetail* detail) {
-    const bool full = r.members >= keeper::kRoomCap;
-    const std::string kicker = full ? TRF(Str::rooms_panel_full, keeper::kRoomCap, keeper::kRoomCap)
+    const bool full = r.members >= r.capacity;
+    const std::string kicker = full ? TRF(Str::rooms_panel_full, r.members, r.capacity)
                                     : std::string(TR(r.wiredOnly ? Str::rooms_panel_public_wired : Str::rooms_panel_public));
     Kicker(d, f, kicker.c_str(), full ? kRed : kGold);
     Text(d, f.body, g_v.L(17), g_v.P(1526, 95), kSoft, r.code, 1);
@@ -237,7 +240,7 @@ void RoomPanel(ImDrawList* d, const HubFonts& f, const keeper::ListedRoom& r, co
     if (const float fw = RoomsScreenDrawFlag(d, f.strong, r.ownerCountry, ox, 189, 13)) ox += fw + 8;
     Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(ox, 186), kCream, Upper(r.owner));
     Text(d, f.body, g_v.L(16), g_v.P(ox + TextW(f.bold ? f.bold : f.strong, 16, Upper(r.owner)), 186), kSoft,
-         TRF(Str::rooms_panel_players_tables, r.members, keeper::kRoomCap, Count(r.tables, Str::common_table, Str::common_tables).c_str()));
+         TRF(Str::rooms_panel_players_tables, r.members, r.capacity, Count(r.tables, Str::common_table, Str::common_tables).c_str()));
     Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(918, 224), kGold, TR(Str::rooms_panel_tables));
     const int shown = std::min(r.tables, 5);
     float y = 248;
@@ -259,7 +262,7 @@ void RoomPanel(ImDrawList* d, const HubFonts& f, const keeper::ListedRoom& r, co
         Text(d, f.body, g_v.L(16), g_v.P(918, y), kMuted, Count(r.tables - shown, Str::rooms_panel_more_table, Str::rooms_panel_more_tables));
         y += 26;
     }
-    Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(918, y + 10), kGold, TRF(Str::rooms_panel_players, r.members, keeper::kRoomCap));
+    Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(918, y + 10), kGold, TRF(Str::rooms_panel_players, r.members, r.capacity));
     if (detail) {
         ImFont* bold = f.bold ? f.bold : f.strong;
         const int count = static_cast<int>(detail->people.size());
@@ -300,6 +303,7 @@ void CreatePanel(ImDrawList* d, const HubFonts& f, bool active, int* clickedRow,
                   : row == kRowVisibility ? Str::rooms_create_row_visibility
                   : row == kRowConnection ? Str::rooms_create_row_connection
                   : row == kRowTables     ? Str::rooms_create_row_tables
+                  : row == kRowPlayers    ? Str::rooms_create_row_players
                                           : Str::rooms_create_row_rules);
     };
     auto value = [](FormRow row) -> std::string {
@@ -308,6 +312,7 @@ void CreatePanel(ImDrawList* d, const HubFonts& f, bool active, int* clickedRow,
         if (row == kRowVisibility) return TR(g.settings.isPublic ? Str::rooms_create_public : Str::rooms_create_private);
         if (row == kRowConnection) return TR(g.settings.wiredOnly ? Str::rooms_create_wired : Str::rooms_create_anyone);
         if (row == kRowTables) return Count(g.settings.tables, Str::common_table, Str::common_tables);
+        if (row == kRowPlayers) return TRF(Str::rooms_create_up_to_players, g.settings.capacity);
         return RulesSummary();
     };
     *clickedRow = *clickedStep = -1;
@@ -335,7 +340,7 @@ void CreatePanel(ImDrawList* d, const HubFonts& f, bool active, int* clickedRow,
     const char* visibility = TR(g.settings.isPublic ? Str::rooms_create_public_text : Str::rooms_create_private_text);
     const float below = 196 + n * 60.0f + 14;
     Text(d, f.body, g_v.L(17), g_v.P(918, below), kSoft, visibility);
-    Text(d, f.body, g_v.L(17), g_v.P(918, below + 35), kMuted, TRF(Str::rooms_create_up_to, keeper::kRoomCap));
+    Text(d, f.body, g_v.L(17), g_v.P(918, below + 35), kMuted, TR(Str::rooms_create_rules_later));
 }
 
 void CodePanel(ImDrawList* d, const HubFonts& f, bool active, RoomsView::Notice kind, const std::string& notice, int* clickedKey) {
@@ -368,12 +373,12 @@ void CodePanel(ImDrawList* d, const HubFonts& f, bool active, RoomsView::Notice 
         const std::string code = g.lastCode.empty() ? g.code : g.lastCode;
         const bool hide = RoomsScreenStreamerMode() || code.empty();
         Text(d, f.display, g_v.L(26), g_v.P(944, 374), kCream,
-             full      ? (hide ? TRF(Str::rooms_code_full_that, keeper::kRoomCap) : TRF(Str::rooms_code_full_code, code.c_str(), keeper::kRoomCap))
+             full      ? (hide ? std::string(TR(Str::rooms_code_full_that)) : TRF(Str::rooms_code_full_code, code.c_str()))
              : version ? (hide ? std::string(TR(Str::rooms_code_version_that)) : TRF(Str::rooms_code_version_code, code.c_str()))
              : wired   ? (hide ? std::string(TR(Str::rooms_code_wired_that)) : TRF(Str::rooms_code_wired_code, code.c_str()))
                        : (hide ? std::string(TR(Str::rooms_code_none_that)) : TRF(Str::rooms_code_none_code, code.c_str())));
         Text(d, f.body, g_v.L(17), g_v.P(944, 418), kSoft,
-             full               ? TRF(Str::rooms_code_full_text, keeper::kRoomCap)
+             full               ? std::string(TR(Str::rooms_code_full_text))
              : version || wired ? notice
                                 : std::string(TR(Str::rooms_code_none_text)));
         return;
@@ -626,7 +631,7 @@ void RoomsScreenDraw(const HubFonts& f, const RoomsView& v, bool takeInput, Room
     std::string lead, text;
     ImU32 leadCol = kGold;
     std::vector<std::pair<const char*, std::string>> prompts;
-    const bool roomFull = g.focus >= 0 && g.focus < count && rooms[g.focus].members >= keeper::kRoomCap;
+    const bool roomFull = g.focus >= 0 && g.focus < count && rooms[g.focus].members >= rooms[g.focus].capacity;
     if (busy || v.state == S::Room) {
         text = TR(v.state == S::Creating ? Str::rooms_bar_creating : Str::rooms_bar_joining);
     } else if (!v.otherBuild.empty() && !v.keeper) {
@@ -660,6 +665,7 @@ void RoomsScreenDraw(const HubFonts& f, const RoomsView& v, bool takeInput, Room
                    : row == kRowVisibility ? ""
                    : row == kRowConnection ? TR(g.myLink == 1 ? Str::rooms_bar_connection_help : Str::rooms_bar_connection_not_wired)
                    : row == kRowTables     ? TR(Str::rooms_bar_tables_help)
+                   : row == kRowPlayers    ? TR(Str::rooms_bar_players_help)
                                            : TR(Str::rooms_bar_rules_help);
         }
         prompts = {{"button_start", TR(Str::common_prompt_create)}, {"button_b", TR(Str::common_prompt_back)}};

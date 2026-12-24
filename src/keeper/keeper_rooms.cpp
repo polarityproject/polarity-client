@@ -66,9 +66,9 @@ void Keeper::OnInRoom(Room& room, const std::string& code, int64_t nowMs) {
     } else {
         if (room.reclaimed) ReadBackCustom(room);
         if (room.closing) return;
-        Log("keeper: custom room %s, %s, %d tables, %s%s (%s)", code.c_str(), FormatTitle(room.settings.title).c_str(),
-            room.settings.tables, room.settings.isPublic ? "public" : "private", room.settings.wiredOnly ? ", wired only" : "",
-            room.host ? "host" : "waiting for host");
+        Log("keeper: custom room %s, %s, %d tables, up to %d players, %s%s (%s)", code.c_str(), FormatTitle(room.settings.title).c_str(),
+            room.settings.tables, room.settings.capacity, room.settings.isPublic ? "public" : "private",
+            room.settings.wiredOnly ? ", wired only" : "", room.host ? "host" : "waiting for host");
         if (room.requester && lobby_) {
             Answer(*lobby_, room.requester, {room.requestSeq, "room", true, code}, nowMs);
             room.requester = 0;
@@ -92,6 +92,7 @@ void Keeper::ReadBackCustom(Room& room) {
     room.settings.tables = std::clamp(std::atoi(data(kTables).c_str()), 1, kMaxTables);
     room.settings.isPublic = data(kPublic) == "1";
     room.settings.wiredOnly = data(kWiredOnly) == "1";
+    if (!ParseCapacity(data(kCapacity), &room.settings.capacity)) room.settings.capacity = kRoomCap;
     room.version = data(kVersion).substr(0, kVersionMax);
     if (!ParseTitle(data(kTitle), &room.settings.title)) room.settings.title = RoomTitle{};
     room.owner = static_cast<uint32_t>(std::strtoul(data(kOwner).c_str(), nullptr, 10));
@@ -121,6 +122,7 @@ void Keeper::SetUpAsHost(Room& room, int64_t nowMs) {
         WriteData(room, kPublic, room.settings.isPublic ? "1" : "0");
         WriteData(room, kWiredOnly, room.settings.wiredOnly ? "1" : "0");
         WriteData(room, kTables, std::to_string(room.settings.tables));
+        WriteData(room, kCapacity, std::to_string(room.settings.capacity));
         for (int t = 0; t < room.settings.tables; t++) {
             uint32_t len = 0;
             const char* kept = weyve_room_data(c, TableKey(t).c_str(), &len);
@@ -129,7 +131,7 @@ void Keeper::SetUpAsHost(Room& room, int64_t nowMs) {
             WriteData(room, TableKey(t), FormatRules(rules));
         }
         if (room.owner) WriteData(room, kOwner, std::to_string(room.owner));
-        weyve_set_room_joinable(c, Count(room) < kRoomCap);
+        weyve_set_room_joinable(c, Count(room) < room.settings.capacity);
         WriteWordList(room);
         room.masked.clear();
         room.maskNumbers.clear();
@@ -138,6 +140,23 @@ void Keeper::SetUpAsHost(Room& room, int64_t nowMs) {
         SetUpTables(room, nowMs);
     }
     room.setUp = true;
+}
+
+// The owner's `cap:<limit>`: the room's player limit from now on. Lowering
+// it below the members already in removes nobody; the room takes no one new
+// until it is under the limit again.
+void Keeper::SetCapacity(Room& room, const Member& m, const Request& request) {
+    int capacity = 0;
+    if (m.id != room.owner || request.args.size() != 1 || request.args[0].empty() || !ParseCapacity(request.args[0], &capacity)) {
+        Log("keeper: room %s: %s (%u) asks %s; ignored", room.code.c_str(), m.name.c_str(), m.id, FormatRequest(request).c_str());
+        return;
+    }
+    if (capacity == room.settings.capacity) return;
+    room.settings.capacity = capacity;
+    Log("keeper: room %s: up to %d players now (%d in it)", room.code.c_str(), capacity, Count(room));
+    if (!room.host) return;
+    WriteData(room, kCapacity, std::to_string(capacity));
+    weyve_set_room_joinable(room.client, Count(room) < capacity);
 }
 
 void Keeper::OnJoined(Room& room, uint32_t id, const std::string& name, int64_t nowMs) {
@@ -152,10 +171,12 @@ void Keeper::OnJoined(Room& room, uint32_t id, const std::string& name, int64_t 
         if (id == room.owner) room.ownerArrived = true;
         room.emptySinceMs = -1;
         CheckName(room, id);
-        if (room.host && Count(room) > kRoomCap) {
-            Log("keeper: room %s is full: removing %u", room.code.c_str(), id);
+        // A join that raced the room closing: the newcomer goes. Members
+        // already in stay when the owner lowers the limit below them.
+        if (room.host && Count(room) > room.settings.capacity && id != room.owner) {
+            Log("keeper: room %s is full (%d): removing %u", room.code.c_str(), room.settings.capacity, id);
             weyve_kick_member(room.client, id);
-        } else if (room.host && Count(room) >= kRoomCap) {
+        } else if (room.host && Count(room) >= room.settings.capacity) {
             weyve_set_room_joinable(room.client, false);
         }
     }
@@ -181,7 +202,7 @@ void Keeper::OnLeft(Room& room, uint32_t id, int64_t nowMs) {
             if (room.host) WriteData(room, kOwner, std::to_string(room.owner));
         }
     }
-    if (room.host && Count(room) < kRoomCap) weyve_set_room_joinable(room.client, true);
+    if (room.host && Count(room) < room.settings.capacity) weyve_set_room_joinable(room.client, true);
     if (room.members.empty()) room.emptySinceMs = nowMs;
 }
 
@@ -224,7 +245,7 @@ void Keeper::OnMemberData(Room& room, uint32_t id, const std::string& key, const
 void Keeper::OnRequest(Room& room, Member& m, const Request& request, int64_t nowMs) {
     {
         static const char* const kKinds[] = {"peek", "room", "seat", "stand", "queue", "unqueue", "ready", "decline",
-                                             "code", "score", "result", "forfeit", "again", "rules", "kick"};
+                                             "code", "score", "result", "forfeit", "again", "rules", "kick", "cap"};
         const auto known = std::find(std::begin(kKinds), std::end(kKinds), request.kind);
         stats_.requests[known != std::end(kKinds) ? request.kind : std::string("other")]++;
     }
@@ -259,12 +280,16 @@ void Keeper::OnRequest(Room& room, Member& m, const Request& request, int64_t no
         r->requester = m.id;
         r->requestSeq = request.seq;
         r->createdMs = nowMs;
-        Log("keeper: %s (%u) asks for a room: %s, %d tables, %s%s, Polarity %s", m.name.c_str(), m.id, FormatTitle(settings.title).c_str(),
-            settings.tables, settings.isPublic ? "public" : "private", settings.wiredOnly ? ", wired only" : "",
-            m.version.empty() ? "?" : m.version.c_str());
+        Log("keeper: %s (%u) asks for a room: %s, %d tables, up to %d players, %s%s, Polarity %s", m.name.c_str(), m.id,
+            FormatTitle(settings.title).c_str(), settings.tables, settings.capacity, settings.isPublic ? "public" : "private",
+            settings.wiredOnly ? ", wired only" : "", m.version.empty() ? "?" : m.version.c_str());
         Ask(r->connecting, r->connectAskedMs, nowMs);
         stats_.roomsAsked++;
         rooms_.push_back(std::move(r));
+        return;
+    }
+    if (room.kind == Kind::Custom && request.kind == "cap") {
+        SetCapacity(room, m, request);
         return;
     }
     if (room.kind == Kind::Custom) {

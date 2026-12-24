@@ -373,6 +373,22 @@ void TestKeeperProtocol() {
     CHECK(ParseRequest("3:room:2:1:10", &back) && ParseRoomSettings(back, &s) && !s.wiredOnly);
     CHECK(ParseRequest("3:room:2:1:10:x", &back) && !ParseRoomSettings(back, &s));
     CHECK(ParseRequest("3:room:2:1:10:w:w", &back) && !ParseRoomSettings(back, &s));
+    // The player limit: "c<n>" after the title (and "w"), 2..16; 16 is left out.
+    RoomSettings capped{2, true, RoomTitle{10}};
+    capped.capacity = 4;
+    CHECK(FormatRequest(RoomRequest(4, capped)) == "4:room:2:1:10:c4");
+    capped.wiredOnly = true;
+    CHECK(FormatRequest(RoomRequest(4, capped)) == "4:room:2:1:10:w:c4");
+    CHECK(ParseRequest("4:room:2:1:10:w:c4", &back) && ParseRoomSettings(back, &s) && s.wiredOnly && s.capacity == 4);
+    CHECK(ParseRequest("4:room:2:1:10:c2", &back) && ParseRoomSettings(back, &s) && !s.wiredOnly && s.capacity == 2);
+    CHECK(ParseRequest("4:room:2:1:10", &back) && ParseRoomSettings(back, &s) && s.capacity == kRoomCap);
+    for (const char* bad : {"4:room:2:1:10:c1", "4:room:2:1:10:c17", "4:room:2:1:10:c", "4:room:2:1:10:cx", "4:room:2:1:10:c4:c4",
+                            "4:room:2:1:10:w:c4:w"}) {
+        CHECK(ParseRequest(bad, &back) && !ParseRoomSettings(back, &s));
+    }
+    int cap = 0;
+    CHECK(ParseCapacity("", &cap) && cap == kRoomCap && ParseCapacity("8", &cap) && cap == 8);
+    CHECK(!ParseCapacity("1", &cap) && !ParseCapacity("17", &cap) && !ParseCapacity("x", &cap));
     for (const char* bad : {"", "room", "0:room", "-1:room", "x:room", "5:", "99999999999:room"}) CHECK(!ParseRequest(bad, &back));
     // Bad settings, and titles the keeper does not offer or that name the
     // wrong characters: refused.
@@ -470,6 +486,23 @@ void TestKeeperProtocol() {
         Listing tail = l;
         tail[kListingRoom] += "|x";
         CHECK(!ParseRoomListing(r.code, tail, 16, &parsed));
+        // The player limit: "|c<n>" last, when it is not 16; full at it.
+        ListedRoom c = w;
+        c.capacity = 4;
+        const Listing cl = RoomListing(c, 16);
+        CHECK(cl.at(kListingRoom).size() <= kListingValueMax && cl.at(kListingRoom).ends_with("|w|c4"));
+        CHECK(ParseRoomListing(c.code, cl, 16, &parsed) && parsed.wiredOnly && parsed.capacity == 4);
+        CHECK(ParseRoomListing(r.code, l, 16, &parsed) && parsed.capacity == kRoomCap);
+        Listing badCap = l;
+        badCap[kListingRoom] += "|c1";
+        CHECK(!ParseRoomListing(r.code, badCap, 16, &parsed));
+        std::vector<ListedRoom> order(2, r);
+        order[0].members = 4;
+        order[0].capacity = 4;
+        order[0].openSeats = 1;
+        order[1].members = 3;
+        SortRoomList(&order);
+        CHECK(order[0].members == 3 && order[1].capacity == 4);
         // The version is signed with the rest: another one breaks the signature's message.
         Listing other = l;
         other[kListingKind] = "c16/0.3.1";

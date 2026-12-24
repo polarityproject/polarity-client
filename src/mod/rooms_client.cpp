@@ -416,7 +416,7 @@ std::string RoomsDescribe(const RoomsView& v) {
     if (!v.lobby.empty()) s += ", lobby " + v.lobby + " (" + std::to_string(v.publicRooms.size()) + " public rooms)";
     if (!v.room.empty()) {
         s += ", room " + v.room + " '" + keeper::FormatTitle(v.title) + "' " + (v.isPublic ? "public" : "private") + " " +
-             std::to_string(v.tables) + " tables, owner " + std::to_string(v.owner) + ", members";
+             std::to_string(v.tables) + " tables, up to " + std::to_string(v.capacity) + " players, owner " + std::to_string(v.owner) + ", members";
         for (const RoomMember& m : v.members) s += " " + m.name + "(" + std::to_string(m.id) + (m.owner ? ",owner" : "") + ")";
         s += ", " + std::to_string(v.chat.size()) + " chat lines";
         for (size_t t = 0; t < v.tableViews.size(); t++)

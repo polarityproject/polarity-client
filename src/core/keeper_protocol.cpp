@@ -244,21 +244,54 @@ bool ParseRequest(std::string_view text, Request* out) {
     return true;
 }
 
+bool ValidCapacity(int capacity) { return capacity >= kRoomCapMin && capacity <= kRoomCap; }
+
+bool ParseCapacity(std::string_view text, int* out) {
+    int n = kRoomCap;
+    if (!text.empty() && (!Int(text, &n) || !ValidCapacity(n))) return false;
+    *out = n;
+    return true;
+}
+
+namespace {
+
+// The optional fields after a room's required ones ("w", "c8"), each at most
+// once, in any order.
+bool ParseRoomFlags(const std::vector<std::string_view>& fields, bool* wired, int* capacity) {
+    bool seenWired = false, seenCap = false;
+    *wired = false;
+    *capacity = kRoomCap;
+    for (std::string_view f : fields) {
+        if (f == "w" && !seenWired) {
+            seenWired = *wired = true;
+        } else if (f.size() > 1 && f[0] == 'c' && !seenCap) {
+            seenCap = true;
+            if (!Int(f.substr(1), capacity) || !ValidCapacity(*capacity)) return false;
+        } else {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 Request RoomRequest(uint32_t seq, const RoomSettings& settings) {
     Request r{seq, "room", {std::to_string(settings.tables), settings.isPublic ? "1" : "0", FormatTitle(settings.title)}};
     if (settings.wiredOnly) r.args.emplace_back("w");
+    if (settings.capacity != kRoomCap) r.args.push_back("c" + std::to_string(settings.capacity));
     return r;
 }
 
 bool ParseRoomSettings(const Request& request, RoomSettings* out) {
-    if (request.kind != "room" || request.args.size() < 3 || request.args.size() > 4) return false;
-    if (request.args.size() == 4 && request.args[3] != "w") return false;
+    if (request.kind != "room" || request.args.size() < 3 || request.args.size() > 5) return false;
     RoomSettings s;
     int pub = 0;
     if (!Int(request.args[0], &s.tables) || !Int(request.args[1], &pub) || !ParseTitle(request.args[2], &s.title)) return false;
     if (s.tables < 1 || s.tables > kMaxTables || (pub != 0 && pub != 1)) return false;
     s.isPublic = pub == 1;
-    s.wiredOnly = request.args.size() == 4;
+    const std::vector<std::string_view> flags(request.args.begin() + 3, request.args.end());
+    if (!ParseRoomFlags(flags, &s.wiredOnly, &s.capacity)) return false;
     *out = s;
     return true;
 }
@@ -286,7 +319,7 @@ bool ParseAnswer(const uint8_t* data, size_t size, Answer* out) {
 
 void SortRoomList(std::vector<ListedRoom>* rooms) {
     auto group = [](const ListedRoom& r) {
-        if (r.members >= kRoomCap) return ListGroup::Full;
+        if (r.members >= r.capacity) return ListGroup::Full;
         return r.openSeats > 0 ? ListGroup::OpenSeats : ListGroup::RoomToQueue;
     };
     std::stable_sort(rooms->begin(), rooms->end(), [&](const ListedRoom& a, const ListedRoom& b) {
@@ -311,11 +344,12 @@ Listing RoomListing(const ListedRoom& r, uint16_t protocol) {
     std::replace(rules.begin(), rules.end(), '|', ' ');
     Listing l;
     l[kListingKind] = ListingKindValue(protocol, r.version);
-    const std::string wired = r.wiredOnly ? "|w" : "";
+    std::string flags = r.wiredOnly ? "|w" : "";
+    if (r.capacity != kRoomCap) flags += "|c" + std::to_string(r.capacity);
     l[kListingRoom] = CutUtf8(FormatTitle(r.title) + '|' + std::to_string(r.members) + '|' + std::to_string(r.tables) + '|' +
                                   std::to_string(r.openSeats) + '|' + rules + '|' + faces,
-                              kListingValueMax - wired.size()) +
-                      wired;
+                              kListingValueMax - flags.size()) +
+                      flags;
     l[kListingOwner] = CutUtf8(CleanCountry(r.ownerCountry) + '|' + Clean(r.owner), kListingValueMax);
     return l;
 }
@@ -331,15 +365,15 @@ bool ParseRoomListing(std::string_view code, const Listing& l, uint16_t protocol
     const std::string a = Slot(l, kListingRoom), o = Slot(l, kListingOwner);
     const auto f = Split(a, '|');
     const size_t bar = o.find('|');
-    if ((f.size() != 6 && (f.size() != 7 || f[6] != "w")) || bar == std::string::npos) return false;
+    if (f.size() < 6 || f.size() > 8 || bar == std::string::npos) return false;
     ListedRoom r;
+    if (!ParseRoomFlags(std::vector<std::string_view>(f.begin() + 6, f.end()), &r.wiredOnly, &r.capacity)) return false;
     r.code = std::string(code);
     if (!ParseTitle(f[0], &r.title) || !Int(f[1], &r.members) || !Int(f[2], &r.tables) || !Int(f[3], &r.openSeats)) return false;
     r.rules = std::string(f[4]);
     if (!f[5].empty()) {
         for (std::string_view face : Split(f[5], ',')) r.faces.emplace_back(face);
     }
-    r.wiredOnly = f.size() == 7;
     r.version = kind.size() > plain.size() ? kind.substr(plain.size() + 1) : std::string();
     r.ownerCountry = CleanCountry(std::string_view(o).substr(0, bar));
     r.owner = o.substr(bar + 1);
@@ -471,7 +505,7 @@ std::string FormatRoomListJson(const std::vector<ListedRoom>& rooms, const RoomT
             if (r.version.empty()) out += "null";
             else JsonString(out, r.version);
         }
-        out += ",\"members\":" + std::to_string(r.members) + ",\"capacity\":" + std::to_string(kRoomCap) +
+        out += ",\"members\":" + std::to_string(r.members) + ",\"capacity\":" + std::to_string(r.capacity) +
                ",\"tables\":" + std::to_string(r.tables) + ",\"open_seats\":" + std::to_string(r.openSeats) +
                ",\"wired_only\":" + (r.wiredOnly ? "true" : "false") + ",\"rules\":";
         JsonString(out, r.rules);

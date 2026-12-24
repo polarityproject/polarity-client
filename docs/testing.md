@@ -144,10 +144,10 @@ live; `;` or a newline separates them:
 
 | Command | What it does |
 | --- | --- |
-| `create <tables> <public 0\|1> <title>` | makes a room, for example `create 5 1 3,RYU,KEN` |
+| `create <tables> <public 0\|1> <title> [wired] [cap<n>]` | makes a room, for example `create 5 1 3,RYU,KEN cap4`; the limit goes as typed, so the keeper's answer to a bad one is the test |
 | `join <code>`, `joinpublic`, `leave` | joins by code, joins the first room the server's listing has (the keeper's order), leaves |
 | `sit <table> <seat 0\|1\|-1>`, `stand`, `queue <table>`, `unqueue`, `ready <table>`, `decline <table>`, `rules <table> <rules...>` | table requests, sent as typed: what the keeper answers to one it refuses is the test |
-| `kick <member id>`, `kickname <name>` | the owner's kicks |
+| `kick <member id>`, `kickname <name>`, `cap <limit>` | the owner's kicks and player limit |
 | `chat <text>`, `flood <n>` | a chat line, or n lines at once (10 by default) |
 | `chara <code>` | the character others see beside the name (member data `ch`) |
 | `setdata <key> <value>` | any member data, to test what the server refuses (such as `@cc`) |

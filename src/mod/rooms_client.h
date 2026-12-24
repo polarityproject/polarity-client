@@ -91,6 +91,7 @@ struct RoomsView {
     int myLink = 0;         // this player's connection, as the rooms see it: 0 unknown, 1 wired, 2 Wi-Fi
     bool wordFilter = true; // the player's Word filter setting: masked names and starred chat (public rooms)
     int tables = 0;
+    int capacity = keeper::kRoomCap;     // the player limit (keeper::kCapacity)
     std::vector<std::string> tableRules; // t0.. (FormatRules), one per table
     std::vector<TableView> tableViews;   // s0.., q0.. with the rules, one per table
     uint32_t owner = 0;

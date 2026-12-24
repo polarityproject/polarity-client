@@ -231,6 +231,7 @@ private:
     // Tables.
     void SetUpTables(Room& room, int64_t nowMs);
     void TableRequest(Room& room, Member& m, const Request& request, int64_t nowMs);
+    void SetCapacity(Room& room, const Member& m, const Request& request);
     void UpdateTables(Room& room, int64_t nowMs);
     void SetPhase(Table& t, TablePhase phase, int64_t nowMs);
     // `brokeOff`: the table's set or its handoff ended early; its players

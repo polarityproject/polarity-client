@@ -41,7 +41,8 @@ constexpr int kCardChara = 0, kCardCostume = 1, kCardColor = 2, kCardVSkill = 3,
 enum class Modal { None,
                    Leaving,
                    Rules,
-                   Remove };
+                   Remove,
+                   Limit }; // the owner's player limit
 
 struct State {
     int table = 0;
@@ -64,6 +65,7 @@ struct State {
     float playersFirst = 0;
     std::set<uint32_t> muted;
     uint32_t removing = 0;
+    int limit = keeper::kRoomCap; // the Limit modal's value
     int cardTable = -1;
     uint32_t cardCall = 0;
     double cardSince = 0;
@@ -129,6 +131,8 @@ std::vector<HandoffStep> HandoffSteps(const HubFonts& f, const RoomsView& v, con
 void HandoffModal(ImDrawList* d, const HubFonts& f, const RoomsView& v, int t, const std::vector<HandoffStep>& steps, double stepSeconds,
                   const ui::PromptList& prompts, int* clicked);
 void RulesModal(const HubFonts& f, const RoomsView& v, const ui::PromptList& prompts, int* clicked);
+// The owner's player limit: g.limit, left and right to change it.
+void LimitModal(ImDrawList* d, const HubFonts& f, const RoomsView& v, const ui::PromptList& prompts, int* clicked);
 void Request(RoomScreenInput* in, const char* kind, std::vector<std::string> args = {});
 
 } // namespace sfv::mod::roomui

@@ -242,7 +242,7 @@ namespace roomui {
 void Players(ImDrawList* d, const HubFonts& f, const RoomsView& v) {
     Panel(d, 892, 80, 1552, kPlayersBottom);
     Strip(d, 894, 82, 1550, 110, false);
-    Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(910, 86), kGold, TRF(Str::room_players_title, static_cast<int>(v.members.size()), keeper::kRoomCap));
+    Text(d, f.bold ? f.bold : f.strong, g_v.L(16), g_v.P(910, 86), kGold, TRF(Str::room_players_title, static_cast<int>(v.members.size()), v.capacity));
     const std::vector<RoomMember> list = PlayerOrder(v);
     const int count = static_cast<int>(list.size());
     if (g.modal == Modal::None && g.cardTable < 0)

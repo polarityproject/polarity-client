@@ -283,7 +283,9 @@ country. The flag textures are 128 x 64 with the flag in the middle 96 x 64.
 A wired-only room's row has a wired mark beside its player count, and its
 panel says so. On Wi-Fi the bar says the room is wired only instead of
 offering to join it. The create form's Connection row offers Wired only
-when the player's own connection is wired.
+when the player's own connection is wired. Its Players row sets the room's
+player limit, 2 to 16; rows, panels and the room screen show the count
+against that limit. The room's owner changes it from the player list with Y.
 
 A character's face is a crop of its select-grid icon in a frame leaning at
 the icon's own angle, so it is neither sheared nor stretched.

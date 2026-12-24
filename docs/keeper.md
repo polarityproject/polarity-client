@@ -83,6 +83,14 @@ Players keep themselves out: the client checks the listing before it joins
 and the room's data once it is in. The rooms API marks it with
 `wired_only`.
 
+A room has a player limit from 2 to 16, people watching included (the room
+request's `c<limit>`, after `w` if both; 16 without). The keeper writes it as
+`cap` in the room's data and adds `|c<limit>` to the listing when it is not
+16; the rooms API gives it as `capacity`. At the limit the keeper closes the
+room to joins, and removes a member who joined while it was closing. The
+owner's `cap:<limit>` changes it in the room. Lowering it below the members
+already in removes nobody; the room opens again once it is under the limit.
+
 ## Names
 
 In a public room, a name the word filter rejects is shown to everyone as

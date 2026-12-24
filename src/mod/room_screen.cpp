@@ -226,6 +226,14 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
             else if (g.choice == 0) Request(in, "kick", {std::to_string(g.removing)});
             g.modal = Modal::None;
         } else if (Back()) g.modal = Modal::None;
+    } else if (g.modal == Modal::Limit) {
+        if (Left()) g.limit = std::max(keeper::kRoomCapMin, g.limit - 1);
+        if (Right()) g.limit = std::min(keeper::kRoomCap, g.limit + 1);
+        if (v.owner != v.self) g.modal = Modal::None;
+        else if (Confirm()) {
+            if (g.limit != v.capacity) Request(in, "cap", {std::to_string(g.limit)});
+            g.modal = Modal::None;
+        } else if (Back()) g.modal = Modal::None;
     } else if (g.modal == Modal::Rules) {
         RoomStepTableRules(g.rules);
         if (Confirm() || Pressed({ImGuiKey_GamepadStart}, false)) {
@@ -267,6 +275,10 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
                 g.removing = who;
                 g.modal = Modal::Remove;
                 g.choice = 0;
+            }
+            if (y && !back && v.owner == v.self && !paused) {
+                g.limit = v.capacity;
+                g.modal = Modal::Limit;
             }
             if (Back()) g.onPlayers = false;
         } else {
@@ -396,7 +408,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_stay)}};
     } else if (g.modal == Modal::Remove) {
         prompts = {{"button_a", TR(Str::common_prompt_select)}, {"button_b", TR(Str::common_prompt_cancel)}};
-    } else if (g.modal == Modal::Rules) {
+    } else if (g.modal == Modal::Rules || g.modal == Modal::Limit) {
         text = "";
         prompts = {{"button_a", TR(Str::common_prompt_done)}, {"button_b", TR(Str::common_prompt_cancel)}};
     } else if (g.typing) {
@@ -435,6 +447,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         prompts = {};
         if (who != v.self) prompts.push_back({"button_a", TR(g.muted.count(who) ? Str::room_bar_unmute : Str::room_bar_mute)});
         if (who != v.self && v.owner == v.self) prompts.push_back({"button_x", TR(Str::room_bar_remove)});
+        if (v.owner == v.self) prompts.push_back({"button_y", TR(Str::room_bar_player_limit)});
         prompts.push_back({"button_b", TR(Str::room_bar_tables)});
     } else {
         const RoomPlace place = RoomsPlaceOf(v, v.self);
@@ -460,7 +473,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         prompts.push_back({"button_y", TR(Str::room_bar_my_character)});
         if (waiting && !paused) prompts.push_back({"button_lb", TR(Str::room_bar_training)});
         if (v.owner == v.self) prompts.push_back({"button_start", TR(Str::room_bar_table_rules)});
-        if (v.members.size() > 1) prompts.push_back({"button_rb", TR(Str::room_bar_players)});
+        if (v.members.size() > 1 || v.owner == v.self) prompts.push_back({"button_rb", TR(Str::room_bar_players)});
         prompts.push_back({"button_b", TR(Str::common_prompt_leave)});
     }
     const bool modal = g.cardTable >= 0 || handoffTable >= 0 || g.modal != Modal::None;
@@ -476,6 +489,7 @@ void RoomDrawScreen(const HubFonts& f, const RoomsView& v, bool takeInput, RoomS
         Dialog(d, f, TR(Str::room_dialog_owner), TRF(Str::room_dialog_remove, NameOf(v, g.removing).c_str()), TR(Str::room_dialog_remove_text), true,
                TR(Str::room_bar_remove), TR(Str::common_prompt_cancel), prompts, &clicked, &pressed);
     } else if (g.modal == Modal::Rules) RulesModal(f, v, prompts, &clicked);
+    else if (g.modal == Modal::Limit) LimitModal(d, f, v, prompts, &clicked);
     if (g.cardTable >= 0 && g.charaList) CharaList(d, f, in);
     if (g.cardTable < 0) g.charaList = false;
     if (pressed >= 0 && g_inputOn) {

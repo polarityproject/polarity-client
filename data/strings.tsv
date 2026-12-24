@@ -349,6 +349,8 @@ rooms.create.row_chara2	Character 2
 rooms.create.row_visibility	Visibility
 rooms.create.row_connection	Connection
 rooms.create.row_tables	Tables
+rooms.create.row_players	Players
+rooms.create.up_to_players	Up to %d
 rooms.create.row_rules	Table rules
 rooms.create.no_title	No title
 rooms.create.public	Public
@@ -357,7 +359,7 @@ rooms.create.anyone	Anyone
 rooms.create.wired	Wired only
 rooms.create.public_text	Listed for anyone to join. Friends can also use the code.
 rooms.create.private_text	Not listed. Only people with the code can join.
-rooms.create.up_to	Up to %d players. Table rules can change in the room too.
+rooms.create.rules_later	Table rules and the player limit can change in the room too.
 rooms.code.kicker	ROOM CODE
 rooms.code.title	Join with a code
 rooms.code.full_lead	ROOM FULL
@@ -366,13 +368,13 @@ rooms.code.none_lead	NO SUCH ROOM
 rooms.code.wired_lead	WIRED ONLY
 rooms.code.wired_that	That room is wired only
 rooms.code.wired_code	%s is wired only
-rooms.code.full_that	That room has %d players
-rooms.code.full_code	%s has %d players
+rooms.code.full_that	That room is full
+rooms.code.full_code	%s is full
 rooms.code.version_that	That room is on another version
 rooms.code.version_code	%s is on another version
 rooms.code.none_that	Nothing open on that code
 rooms.code.none_code	Nothing open on %s
-rooms.code.full_text	Rooms hold %d players. Try again when someone leaves.
+rooms.code.full_text	It is at its player limit. Try again when someone leaves.
 rooms.code.none_text	Check the code. Rooms close once everyone leaves.
 rooms.title.room	Room
 rooms.title.owners	%s's room
@@ -419,6 +421,7 @@ rooms.bar.chara2_help	The character you want to face.
 rooms.bar.connection_help	Wired only keeps players on Wi-Fi out.
 rooms.bar.connection_not_wired	Wired only needs your own connection to be wired.
 rooms.bar.tables_help	With 8 tables, all 16 players can play at once.
+rooms.bar.players_help	People watching count toward the limit.
 rooms.bar.rules_help	First to, rounds, timer and rotation, for each table.
 rooms.bar.customize	Customize Tables
 rooms.bar.enter_code	Enter the room code.
@@ -501,6 +504,11 @@ room.bar.my_character	My character
 room.bar.training	Training
 room.bar.table_rules	Table rules
 room.bar.players	Players
+room.bar.player_limit	Player limit
+room.limit.title	Player limit
+room.limit.value	Up to %d players
+room.limit.now	Now up to %d
+room.limit.text	People watching count toward it. Lowering it removes nobody; no one new joins until the room is under it.
 room.dialog.room	ROOM
 room.dialog.room_code	ROOM · %s
 room.dialog.leave	Leave the room?

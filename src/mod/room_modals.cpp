@@ -357,6 +357,33 @@ void RulesModal(const HubFonts& f, const RoomsView& v, const PromptList& prompts
     RoomDrawTableRules(f, g.rules, TR(Str::rules_modal_owner), TR(Str::rules_modal_next_set), changed ? kGold : kSoft, prompts, clicked);
 }
 
+void LimitModal(ImDrawList* d, const HubFonts& f, const RoomsView& v, const PromptList& prompts, int* clicked) {
+    ImFont* bold = f.bold ? f.bold : f.strong;
+    const std::string text = TR(Str::room_limit_text);
+    const float wrap = 544;
+    const float textH = f.body->CalcTextSizeA(TextPx(19), FLT_MAX, g_v.L(wrap), text.c_str()).y / g_v.s;
+    ModalSpec m;
+    m.w = 600;
+    m.h = 44 + 22 + 46 + 50 + 20 + textH + 26 + 48;
+    m.x0 = 500;
+    m.y0 = std::max(60.0f, (844 - m.h) / 2);
+    m.kicker = TR(Str::room_dialog_owner);
+    m.hint = g.limit == v.capacity ? std::string() : TRF(Str::room_limit_now, v.capacity);
+    m.hintCol = kGold;
+    m.prompts = prompts;
+    float y = ui::Modal(d, bold, f.body, m, clicked) + 22;
+    Text(d, f.display, g_v.L(28), g_v.P(528, y), kCream, TR(Str::room_limit_title));
+    y += 46;
+    Control(d, 528, y, 1072, y + 50, true);
+    Text(d, bold, g_v.L(21), g_v.P(800, y + 11), look::kInk, TRF(Str::room_limit_value, g.limit), 0.5f);
+    if (g.limit > keeper::kRoomCapMin) d->AddTriangleFilled(g_v.P(560, y + 19), g_v.P(560, y + 31), g_v.P(550, y + 25), look::kInk);
+    if (g.limit < keeper::kRoomCap) d->AddTriangleFilled(g_v.P(1040, y + 19), g_v.P(1050, y + 25), g_v.P(1040, y + 31), look::kInk);
+    if (Clicked() && MouseIn(g_v.P(528, y), g_v.P(640, y + 50))) ui::ClickPad(ImGuiKey_GamepadDpadLeft);
+    if (Clicked() && MouseIn(g_v.P(960, y), g_v.P(1072, y + 50))) ui::ClickPad(ImGuiKey_GamepadDpadRight);
+    y += 50 + 20;
+    d->AddText(f.body, TextPx(19), g_v.P(528, y), kSoft, text.c_str(), nullptr, g_v.L(wrap));
+}
+
 void Request(RoomScreenInput* in, const char* kind, std::vector<std::string> args) {
     in->request = kind;
     in->args = std::move(args);
