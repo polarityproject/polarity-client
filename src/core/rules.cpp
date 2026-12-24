@@ -13,7 +13,7 @@ bool Number(std::string_view text, int* out) {
     return ec == std::errc() && end == text.data() + text.size();
 }
 
-bool StaysLimitAllowed(int n) { return n == 0 || n == 3 || n == 5; }
+bool StaysLimitAllowed(int n) { return n == 0 || (n >= 2 && n <= 5); }
 
 } // namespace
 

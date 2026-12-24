@@ -746,6 +746,28 @@ void TestKeeperProtocol() {
     // P2 wins: the winner keeps seat 2; a new stayer starts at 1 set.
     ApplySetResult(ws2, 1, oneTwo, &t, &q);
     CHECK(t.seat[0] == 0 && t.seat[1] == 3 && t.stayer == 3 && t.streak == 1 && q == std::vector<uint32_t>({1, 2}));
+    // Winner stays up to 4: P1 beats four challengers and goes after the
+    // fourth; loser stays up to 2: P2 loses twice and goes after the second.
+    {
+        Rules ws4{2, 3, 99, Rotation::WinnerStays, 4}, ls2{2, 3, 99, Rotation::LoserStays, 2};
+        TableState w4;
+        std::vector<uint32_t> wq = {1, 2, 3, 4, 5, 6};
+        FillSeats(&w4, &wq);
+        for (int set = 1; set <= 4; set++) {
+            CHECK(w4.seat[0] == 1);
+            ApplySetResult(ws4, 0, twoOne, &w4, &wq);
+            CHECK(set < 4 ? w4.seat[0] == 1 && w4.streak == set : w4.seat[0] == 0 && w4.stayer == 0);
+            FillSeats(&w4, &wq);
+        }
+        TableState l2;
+        std::vector<uint32_t> lq2 = {1, 2, 3, 4};
+        FillSeats(&l2, &lq2);
+        ApplySetResult(ls2, 0, twoOne, &l2, &lq2);
+        CHECK(l2.seat[1] == 2 && l2.stayer == 2 && l2.streak == 1);
+        FillSeats(&l2, &lq2);
+        ApplySetResult(ls2, 0, twoOne, &l2, &lq2);
+        CHECK(l2.seat[0] == 0 && l2.seat[1] == 0 && l2.stayer == 0 && lq2.back() == 2);
+    }
     // Loser stays (no limit); round robin: both to the back, the loser first.
     Rules ls{2, 3, 99, Rotation::LoserStays, 0}, rr{2, 3, 99, Rotation::RoundRobin, 0};
     TableState l;

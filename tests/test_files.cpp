@@ -426,8 +426,11 @@ void TestRulesFormat() {
     // Fields in any order; values the game does not allow, a missing or
     // repeated field, and another version are refused.
     CHECK(ParseRules("r1 t60 ws5 ft4 bo1", &back, &error) && back.firstTo == 4 && back.timer == 60 && back.staysLimit == 5);
+    for (const char* stays : {"ws2", "ws3", "ws4", "ws5", "ls2", "ls4"}) {
+        CHECK(ParseRules(std::string("r1 ft2 bo3 t99 ") + stays, &back, &error) && back.staysLimit == stays[2] - '0');
+    }
     for (const char* bad : {"", "x", "r1", "r2 ft2 bo3 t99 ws3", "r1 ft0 bo3 t99 ws3", "r1 ft21 bo3 t99 ws3", "r1 ft2 bo2 t99 ws3",
-                            "r1 ft2 bo3 t0 ws3", "r1 ft2 bo3 t-1 ws3", "r1 ft2 bo3 t99 ws4", "r1 ft2 bo3 t99", "r1 ft2 ft3 bo3 t99 ws3",
+                            "r1 ft2 bo3 t0 ws3", "r1 ft2 bo3 t-1 ws3", "r1 ft2 bo3 t99 ws1", "r1 ft2 bo3 t99 ws6", "r1 ft2 bo3 t99", "r1 ft2 ft3 bo3 t99 ws3",
                             "r1 ft2 bo3 t99 ws3 rr", "r1 ft2 bo3 t99 ws3 stage1", "r1 ftx bo3 t99 ws3"}) {
         CHECK(!ParseRules(bad, &back, &error));
     }

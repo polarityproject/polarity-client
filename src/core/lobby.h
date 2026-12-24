@@ -40,7 +40,7 @@
 namespace sfv::lobby {
 
 constexpr uint32_t kMagic = 0x4E564653; // "SFVN"
-constexpr uint16_t kProtocol = 21;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
+constexpr uint16_t kProtocol = 22;      // 7: names up to 96 bytes of UTF-8; 8: the match list for spectators; 9: the stage lock;
                                         // 11: whether each side sends desync reports; 13: each player's character version;
                                         // 14: the rooms branch (0.3.0-rooms.N), so its builds and 0.2.x refuse each other
                                         // (12 was its number before main took 13; a main bump past 13 takes 15): the seat
@@ -51,7 +51,7 @@ constexpr uint16_t kProtocol = 21;      // 7: names up to 96 bytes of UTF-8; 8: 
                                         // the seats' records CRCs); 20: the effect count left out of the live
                                         // checksum (data/sfv_noise.txt), Loaded's start digest and
                                         // mod characters; 21: online Training's recordings gone (type 15 and
-                                        // the seats' records CRCs)
+                                        // the seats' records CRCs); 22: Stays up to 2 and 4
 // Message size limits: under Weyvelength's 1024-byte datagrams.
 constexpr size_t kInputsPerMessage = 60;
 // The session's matches a host keeps for spectators (streams and starting

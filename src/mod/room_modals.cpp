@@ -340,7 +340,7 @@ void StepRule(Rules* r, int row, int dir) {
         case 2: r->timer = static_cast<uint8_t>(cycle(r->timer, {99, 60, 30})); break;
         case 3: r->rotation = static_cast<Rotation>(cycle(static_cast<int>(r->rotation), {0, 1, 2})); break;
         default:
-            if (r->rotation != Rotation::RoundRobin) r->staysLimit = static_cast<uint8_t>(cycle(r->staysLimit, {3, 5, 0}));
+            if (r->rotation != Rotation::RoundRobin) r->staysLimit = static_cast<uint8_t>(cycle(r->staysLimit, {2, 3, 4, 5, 0}));
             break;
     }
 }
