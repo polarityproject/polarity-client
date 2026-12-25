@@ -10,6 +10,8 @@
 
 #include <windows.h>
 
+#include <MinHook.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -32,9 +34,15 @@ constexpr size_t kUserSettingsOff = 0x1A0, kApplySlot = 0x1D8;
 constexpr game::CodeSite kApplySettings{
     "apply settings", 0x7AB6A0, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x0F, 0xB6, 0xB9, 0x70, 0x06, 0x00}};
 // GameUserSettings fields: ResolutionSizeX/Y, FullscreenMode (GameWindowMode;
-// the page's ON and OFF write 0 and 2, rva 0xBCB160, only when changed
-// there). 3, the engine's windowed mirror, reads as Windowed.
+// the page's ON and OFF write 0 and 2, rva 0xBCB160). 3, the engine's
+// windowed mirror, reads as Windowed.
 constexpr size_t kWidthOff = 0x48, kHeightOff = 0x4C, kWindowModeOff = 0x64;
+// (page, choice): the Graphics page's Full Screen Mode row takes a choice, 0
+// for ON and 1 for OFF. The page also calls it as it opens, with the choice
+// it shows: OFF for Borderless.
+constexpr game::CodeSite kPageWindowMode{
+    "graphics page window mode", 0xBCB160, {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x56, 0x48, 0x83, 0xEC, 0x20, 0x48}};
+constexpr int32_t kPageChoiceOff = 1;
 // KiwiGameUserSettings' quality groups (KiwiScalability*): bGroupQuality at
 // +0, the group's level at +4. In the engine's FQualityLevels order:
 // resolution, view distance, anti-aliasing, shadow, post-processing,
@@ -112,6 +120,8 @@ std::atomic<uint64_t> g_lookedAt{0};
 std::atomic<bool> g_motionBlur{true};
 bool g_saves = false;
 std::atomic<bool> g_savePending{false};
+using PageWindowModeFn = void (*)(void*, int32_t);
+PageWindowModeFn g_origPageWindowMode = nullptr;
 
 template <class T>
 T At(uint32_t rva) {
@@ -162,6 +172,27 @@ void LookUp() {
     const bool changed = settings != g_settings.exchange(settings);
     if (options != g_options.exchange(options) || changed)
         Log("game options: user settings %p, options save %p", static_cast<void*>(settings), static_cast<void*>(options));
+}
+
+// Game thread. Borderless stays when the page opens; there, choosing ON and
+// then OFF still leaves it.
+void PageWindowModeDetour(void* page, int32_t choice) {
+    uint8_t* settings = g_settings;
+    if (choice == kPageChoiceOff && settings &&
+        FieldAt<int32_t>(settings, kWindowModeOff) == static_cast<int32_t>(GameWindowMode::Borderless)) {
+        Log("game options: the game's Graphics page leaves Borderless on");
+        return;
+    }
+    g_origPageWindowMode(page, choice);
+}
+
+void HookPageWindowMode(const GameImage& image) {
+    void* target = At<void*>(kPageWindowMode.rva);
+    if (Matches(image, kPageWindowMode) &&
+        MH_CreateHook(target, reinterpret_cast<void*>(&PageWindowModeDetour), reinterpret_cast<void**>(&g_origPageWindowMode)) == MH_OK &&
+        MH_EnableHook(target) == MH_OK)
+        return;
+    Log("game options: no hook at %s: opening the game's Graphics page turns Borderless off", kPageWindowMode.name);
 }
 
 // Any thread: asks the game thread to find the objects again now and then.
@@ -324,6 +355,7 @@ bool GameOptionsInstall(const GameImage& image) {
         Log("game options: signature mismatch at the save: the Graphics and Audio tabs stay empty");
         g_graphics = g_sound = false;
     }
+    if (g_graphics) HookPageWindowMode(image);
     g_motionBlur = ConfigReadMainIni(L"graphics", L"motion_blur", 1) != 0;
     if (g_graphics || g_sound) FlowRunOnGameThread([] { StartUp(kStartTries); });
     return g_graphics || g_sound;

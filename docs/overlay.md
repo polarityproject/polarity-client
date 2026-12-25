@@ -311,8 +311,10 @@ The graphics rows are fields of the engine's `KiwiGameUserSettings` (GEngine
 - resolution (+0x48, +0x4C), from the list `RHIGetAvailableResolutions`
   gives (rva 0x1552ED0), as on the game's page;
 - the window mode (+0x64: 0 for full screen, 1 for borderless, 2 for a
-  window). The game's page offers 0 and 2 and writes the value only when its
-  row is changed there (rva 0xBCB160), so Borderless stays through a visit.
+  window). The game's page offers 0 and 2, and its row's handler (rva
+  0xBCB160) also runs as the page opens, with Off for Borderless. A hook
+  skips that write, so Borderless stays through a visit; choosing On and
+  then Off there still turns it off.
   Borderless is the engine's windowed full screen: a popup window the size
   of the monitor, drawn at the monitor's resolution whatever the Resolution
   row says;
