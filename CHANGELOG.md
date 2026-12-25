@@ -7,6 +7,46 @@ Each version's first paragraph is the summary players see in the game
 (Polarity settings › Updates). A release tag doesn't build without its
 version's entry here, and the entry becomes the GitHub release's description.
 
+## [0.5.1] - 2026-12-25
+
+Version 0.5.1 adds Extra Battles, 13 special fights against the CPU, and
+brings the game's graphics and sound settings into Polarity settings, with
+Borderless and a Motion Blur switch. Custom rooms can have a player limit,
+and a table's winner can stay for up to 2 or 4 sets. 0.5.1 plays only 0.5.1.
+
+### Added
+
+- An Extra Battles tile on the hub. It has seven boss fights and six Shadaloo
+  soldiers, each one round against the CPU, and running out of time loses.
+  You fight with your My Character pick; X on the list changes it. A win
+  marks the fight as cleared and keeps your best time. There are no other
+  rewards.
+- Graphics and Audio tabs in Polarity settings. They have the main rows of
+  the game's Graphics and Sound pages, the Picture Quality rows included. A
+  change in either menu shows in the other.
+- Borderless, a third choice for Full Screen Mode next to On and Off. The
+  game fills the screen as a window without a border, and switching to
+  another program is faster than in full screen. In Borderless the game
+  draws at your screen's resolution.
+- A Motion Blur switch on the Graphics tab. The game only draws motion blur
+  with Post-Processing at High or Max.
+- A player limit for custom rooms, from 2 to 16, on the create form. The
+  owner can change it later: RB for the player list, then Y. Lowering it
+  removes nobody. Spectators count toward the limit.
+- Stays up to 2 and 4 sets in a row in the table rules, next to 3, 5 and No
+  limit.
+
+### Changed
+
+- Polarity settings is split into tabs: General, Online, Training, Graphics
+  and Audio. LB and RB switch between them. Updates, Start with Polarity,
+  the benchmark and reports are on General.
+
+### Fixed
+
+- Saving Shortcut Settings in Training turned on the game's Show Winner
+  option.
+
 ## [0.5.0] - 2026-12-15
 
 Polarity's own training menu, and Training with a friend online: a custom
